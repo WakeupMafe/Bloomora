@@ -16,6 +16,12 @@ import {
   unlockTabataAudio,
   vibrateTabata,
 } from '@/features/tabata/tabataSounds'
+import { buildTabataPushItems } from '@/features/tabata/tabataPush'
+import {
+  cancelPushGroup,
+  enableBloomoraPush,
+  schedulePushGroup,
+} from '@/lib/push/bloomoraPush'
 
 export type TabataRunStatus = 'idle' | 'running' | 'paused' | 'finished'
 
@@ -101,6 +107,7 @@ export function useTabataTimer() {
   const runStartedAtRef = useRef<number | null>(null)
   const pausedAccumulatedRef = useRef(0)
   const pauseStartedAtRef = useRef<number | null>(null)
+  const activeNameRef = useRef('')
 
   useLayoutEffect(() => {
     statusRef.current = status
@@ -148,6 +155,7 @@ export function useTabataTimer() {
 
     if (result.finished) {
       cancelTabataSpeech()
+      void cancelPushGroup('tabata')
       setPhaseIndex(result.phaseIndex)
       setPhaseEndsAt(null)
       setRemainingMs(0)
@@ -232,6 +240,8 @@ export function useTabataTimer() {
   }, [])
 
   const start = useCallback(async (tabata: Tabata) => {
+    // Primero, antes de cualquier await: iOS exige pedir permiso dentro del gesto.
+    void enableBloomoraPush()
     primeTabataSpeech()
     await unlockTabataAudio()
     const plan = buildPhasePlan(tabata)
@@ -255,6 +265,11 @@ export function useTabataTimer() {
     pauseStartedAtRef.current = null
     lastBeepSecRef.current = null
     lastAnnouncedPhaseRef.current = null
+    activeNameRef.current = tabata.nombre
+    void schedulePushGroup(
+      'tabata',
+      buildTabataPushItems(plan, idx, now + durationMs, tabata.nombre),
+    )
     await requestTabataWakeLock()
     playPhaseChangeBeep(mutedRef.current)
   }, [])
@@ -262,6 +277,7 @@ export function useTabataTimer() {
   const pause = useCallback(() => {
     if (statusRef.current !== 'running' || phaseEndsAtRef.current == null) return
     cancelTabataSpeech()
+    void cancelPushGroup('tabata')
     const left = Math.max(0, phaseEndsAtRef.current - Date.now())
     setRemainingMs(left)
     setPhaseEndsAt(null)
@@ -272,6 +288,7 @@ export function useTabataTimer() {
 
   const resume = useCallback(async () => {
     if (statusRef.current !== 'paused') return
+    void enableBloomoraPush()
     primeTabataSpeech()
     await unlockTabataAudio()
     const now = Date.now()
@@ -282,6 +299,15 @@ export function useTabataTimer() {
     const left = remainingMsRef.current
     setPhaseEndsAt(now + left)
     setStatus('running')
+    void schedulePushGroup(
+      'tabata',
+      buildTabataPushItems(
+        phasesRef.current,
+        phaseIndexRef.current,
+        now + left,
+        activeNameRef.current,
+      ),
+    )
     await requestTabataWakeLock()
   }, [])
 
@@ -295,6 +321,7 @@ export function useTabataTimer() {
     }
     if (idx >= plan.length || plan[idx].kind === 'fin') {
       cancelTabataSpeech()
+      void cancelPushGroup('tabata')
       setPhaseIndex(plan.length - 1)
       setPhaseEndsAt(null)
       setRemainingMs(0)
@@ -318,11 +345,16 @@ export function useTabataTimer() {
       const now = Date.now()
       setPhaseEndsAt(now + dur)
       setRemainingMs(dur)
+      void schedulePushGroup(
+        'tabata',
+        buildTabataPushItems(plan, idx, now + dur, activeNameRef.current),
+      )
     }
   }, [totalMs])
 
   const stop = useCallback(() => {
     cancelTabataSpeech()
+    void cancelPushGroup('tabata')
     setStatus('idle')
     setActive(null)
     setPhases([])
