@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Button } from '@/components/ui/Button'
 import ConejoBoy from '@/assets/ConejoBoy.png'
@@ -15,7 +15,8 @@ import { useUserPhone } from '@/contexts/UserPhoneContext'
 import {
   useBloomoraGoals,
   useClearGoalsMutation,
-  useToggleGoalDayMutation,
+  usePendingGoalDays,
+  useSetGoalDayMutation,
   useUpdateGoalFieldsMutation,
   useUpdateGoalTrackerColorMutation,
 } from '@/hooks/useBloomoraGoals'
@@ -40,7 +41,8 @@ export function GoalsOverviewPage() {
   const { cedula } = useUserPhone()
   const { data: goals = [], isLoading } = useBloomoraGoals(cedula)
   const clearGoalsMut = useClearGoalsMutation(cedula)
-  const toggleGoalDayMut = useToggleGoalDayMutation(cedula)
+  const setGoalDay = useSetGoalDayMutation(cedula)
+  const pendingByGoal = usePendingGoalDays(cedula)
   const setTrackerMut = useUpdateGoalTrackerColorMutation(cedula)
   const updateGoalFieldsMut = useUpdateGoalFieldsMutation(cedula)
 
@@ -56,13 +58,16 @@ export function GoalsOverviewPage() {
     setViewMonthIndex0(d.getMonth())
   }, [viewYear, viewMonthIndex0])
 
+  const daysByGoalId = useMemo(() => {
+    const map = new Map<string, number[]>()
+    for (const goal of goals) {
+      map.set(goal.id, getCompletedDaysForMonth(goal, viewYear, viewMonthIndex0))
+    }
+    return map
+  }, [goals, viewYear, viewMonthIndex0])
+
   const handlePriorityChange = (goalId: string, prioridad: MockGoalRow['prioridad']) => {
-    updateGoalFieldsMut.mutate(
-      { goalId, patch: { prioridad } },
-      {
-        onError: () => showToast('No se pudo actualizar la prioridad.'),
-      },
-    )
+    updateGoalFieldsMut.mutate({ goalId, patch: { prioridad } })
   }
 
   const handleClearGoals = async () => {
@@ -165,7 +170,7 @@ export function GoalsOverviewPage() {
                     <h2 className="text-lg font-bold text-[color:var(--bloomora-text)]">{goal.title}</h2>
                     <p className="mt-1 text-sm text-[color:var(--bloomora-text-muted)]">{goal.categoria}</p>
                     <p className="mt-1 text-sm font-semibold text-[color:var(--bloomora-text)]">
-                      {getCompletedDaysForMonth(goal, viewYear, viewMonthIndex0).length} / {goal.objetivo} días
+                      {(daysByGoalId.get(goal.id) ?? []).length} / {goal.objetivo} días
                     </p>
                     <p className="mt-1 text-xs font-medium text-[color:var(--bloomora-accent)]">
                       🔥 {goal.streak} {goal.streak === 1 ? 'dia seguido' : 'dias seguidos'}
@@ -220,7 +225,7 @@ export function GoalsOverviewPage() {
                     }
                   />
                 </div>
-                <p className="mt-1 text-sm font-semibold text-[color:var(--bloomora-text)]">{getCompletedDaysForMonth(goal, viewYear, viewMonthIndex0).length} / {goal.objetivo} días</p>
+                <p className="mt-1 text-sm font-semibold text-[color:var(--bloomora-text)]">{(daysByGoalId.get(goal.id) ?? []).length} / {goal.objetivo} días</p>
                 <div className="mt-2 flex items-center justify-between">
                   <span className="text-xs font-medium text-[color:var(--bloomora-accent)]">
                     🔥 {goal.streak} {goal.streak === 1 ? 'dia' : 'dias'} seguidos
@@ -250,7 +255,7 @@ export function GoalsOverviewPage() {
                     </h2>
                     <p className="mt-1 text-sm text-[color:var(--bloomora-text-muted)]">{goal.categoria}</p>
                     <p className="text-xs font-medium text-[color:var(--bloomora-text-muted)]">
-                      {getCompletedDaysForMonth(goal, viewYear, viewMonthIndex0).length} / {goal.objetivo} días · 🔥 {goal.streak}{' '}
+                      {(daysByGoalId.get(goal.id) ?? []).length} / {goal.objetivo} días · 🔥 {goal.streak}{' '}
                       {goal.streak === 1 ? 'dia' : 'dias'}
                     </p>
                   </div>
@@ -287,17 +292,15 @@ export function GoalsOverviewPage() {
                   accent={goal.accent}
                   trackerColorId={goal.trackerColorId}
                   minAllowedDate={goal.fecha_inicio}
-                  completedDays={getCompletedDaysForMonth(
-                    goal,
-                    viewYear,
-                    viewMonthIndex0,
-                  )}
-                  onToggleDay={(day) =>
-                    toggleGoalDayMut.mutate({
+                  completedDays={daysByGoalId.get(goal.id) ?? []}
+                  pendingDays={pendingByGoal.get(goal.id)}
+                  onToggleDay={(day, done) =>
+                    setGoalDay.mutate({
                       goalId: goal.id,
                       year: viewYear,
                       monthIndex0: viewMonthIndex0,
                       day,
+                      done,
                     })
                   }
                 />

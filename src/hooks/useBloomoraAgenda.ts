@@ -14,6 +14,7 @@ import {
   type AgendaSubtaskRow,
   type AgendaTaskRow,
 } from '@/services/supabase/agendaRepo'
+import { mergeGoalDayMarkResults } from '@/features/goals/goalDayMarkState'
 import { requireSupabase } from '@/services/supabase/typedClient'
 
 function rowToAgendaTask(r: AgendaTaskRow, subtasks: AgendaSubtask[]): AgendaTask {
@@ -83,9 +84,13 @@ export function useAgendaMutations(cedula: string | null, dayKey: string) {
           userCedula: cedula,
           taskId,
           dayKey,
-        }).finally(() => {
-          void qc.invalidateQueries({ queryKey: ['goals', cedula] })
         })
+          .then((results) => {
+            mergeGoalDayMarkResults(qc, cedula, results)
+          })
+          .catch(() => {
+            /* La tarea ya quedó hecha. Si una meta rechaza la fecha, no se revierte la agenda. */
+          })
       }
     },
     onError: (_err, _vars, ctx) => {

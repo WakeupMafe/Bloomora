@@ -1,8 +1,8 @@
+import { memo, useMemo } from 'react'
 import type { MockGoalRow } from '@/data/dashboardMock'
 import { cn } from '@/utils/cn'
 import { MonthNavPill } from '@/features/goals/MonthNavPill'
 import {
-  canMarkGoalDay,
   daysInMonth,
   monthLabelEs,
   monthWeekRows,
@@ -21,7 +21,10 @@ type GoalTrackerGridProps = {
   /** Paleta para días completados; si falta, se infiere del acento. */
   trackerColorId?: string
   completedDays: number[]
-  onToggleDay?: (day: number) => void
+  /** Días cuya escritura sigue en vuelo: solo esa celda se bloquea. */
+  pendingDays?: readonly number[]
+  /** `done` es el estado deseado (no un toggle ciego). */
+  onToggleDay?: (day: number, done: boolean) => void
   readOnly?: boolean
   /** Vista resumen: celdas más pequeñas */
   compact?: boolean
@@ -41,36 +44,17 @@ type GoalTrackerGridProps = {
   variant?: 'card' | 'plain'
 }
 
-function isToday(
-  year: number,
-  monthIndex0: number,
-  day: number,
-  ref: Date,
-) {
-  return (
-    ref.getFullYear() === year &&
-    ref.getMonth() === monthIndex0 &&
-    ref.getDate() === day
-  )
+function ymdNum(year: number, monthIndex0: number, day: number) {
+  return year * 10000 + (monthIndex0 + 1) * 100 + day
 }
 
-function isFutureDay(
-  year: number,
-  monthIndex0: number,
-  day: number,
-  ref: Date,
-) {
-  const cell = new Date(year, monthIndex0, day)
-  const today = new Date(ref.getFullYear(), ref.getMonth(), ref.getDate())
-  return cell > today
-}
-
-export function GoalTrackerGrid({
+export const GoalTrackerGrid = memo(function GoalTrackerGrid({
   year,
   monthIndex0,
   accent,
   trackerColorId,
   completedDays,
+  pendingDays,
   onToggleDay,
   readOnly,
   compact = false,
@@ -80,10 +64,27 @@ export function GoalTrackerGrid({
   minAllowedDate,
 }: GoalTrackerGridProps) {
   const dim = daysInMonth(year, monthIndex0)
-  const done = new Set(completedDays.filter((d) => d >= 1 && d <= dim))
+  const done = useMemo(
+    () => new Set(completedDays.filter((d) => d >= 1 && d <= dim)),
+    [completedDays, dim],
+  )
+  const pending = useMemo(() => new Set(pendingDays ?? []), [pendingDays])
   const rows = monthWeekRows(year, monthIndex0)
-  const now = new Date()
   const swatch = getTrackerSwatch(trackerColorId, accent)
+  const today = new Date()
+  const todayNum = ymdNum(today.getFullYear(), today.getMonth(), today.getDate())
+  const yesterdayDate = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1)
+  const yesterdayNum = ymdNum(
+    yesterdayDate.getFullYear(),
+    yesterdayDate.getMonth(),
+    yesterdayDate.getDate(),
+  )
+  const minNum = useMemo(() => {
+    if (!minAllowedDate) return null
+    const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(minAllowedDate)
+    if (!match) return null
+    return ymdNum(Number(match[1]), Number(match[2]) - 1, Number(match[3]))
+  }, [minAllowedDate])
 
   /** En <sm las esferas son más chicas para que 7 columnas respiren en celulares estrechos. */
   const cell =
@@ -157,34 +158,34 @@ export function GoalTrackerGrid({
             }
 
             const complete = done.has(day)
-            const today = isToday(year, monthIndex0, day, now)
-            const future = isFutureDay(year, monthIndex0, day, now)
-            const markable = canMarkGoalDay(year, monthIndex0, day, now)
-            const beforeGoalStart = isBeforeMinAllowedDate(
-              year,
-              monthIndex0,
-              day,
-              minAllowedDate,
-            )
+            const cellNum = ymdNum(year, monthIndex0, day)
+            const isTodayCell = cellNum === todayNum
+            const future = cellNum > todayNum
+            const markable = cellNum === todayNum || cellNum === yesterdayNum
+            const beforeGoalStart = minNum != null && cellNum < minNum
+            const inFlight = pending.has(day)
             const locked = future || !markable || beforeGoalStart
             const interactive =
-              !readOnly && !!onToggleDay && markable && !beforeGoalStart
+              !readOnly && !!onToggleDay && markable && !beforeGoalStart && !inFlight
 
             return (
               <button
                 key={key}
                 type="button"
                 disabled={!interactive}
+                aria-busy={inFlight || undefined}
                 data-complete={complete ? 'true' : 'false'}
-                data-today={today ? 'true' : 'false'}
+                data-today={isTodayCell ? 'true' : 'false'}
+                data-pending={inFlight ? 'true' : 'false'}
                 data-locked={locked && !complete ? 'true' : 'false'}
                 data-future={future ? 'true' : 'false'}
-                onClick={() => onToggleDay?.(day)}
+                onClick={() => onToggleDay?.(day, !complete)}
                 style={complete ? getCompletedCellStyle(swatch) : undefined}
                 className={cn(
                   cell,
                   'mx-auto flex aspect-square max-w-[2.375rem] items-center justify-center transition-all duration-200 ease-out sm:max-w-[3rem] md:max-w-[3.25rem]',
                   'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bloomora-lilac',
+                  inFlight && 'animate-pulse cursor-wait',
                   complete &&
                     'scale-[1.02] hover:scale-[1.05] hover:brightness-[1.03] active:scale-95',
                   !complete &&
@@ -195,10 +196,10 @@ export function GoalTrackerGrid({
                       interactive &&
                         'hover:scale-105 hover:brightness-110 hover:shadow-md active:scale-95',
                     ),
-                  today &&
+                  isTodayCell &&
                     !complete &&
                     'font-extrabold shadow-[0_0_0_2px_var(--bloomora-cal-surface),0_0_0_4px_var(--bloomora-day-today)]',
-                  today &&
+                  isTodayCell &&
                     complete &&
                     'ring-2 ring-[color:var(--bloomora-day-today)] ring-offset-2 ring-offset-[color:var(--bloomora-cal-surface)]',
                   readOnly && 'cursor-default opacity-90',
@@ -228,17 +229,4 @@ export function GoalTrackerGrid({
       </div>
     </div>
   )
-}
-
-function isBeforeMinAllowedDate(
-  year: number,
-  monthIndex0: number,
-  day: number,
-  minAllowedDate: string | null | undefined,
-): boolean {
-  if (!minAllowedDate) return false
-  const min = new Date(`${minAllowedDate}T12:00:00`)
-  if (Number.isNaN(min.getTime())) return false
-  const current = new Date(year, monthIndex0, day, 12, 0, 0, 0)
-  return current < min
-}
+})

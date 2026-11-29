@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { BackButton } from '@/components/navigation/BackButton'
 import { Button } from '@/components/ui/Button'
@@ -17,7 +17,8 @@ import { useBloomoraProfile } from '@/hooks/useBloomoraProfile'
 import { useUserPhone } from '@/contexts/UserPhoneContext'
 import {
   useBloomoraGoals,
-  useToggleGoalDayMutation,
+  usePendingGoalDays,
+  useSetGoalDayMutation,
   useUpdateGoalFieldsMutation,
   useUpdateGoalTrackerColorMutation,
 } from '@/hooks/useBloomoraGoals'
@@ -33,7 +34,8 @@ export function GoalTrackerPage() {
   const firstName = profileFirstName(profile ?? undefined, mockProfileFirstName)
   const { isTemplate, toggleTemplate } = useGoalTaskTemplates(cedula)
   const { data: goals = [], isLoading } = useBloomoraGoals(cedula)
-  const toggleGoalDayMut = useToggleGoalDayMutation(cedula)
+  const setGoalDay = useSetGoalDayMutation(cedula)
+  const pendingByGoal = usePendingGoalDays(cedula)
   const setTrackerMut = useUpdateGoalTrackerColorMutation(cedula)
   const updateFieldsMut = useUpdateGoalFieldsMutation(cedula)
 
@@ -62,22 +64,30 @@ export function GoalTrackerPage() {
     setViewMonthIndex0(d.getMonth())
   }, [viewYear, viewMonthIndex0])
 
-  const handleToggleDay = (day: number) => {
+  const completedDays = useMemo(
+    () =>
+      goal
+        ? getCompletedDaysForMonth(goal, viewYear, viewMonthIndex0)
+        : [],
+    [goal, viewYear, viewMonthIndex0],
+  )
+
+  const handleToggleDay = (day: number, done: boolean) => {
     if (!goal) return
     const before = getCompletedDaysForMonth(goal, viewYear, viewMonthIndex0)
-    const wasDone = before.includes(day)
-    const after = wasDone
-      ? before.filter((d) => d !== day)
-      : [...before, day].sort((a, b) => a - b)
+    const after = done
+      ? [...before, day].sort((a, b) => a - b)
+      : before.filter((d) => d !== day)
 
-    toggleGoalDayMut.mutate({
+    setGoalDay.mutate({
       goalId: goal.id,
       year: viewYear,
       monthIndex0: viewMonthIndex0,
       day,
+      done,
     })
 
-    if (wasDone) return
+    if (!done) return
 
     const crossed = detectStreakMilestoneCrossed(
       before,
@@ -228,12 +238,15 @@ export function GoalTrackerPage() {
         trackerColorId={goal.trackerColorId}
         allCompletedDaysByMonth={goal.completedDaysByMonth}
         goalStartDate={goal.fecha_inicio}
+        streakDays={goal.streak}
+        totalMarkedDays={goal.totalMarkedDays}
         onTrackerColorChange={(id) =>
           setTrackerMut.mutate({ goalId: goal.id, trackerColorId: id })
         }
         year={viewYear}
         monthIndex0={viewMonthIndex0}
-        completedDays={getCompletedDaysForMonth(goal, viewYear, viewMonthIndex0)}
+        completedDays={completedDays}
+        pendingDays={pendingByGoal.get(goal.id)}
         onToggleDay={handleToggleDay}
         monthNavigation={{
           onPrev: () => shiftMonth(-1),

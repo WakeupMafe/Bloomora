@@ -165,12 +165,12 @@ function ToolFrame({
       <div
         className={`min-h-0 min-w-0 w-full max-w-full flex-1 ${
           title === 'Pomodoro' && !minimized
-            ? 'overflow-y-auto overflow-x-hidden overscroll-contain'
+            ? 'overflow-y-auto overflow-x-clip overscroll-contain [-webkit-overflow-scrolling:touch]'
             : title === 'Tabata' && !minimized
             ? 'overflow-hidden'
             : title === 'Apuntes'
-              ? 'overflow-x-hidden overflow-y-auto'
-              : 'overflow-y-auto'
+              ? 'overflow-x-clip overflow-y-auto [-webkit-overflow-scrolling:touch]'
+              : 'overflow-y-auto [-webkit-overflow-scrolling:touch]'
         }`}
       >
         {children}

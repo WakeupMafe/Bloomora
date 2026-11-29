@@ -196,7 +196,7 @@ export function EnglishFlashcardsPage() {
 
   return (
     <div
-      className="flashcards-page min-h-dvh w-full max-w-none overflow-x-hidden bg-[#F7F2F4] text-[#3E2C41]"
+      className="flashcards-page min-h-dvh w-full max-w-none overflow-x-clip bg-[#F7F2F4] text-[#3E2C41]"
       style={{ fontFamily: "Quicksand, Poppins, sans-serif" }}
     >
       <div className="mx-auto w-[max(80%,min(90%,60rem))] max-w-full pb-16 pt-6 min-[600px]:w-[80%]">

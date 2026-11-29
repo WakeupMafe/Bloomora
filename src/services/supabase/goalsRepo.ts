@@ -67,18 +67,41 @@ const SEED_GOALS = [
   },
 ] as const
 
+/** Columnas que pinta el tablero. Sin `select *`. */
+const GOAL_LIST_COLUMNS = [
+  'id',
+  'user_cedula',
+  'title',
+  'description',
+  'status',
+  'goal_type',
+  'target_value',
+  'current_value',
+  'unit',
+  'frequency',
+  'start_date',
+  'end_date',
+  'created_at',
+  'accent',
+  'variant',
+  'progress_label',
+  'percent_display',
+  'tracker_color_id',
+  'sort_order',
+].join(', ')
+
 export async function listGoals(
   sb: SupabaseClient,
   userCedula: string,
 ): Promise<GoalDbRow[]> {
   const { data, error } = await sb
     .from('goals')
-    .select('*')
+    .select(GOAL_LIST_COLUMNS)
     .eq('user_cedula', userCedula)
     .order('sort_order', { ascending: true })
     .order('id', { ascending: true })
   if (error) throw error
-  return (data ?? []) as GoalDbRow[]
+  return (data ?? []) as unknown as GoalDbRow[]
 }
 
 export async function ensureDefaultGoals(

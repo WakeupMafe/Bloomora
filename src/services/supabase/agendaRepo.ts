@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { bogotaWallToIso, isoToMinutesBogota } from '@/utils/bogotaTime'
-import { ensureGoalDayMark } from '@/services/supabase/goalMarksRepo'
+import { setGoalDayMarksBulk } from '@/services/supabase/goalMarksRepo'
 
 export type AgendaTaskRow = {
   id: number
@@ -588,7 +588,7 @@ export async function markLinkedGoalsDoneForDay(
   const { userCedula, taskId, dayKey } = params
   const yearMonth = dayKey.slice(0, 7)
   const day = Number(dayKey.slice(8, 10))
-  if (!yearMonth || !Number.isFinite(day) || day < 1 || day > 31) return
+  if (!yearMonth || !Number.isFinite(day) || day < 1 || day > 31) return []
 
   const { data: links, error: linksErr } = await sb
     .from('task_goal_links')
@@ -596,15 +596,13 @@ export async function markLinkedGoalsDoneForDay(
     .eq('user_cedula', userCedula)
     .eq('task_id', taskId)
   if (linksErr) throw linksErr
-  if (!links?.length) return
+  if (!links?.length) return []
 
-  const marks = (links as { goal_id: number }[]).map((l) => ({
-    goalId: l.goal_id,
+  const goalIds = [...new Set((links as { goal_id: number }[]).map((l) => l.goal_id))]
+  return setGoalDayMarksBulk(sb, {
+    goalIds,
     userCedula,
-    yearMonth,
-    day,
-  }))
-  for (const mark of marks) {
-    await ensureGoalDayMark(sb, mark)
-  }
+    date: dayKey,
+    done: true,
+  })
 }

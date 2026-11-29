@@ -574,12 +574,13 @@
 
   html {
     -webkit-tap-highlight-color: transparent;
-    overflow-x: hidden;
+    overflow-x: clip;
   }
 
   body {
     @apply min-h-dvh bg-bloomora-snow font-sans text-bloomora-text antialiased;
-    overflow-x: hidden;
+    overflow-x: clip;
+    -webkit-overflow-scrolling: touch;
   }
 
   #root {
@@ -1571,16 +1572,15 @@
   }
 
   /*
-   * Paneles del dashboard (tareas, listas, metas, herramientas):
-   * altura acotada + scroll vertical interno (no estiran la card sin límite).
+   * Celular y tablet: las tarjetas crecen y el scroll es el de la página.
+   * PC (>=1024px): altura acotada y scroll vertical interno.
    */
   .agenda-task-scroll,
   .dashboard-card-scroll {
     min-height: 0;
-    max-height: min(36rem, 58dvh);
-    overflow-x: hidden;
-    overflow-y: auto;
-    overscroll-behavior: contain;
+    max-height: none;
+    overflow: visible;
+    overscroll-behavior: auto;
     scrollbar-gutter: stable;
     padding-inline-end: 6px;
     scrollbar-width: thin;
@@ -1610,33 +1610,27 @@
     background: color-mix(in srgb, var(--color-bloomora-violet) 55%, transparent);
   }
 
-  /* Tablet + PC: card completa a 450px; el cuerpo flex hace el scroll */
-  @media (min-width: 600px) {
+  /* PC: paneles a 450px y Tareas/Metas a 600px, con scroll interno */
+  @media (min-width: 1024px) {
     .dashboard-panel-card {
       max-height: 450px;
     }
 
-    .dashboard-panel-card .dashboard-card-scroll {
-      max-height: none;
-      flex: 1 1 auto;
-      padding-inline-end: 10px;
-    }
-  }
-
-  /* PC: Tareas del día + Metas misma altura (600px) y scroll interno */
-  @media (min-width: 1024px) {
     .dashboard-day-card {
       height: 600px;
       max-height: 600px;
     }
 
+    .dashboard-panel-card .dashboard-card-scroll,
     .dashboard-day-card .agenda-task-scroll,
     .dashboard-day-card .dashboard-card-scroll {
       max-height: none;
       flex: 1 1 auto;
       min-height: 0;
-      overflow-x: hidden;
+      overflow-x: clip;
       overflow-y: auto;
+      overscroll-behavior: contain;
+      -webkit-overflow-scrolling: touch;
       padding-inline-end: 10px;
     }
   }
@@ -1760,7 +1754,7 @@
     max-width: 1184px;
     min-width: 0;
     min-height: calc(100dvh - 4rem);
-    overflow-x: hidden;
+    overflow-x: clip;
   }
 
   @media (max-width: 599px) {

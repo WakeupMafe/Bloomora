@@ -21,7 +21,8 @@ export type GoalTrackerPanelProps = {
   year: number
   monthIndex0: number
   completedDays: number[]
-  onToggleDay?: (day: number) => void
+  pendingDays?: readonly number[]
+  onToggleDay?: (day: number, done: boolean) => void
   readOnly?: boolean
   monthNavigation?: {
     onPrev: () => void
@@ -29,6 +30,9 @@ export type GoalTrackerPanelProps = {
   }
   allCompletedDaysByMonth?: Record<string, number[]>
   goalStartDate?: string | null
+  /** Racha y total de toda la historia (agregados). Si faltan, se calculan con los días cargados. */
+  streakDays?: number
+  totalMarkedDays?: number
 }
 
 export function GoalTrackerPanel({
@@ -39,11 +43,14 @@ export function GoalTrackerPanel({
   year,
   monthIndex0,
   completedDays,
+  pendingDays,
   onToggleDay,
   readOnly,
   monthNavigation,
   allCompletedDaysByMonth,
   goalStartDate,
+  streakDays,
+  totalMarkedDays,
 }: GoalTrackerPanelProps) {
   const dim = daysInMonth(year, monthIndex0)
   const done = completedDays.filter((d) => d >= 1 && d <= dim)
@@ -51,7 +58,8 @@ export function GoalTrackerPanel({
   const ratio = dim > 0 ? count / dim : 0
   const monthStreak = computeStreak(year, monthIndex0, completedDays)
   const progress = buildGoalProgressInsights(allCompletedDaysByMonth)
-  const streak = Math.max(monthStreak, progress.diasConsecutivos)
+  const streak = Math.max(monthStreak, progress.diasConsecutivos, streakDays ?? 0)
+  const totalShown = Math.max(progress.totalDiasCumplidos, totalMarkedDays ?? 0)
   const mood = trackerMood(count, dim, streak)
   const vivid = ratio >= 0.2
   const streakSubtitle = progress.streakBadge
@@ -151,6 +159,7 @@ export function GoalTrackerPanel({
             accent={accent}
             trackerColorId={trackerColorId}
             completedDays={completedDays}
+            pendingDays={pendingDays}
             onToggleDay={onToggleDay}
             readOnly={readOnly}
             monthNavigation={monthNavigation}
@@ -161,7 +170,7 @@ export function GoalTrackerPanel({
           ✨ {encouragement}
         </p>
         <p className="px-1 text-xs text-bloomora-text-muted">
-          Total: {progress.totalDiasCumplidos} dias cumplidos
+          Total: {totalShown} dias cumplidos
           {progress.ultimoDiaMarcado ? ` · Ultimo: ${progress.ultimoDiaMarcado}` : ''}
         </p>
       </div>

@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { canMarkGoalDay, monthKey } from '@/features/goals/goalTrackerUtils'
+import { monthKey } from '@/features/goals/goalTrackerUtils'
+import type { GoalDbRow } from '@/services/supabase/goalsRepo'
 
 export type GoalDayMarkRow = {
   goal_id: number
@@ -8,33 +9,232 @@ export type GoalDayMarkRow = {
   day: number
 }
 
+export type GoalMarkStats = {
+  totalDays: number
+  currentStreak: number
+}
+
+/** Meta devuelta por `set_goal_day_mark`, más los días del mes tocado. */
+export type SetGoalDayMarkResult = {
+  goal: GoalDbRow
+  yearMonth: string
+  days: number[]
+  totalDays: number
+  currentStreak: number
+}
+
+/** Meses de calendario que el tablero pide de una vez (incluye el mes en curso). */
+export const GOAL_MARKS_WINDOW_MONTHS = 13
+
+export function defaultMarksSince(now = new Date()): string {
+  const start = new Date(now.getFullYear(), now.getMonth() - (GOAL_MARKS_WINDOW_MONTHS - 1), 1)
+  return monthKey(start.getFullYear(), start.getMonth())
+}
+
+/** YYYY-MM del inicio más antiguo, para no pedir marcas anteriores a cualquier meta. */
+export function earliestGoalMonth(
+  goals: Array<{ start_date: string | null; created_at: string }>,
+): string | null {
+  let min: string | null = null
+  for (const goal of goals) {
+    const fromStart = goal.start_date?.trim().slice(0, 7)
+    const ym =
+      fromStart && /^\d{4}-\d{2}$/.test(fromStart)
+        ? fromStart
+        : monthFromTimestamp(goal.created_at)
+    if (!ym) continue
+    if (!min || ym < min) min = ym
+  }
+  return min
+}
+
+function monthFromTimestamp(iso: string | null | undefined): string | null {
+  if (!iso) return null
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return null
+  return monthKey(d.getFullYear(), d.getMonth())
+}
+
+export function goalMarkDateIso(year: number, monthIndex0: number, day: number): string {
+  return `${year}-${String(monthIndex0 + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`
+}
+
+function isoFromYearMonth(yearMonth: string, day: number): string {
+  const m = /^(\d{4})-(\d{2})$/.exec(yearMonth)
+  if (!m || day < 1 || day > 31) {
+    throw new Error('Fecha inválida para el día marcado.')
+  }
+  return `${m[1]}-${m[2]}-${String(day).padStart(2, '0')}`
+}
+
+/**
+ * Marcas del usuario desde `sinceYearMonth` (YYYY-MM, inclusive).
+ * `beforeYearMonth` acota el extremo superior, exclusivo.
+ */
 export async function fetchMarksByUser(
   sb: SupabaseClient,
   userCedula: string,
+  sinceYearMonth?: string,
+  beforeYearMonth?: string,
 ): Promise<GoalDayMarkRow[]> {
-  const { data, error } = await sb
+  let query = sb
     .from('goal_day_marks')
     .select('goal_id, user_cedula, year_month, day')
     .eq('user_cedula', userCedula)
+  if (sinceYearMonth) query = query.gte('year_month', sinceYearMonth)
+  if (beforeYearMonth) query = query.lt('year_month', beforeYearMonth)
+  const { data, error } = await query
   if (error) throw error
   return (data ?? []) as GoalDayMarkRow[]
 }
 
-/** goal_id -> { YYYY-MM: [días] } */
-export function groupMarksByGoal(
-  rows: GoalDayMarkRow[],
-): Record<string, Record<string, number[]>> {
-  const out: Record<string, Record<string, number[]>> = {}
-  for (const r of rows) {
-    const gid = String(r.goal_id)
-    if (!out[gid]) out[gid] = {}
-    const m = out[gid][r.year_month] ?? []
-    m.push(r.day)
-    out[gid][r.year_month] = [...new Set(m)].sort((a, b) => a - b)
+export async function fetchGoalMarkStats(
+  sb: SupabaseClient,
+  userCedula: string,
+): Promise<Map<number, GoalMarkStats>> {
+  const { data, error } = await sb.rpc('goal_day_mark_stats', {
+    p_user_cedula: userCedula,
+  })
+  const out = new Map<number, GoalMarkStats>()
+  if (error) return out
+  for (const row of (data ?? []) as Array<{
+    goal_id: number
+    total_days: number
+    current_streak: number
+  }>) {
+    out.set(Number(row.goal_id), {
+      totalDays: Number(row.total_days) || 0,
+      currentStreak: Number(row.current_streak) || 0,
+    })
   }
   return out
 }
 
+/** goal_id -> { YYYY-MM: [días] }. Un Set por mes y un sort al final. */
+export function groupMarksByGoal(
+  rows: GoalDayMarkRow[],
+): Record<string, Record<string, number[]>> {
+  const out: Record<string, Record<string, number[]>> = {}
+  const seen: Record<string, Record<string, Set<number>>> = {}
+  for (const row of rows) {
+    const gid = String(row.goal_id)
+    let byMonth = out[gid]
+    let seenMonth = seen[gid]
+    if (!byMonth || !seenMonth) {
+      byMonth = {}
+      seenMonth = {}
+      out[gid] = byMonth
+      seen[gid] = seenMonth
+    }
+    let days = byMonth[row.year_month]
+    let monthSeen = seenMonth[row.year_month]
+    if (!days || !monthSeen) {
+      days = []
+      monthSeen = new Set()
+      byMonth[row.year_month] = days
+      seenMonth[row.year_month] = monthSeen
+    }
+    if (monthSeen.has(row.day)) continue
+    monthSeen.add(row.day)
+    days.push(row.day)
+  }
+  for (const gid of Object.keys(out)) {
+    const byMonth = out[gid]
+    if (!byMonth) continue
+    for (const ym of Object.keys(byMonth)) {
+      byMonth[ym]?.sort((a, b) => a - b)
+    }
+  }
+  return out
+}
+
+function parseSetGoalDayMarkResult(data: unknown): SetGoalDayMarkResult {
+  if (!data || typeof data !== 'object') {
+    throw new Error('Respuesta vacía al guardar el día.')
+  }
+  const row = data as Record<string, unknown>
+  if (!row.goal || typeof row.goal !== 'object') {
+    throw new Error('Respuesta vacía al guardar el día.')
+  }
+  const daysRaw = Array.isArray(row.days) ? row.days : []
+  return {
+    goal: row.goal as GoalDbRow,
+    yearMonth: String(row.year_month ?? ''),
+    days: daysRaw.map((d) => Number(d)).filter((n) => Number.isFinite(n)),
+    totalDays: Number(row.total_days ?? 0) || 0,
+    currentStreak: Number(row.current_streak ?? 0) || 0,
+  }
+}
+
+/** Una llamada a `set_goal_day_mark`. `done` es el estado deseado, no un toggle. */
+export async function setGoalDayMark(
+  sb: SupabaseClient,
+  params: {
+    goalId: number
+    userCedula: string
+    date: string
+    done: boolean
+  },
+): Promise<SetGoalDayMarkResult> {
+  const { data, error } = await sb.rpc('set_goal_day_mark', {
+    p_goal_id: params.goalId,
+    p_user_cedula: params.userCedula,
+    p_date: params.date,
+    p_done: params.done,
+  })
+  if (error) throw error
+  return parseSetGoalDayMarkResult(data)
+}
+
+/** Agenda: varias metas del mismo día, una sola RPC. */
+export async function setGoalDayMarksBulk(
+  sb: SupabaseClient,
+  params: {
+    goalIds: number[]
+    userCedula: string
+    date: string
+    done: boolean
+  },
+): Promise<SetGoalDayMarkResult[]> {
+  const goalIds = [...new Set(params.goalIds)]
+  if (goalIds.length === 0) return []
+  const { data, error } = await sb.rpc('set_goal_day_marks_bulk', {
+    p_goal_ids: goalIds,
+    p_user_cedula: params.userCedula,
+    p_date: params.date,
+    p_done: params.done,
+  })
+  if (error) throw error
+  const rows = Array.isArray(data) ? data : []
+  return rows.map((row) => parseSetGoalDayMarkResult(row))
+}
+
+/**
+ * @deprecated Usa `setGoalDayMark` con `done: true`.
+ * Se conserva para quien aún importe este nombre. La RPC es idempotente.
+ */
+export async function ensureGoalDayMark(
+  sb: SupabaseClient,
+  params: {
+    goalId: number
+    userCedula: string
+    yearMonth: string
+    day: number
+  },
+): Promise<'added' | 'existing'> {
+  await setGoalDayMark(sb, {
+    goalId: params.goalId,
+    userCedula: params.userCedula,
+    date: isoFromYearMonth(params.yearMonth, params.day),
+    done: true,
+  })
+  return 'added'
+}
+
+/**
+ * @deprecated El servidor ya no alterna. Lee la fila y llama a `setGoalDayMark`
+ * con el estado contrario. Los flujos nuevos envían `done` explícito.
+ */
 export async function toggleGoalDayMark(
   sb: SupabaseClient,
   params: {
@@ -45,16 +245,7 @@ export async function toggleGoalDayMark(
   },
 ): Promise<'added' | 'removed'> {
   const { goalId, userCedula, yearMonth, day } = params
-  const { data: goalRow, error: goalErr } = await sb
-    .from('goals')
-    .select('id, start_date, created_at, target_value, goal_type, unit')
-    .eq('id', goalId)
-    .eq('user_cedula', userCedula)
-    .maybeSingle()
-  if (goalErr) throw goalErr
-  if (!goalRow) throw new Error('Meta no encontrada para esta cédula.')
-
-  const { data: existing, error: selErr } = await sb
+  const { data: existing, error } = await sb
     .from('goal_day_marks')
     .select('goal_id')
     .eq('goal_id', goalId)
@@ -62,177 +253,13 @@ export async function toggleGoalDayMark(
     .eq('year_month', yearMonth)
     .eq('day', day)
     .maybeSingle()
-  if (selErr) throw selErr
-
-  if (existing) {
-    const { error } = await sb
-      .from('goal_day_marks')
-      .delete()
-      .eq('goal_id', goalId)
-      .eq('user_cedula', userCedula)
-      .eq('year_month', yearMonth)
-      .eq('day', day)
-    if (error) throw error
-    await syncGoalProgressFromMarks(sb, goalId, userCedula, goalRow as GoalForSync)
-    return 'removed'
-  }
-
-  const markedDate = toMarkedDate(yearMonth, day)
-  if (!markedDate) throw new Error('Fecha inválida para el día marcado.')
-  if (
-    !canMarkGoalDay(
-      markedDate.getFullYear(),
-      markedDate.getMonth(),
-      markedDate.getDate(),
-    )
-  ) {
-    throw new Error('Solo puedes marcar hoy o ayer.')
-  }
-  const minAllowed = toStartDate(goalRow.start_date, goalRow.created_at)
-  if (markedDate < minAllowed) {
-    throw new Error('No puedes marcar días anteriores a la fecha de creación de la meta.')
-  }
-
-  const { error } = await sb.from('goal_day_marks').insert({
-    goal_id: goalId,
-    user_cedula: userCedula,
-    year_month: yearMonth,
-    day,
-  })
   if (error) throw error
-  await syncGoalProgressFromMarks(sb, goalId, userCedula, goalRow as GoalForSync)
-  return 'added'
-}
-
-export async function ensureGoalDayMark(
-  sb: SupabaseClient,
-  params: {
-    goalId: number
-    userCedula: string
-    yearMonth: string
-    day: number
-  },
-): Promise<'added' | 'existing'> {
-  const { goalId, userCedula, yearMonth, day } = params
-  const { data: goalRow, error: goalErr } = await sb
-    .from('goals')
-    .select('id, start_date, created_at, target_value, goal_type, unit')
-    .eq('id', goalId)
-    .eq('user_cedula', userCedula)
-    .maybeSingle()
-  if (goalErr) throw goalErr
-  if (!goalRow) throw new Error('Meta no encontrada para esta cédula.')
-
-  const markedDate = toMarkedDate(yearMonth, day)
-  if (!markedDate) throw new Error('Fecha inválida para el día marcado.')
-  const minAllowed = toStartDate(goalRow.start_date, goalRow.created_at)
-  if (markedDate < minAllowed) {
-    throw new Error('No puedes marcar días anteriores a la fecha de creación de la meta.')
-  }
-
-  const { data: existing, error: selErr } = await sb
-    .from('goal_day_marks')
-    .select('goal_id')
-    .eq('goal_id', goalId)
-    .eq('user_cedula', userCedula)
-    .eq('year_month', yearMonth)
-    .eq('day', day)
-    .maybeSingle()
-  if (selErr) throw selErr
-
-  if (!existing) {
-    if (
-      !canMarkGoalDay(
-        markedDate.getFullYear(),
-        markedDate.getMonth(),
-        markedDate.getDate(),
-      )
-    ) {
-      throw new Error('Solo puedes marcar hoy o ayer.')
-    }
-    const { error: insErr } = await sb.from('goal_day_marks').insert({
-      goal_id: goalId,
-      user_cedula: userCedula,
-      year_month: yearMonth,
-      day,
-    })
-    if (insErr) throw insErr
-  }
-
-  await syncGoalProgressFromMarks(sb, goalId, userCedula, goalRow as GoalForSync)
-  return existing ? 'existing' : 'added'
-}
-
-type GoalForSync = {
-  id: number
-  start_date: string | null
-  created_at: string
-  target_value: number | null
-  goal_type: string
-  unit: string | null
-}
-
-function toMarkedDate(yearMonth: string, day: number): Date | null {
-  const m = /^(\d{4})-(\d{2})$/.exec(yearMonth)
-  if (!m || day < 1 || day > 31) return null
-  const year = Number(m[1])
-  const month = Number(m[2])
-  if (!Number.isFinite(year) || !Number.isFinite(month)) return null
-  const d = new Date(`${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}T12:00:00`)
-  return Number.isNaN(d.getTime()) ? null : d
-}
-
-function toStartDate(startDate: string | null, createdAt: string): Date {
-  const src = startDate && startDate.trim() ? `${startDate}T12:00:00` : createdAt
-  const d = new Date(src)
-  if (Number.isNaN(d.getTime())) return new Date()
-  return new Date(d.getFullYear(), d.getMonth(), d.getDate(), 12, 0, 0, 0)
-}
-
-async function syncGoalProgressFromMarks(
-  sb: SupabaseClient,
-  goalId: number,
-  userCedula: string,
-  goal: GoalForSync,
-) {
-  const now = new Date()
-  const yearMonth = monthKey(now.getFullYear(), now.getMonth())
-  const { count, error: countErr } = await sb
-    .from('goal_day_marks')
-    .select('goal_id', { count: 'exact', head: true })
-    .eq('goal_id', goalId)
-    .eq('user_cedula', userCedula)
-    .eq('year_month', yearMonth)
-  if (countErr) throw countErr
-
-  const progreso = count ?? 0
-  const objetivoRaw = goal.target_value != null ? Number(goal.target_value) : null
-  const objetivo = objetivoRaw && objetivoRaw > 0 ? objetivoRaw : goal.goal_type === 'habit' ? 30 : 100
-  const percentDisplay = objetivo > 0 ? Math.min(100, Math.round((progreso / objetivo) * 100)) : 0
-  const unit = goal.unit?.trim() || 'dias'
-  const progressLabel = `${progreso} / ${objetivo} ${unit}`
-  const status = progreso >= objetivo ? 'completed' : 'active'
-
-  const { error: updErr } = await sb
-    .from('goals')
-    .update({
-      current_value: progreso,
-      percent_display: percentDisplay,
-      progress_label: progressLabel,
-      status,
-    })
-    .eq('id', goalId)
-    .eq('user_cedula', userCedula)
-  if (updErr) {
-    // Fallback si columnas UI opcionales aún no existen en alguna base.
-    const { error: fallbackErr } = await sb
-      .from('goals')
-      .update({
-        current_value: progreso,
-        status,
-      })
-      .eq('id', goalId)
-      .eq('user_cedula', userCedula)
-    if (fallbackErr) throw fallbackErr
-  }
+  const done = !existing
+  await setGoalDayMark(sb, {
+    goalId,
+    userCedula,
+    date: isoFromYearMonth(yearMonth, day),
+    done,
+  })
+  return done ? 'added' : 'removed'
 }

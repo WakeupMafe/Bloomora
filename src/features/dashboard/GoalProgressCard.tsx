@@ -12,7 +12,7 @@ import { ShareAchievementModal } from "@/features/share-achievement/ShareAchieve
 import {
   useBloomoraGoals,
   useDeleteGoalMutation,
-  useEnsureGoalDayMutation,
+  useSetGoalDayMutation,
 } from "@/hooks/useBloomoraGoals";
 import { useAgendaMutations } from "@/hooks/useBloomoraAgenda";
 import {
@@ -259,7 +259,7 @@ export function GoalProgressCard({ className }: GoalProgressCardProps) {
   const { showToast } = useBloomoraToast();
   const { data: goals = [], isLoading } = useBloomoraGoals(cedula);
   const deleteGoalMut = useDeleteGoalMutation(cedula);
-  const ensureGoalDayMut = useEnsureGoalDayMutation(cedula);
+  const setGoalDay = useSetGoalDayMutation(cedula);
 
   const todayKey = toDateKeyLocal(new Date());
   const agendaMut = useAgendaMutations(cedula, todayKey);
@@ -337,36 +337,36 @@ export function GoalProgressCard({ className }: GoalProgressCardProps) {
   const handleDoubleMarkToday = async (goal: MockGoalRow) => {
     if (!cedula || markingGoalId) return;
     setMenuGoalId(null);
+
+    const today = new Date();
+    const alreadyMarked = isGoalMarkedToday(goal, today);
+
+    if (alreadyMarked) {
+      showToast("Esta meta ya estaba marcada para hoy");
+      void promptLinkedTaskIfAny(goal.id);
+      return;
+    }
+
+    const ok = await confirm({
+      title: "¿Quieres registrar esta actividad como hecha hoy?",
+      confirmLabel: "Sí",
+      cancelLabel: "No",
+    });
+    if (!ok) return;
+
     setMarkingGoalId(goal.id);
-
-    try {
-      const today = new Date();
-      const alreadyMarked = isGoalMarkedToday(goal, today);
-
-      if (alreadyMarked) {
-        showToast("Esta meta ya estaba marcada para hoy");
-        await promptLinkedTaskIfAny(goal.id);
-        return;
-      }
-
-      const ok = await confirm({
-        title: "¿Quieres registrar esta actividad como hecha hoy?",
-        confirmLabel: "Sí",
-        cancelLabel: "No",
-      });
-      if (!ok) return;
-
-      await ensureGoalDayMut.mutateAsync({
+    setGoalDay.mutate(
+      {
         goalId: goal.id,
         year: today.getFullYear(),
         monthIndex0: today.getMonth(),
         day: today.getDate(),
-      });
-      showToast("Meta marcada para hoy");
-
+        done: true,
+      },
+      { onSuccess: () => showToast("Meta marcada para hoy") },
+    );
+    try {
       await promptLinkedTaskIfAny(goal.id);
-    } catch {
-      showToast("No se pudo marcar la meta");
     } finally {
       setMarkingGoalId(null);
     }

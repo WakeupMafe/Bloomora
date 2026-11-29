@@ -28,6 +28,8 @@ export type MockGoalRow = {
   progreso: number
   objetivo: number
   streak: number
+  /** Días marcados en toda la historia (agregado del servidor). */
+  totalMarkedDays?: number
   categoria: 'Salud' | 'Finanzas' | 'Espiritual' | 'Productividad'
   prioridad: 'Alta' | 'Media' | 'Baja'
   estado: 'Activa' | 'Pausada' | 'Completada'

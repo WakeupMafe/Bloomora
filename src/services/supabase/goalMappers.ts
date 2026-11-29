@@ -32,6 +32,7 @@ function localYmdFromTimestamp(iso: string | null | undefined): string | null {
 export function dbGoalToUi(
   row: GoalDbRow,
   completedDaysByMonth: Record<string, number[]>,
+  stats?: { totalDays?: number; currentStreak?: number },
 ): MockGoalRow {
   const insights = buildGoalProgressInsights(completedDaysByMonth)
   const now = new Date()
@@ -87,7 +88,8 @@ export function dbGoalToUi(
     frecuencia,
     progreso,
     objetivo,
-    streak: insights.diasConsecutivos,
+    streak: stats?.currentStreak ?? insights.diasConsecutivos,
+    totalMarkedDays: stats?.totalDays ?? insights.totalDiasCumplidos,
     categoria,
     prioridad,
     estado,

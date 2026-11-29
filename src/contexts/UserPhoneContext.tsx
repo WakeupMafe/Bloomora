@@ -16,7 +16,7 @@ import {
   setStoredCedula,
   setStoredPhone,
 } from '@/lib/userPhone'
-import { fetchProfile } from '@/services/supabase/profilesRepo'
+import { fetchProfile, requireExistingProfileByCedula } from '@/services/supabase/profilesRepo'
 import { getSupabaseBrowserClient } from '@/services/supabase/client'
 
 export type UserPhoneContextValue = {
@@ -93,6 +93,25 @@ export function UserPhoneProvider({ children }: { children: ReactNode }) {
     setCedulaState(null)
     setSessionReady(true)
   }, [])
+
+  useEffect(() => {
+    if (!cedula) return
+    const sb = getSupabaseBrowserClient()
+    if (!sb) return
+    let cancelled = false
+    void (async () => {
+      try {
+        await requireExistingProfileByCedula(sb, cedula)
+      } catch (err) {
+        if (cancelled) return
+        const message = err instanceof Error ? err.message : ''
+        if (message.includes('No hay perfil')) logoutPhone()
+      }
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [cedula, logoutPhone])
 
   const value = useMemo(
     () => ({
