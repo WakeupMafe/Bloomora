@@ -7,6 +7,7 @@ import {
 import type { FlashcardCategoryTheme } from "@/features/flashcards/flashcardCategoryTheme";
 import { FlashcardRichTextContent } from "@/features/flashcards/FlashcardRichTextContent";
 import { SparkleIcon, SpeakerIcon } from "@/features/flashcards/FlashcardIcons";
+import { speakEnglishWord } from "@/features/flashcards/speakEnglishWord";
 import { VerbFormsDisplay } from "@/features/flashcards/VerbFormsDisplay";
 import {
   primaryEnglishDisplay,
@@ -45,12 +46,7 @@ export function FlashcardDeckCard({
   const grammarExplanation = isGrammar ? card.shortMeaning?.trim() : null;
 
   const speak = useCallback(() => {
-    const text = primaryEnglishDisplay(card.englishWord, card.category);
-    if (!text || !("speechSynthesis" in window)) return;
-    window.speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(text);
-    u.lang = "en-US";
-    window.speechSynthesis.speak(u);
+    speakEnglishWord(primaryEnglishDisplay(card.englishWord, card.category));
   }, [card.category, card.englishWord]);
 
   return (

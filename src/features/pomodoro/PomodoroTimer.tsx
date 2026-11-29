@@ -1,6 +1,5 @@
-import { useMemo, useState } from 'react'
+import { useId, useMemo, useState } from 'react'
 import { Button } from '@/components/ui/Button'
-import { Card } from '@/components/ui/Card'
 import { bloomoraInputClass } from '@/components/ui/formControls'
 import {
   phaseDurationMs,
@@ -12,6 +11,7 @@ import {
   usePomodoroTimer,
   type PomodoroTimerController,
 } from '@/hooks/usePomodoroTimer'
+import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { requestPomodoroNotificationPermission } from '@/utils/pomodoroAlarmSound'
 import { cn } from '@/utils/cn'
 
@@ -20,6 +20,74 @@ function formatTime(ms: number): string {
   const m = Math.floor(totalSec / 60)
   const s = totalSec % 60
   return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`
+}
+
+function clampField(
+  raw: string,
+  min: number,
+  max: number,
+  fallback: number,
+): number {
+  if (raw.trim() === '') return fallback
+  const n = Math.round(Number(raw))
+  if (!Number.isFinite(n)) return fallback
+  return Math.min(max, Math.max(min, n))
+}
+
+type PomodoroMinutesFieldProps = {
+  label: string
+  value: number
+  min: number
+  max: number
+  disabled?: boolean
+  onCommit: (value: number) => void
+}
+
+/** Campo numérico con borrador local: se puede borrar y reescribir; guarda al salir o con Enter. */
+function PomodoroMinutesField({
+  label,
+  value,
+  min,
+  max,
+  disabled,
+  onCommit,
+}: PomodoroMinutesFieldProps) {
+  const [draft, setDraft] = useState(String(value))
+  const [syncedValue, setSyncedValue] = useState(value)
+
+  if (value !== syncedValue) {
+    setSyncedValue(value)
+    setDraft(String(value))
+  }
+
+  const commit = () => {
+    const next = clampField(draft, min, max, value)
+    setDraft(String(next))
+    if (next !== value) onCommit(next)
+  }
+
+  return (
+    <label className="block rounded-2xl bg-white/85 px-3 pb-2 pt-2.5 text-[0.7rem] font-bold uppercase tracking-wide text-bloomora-text-muted ring-1 ring-bloomora-line">
+      {label}
+      <input
+        type="number"
+        inputMode="numeric"
+        min={min}
+        max={max}
+        value={draft}
+        disabled={disabled}
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={commit}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault()
+            e.currentTarget.blur()
+          }
+        }}
+        className={cn(bloomoraInputClass, 'mt-1 !min-h-10 rounded-xl border-transparent bg-bloomora-snow px-3 py-2 text-lg tabular-nums normal-case tracking-normal')}
+      />
+    </label>
+  )
 }
 
 const PHASES: PomodoroPhase[] = ['focus', 'shortBreak', 'longBreak']
@@ -62,10 +130,12 @@ export function PomodoroTimerView({
   } = controller
 
   const [showSettings, setShowSettings] = useState(false)
+  const isDesktop = useMediaQuery('(min-width: 1024px)')
+  const gradientId = useId()
 
   const timeLabel = useMemo(() => formatTime(remainingMs), [remainingMs])
-  const ringSize = compact ? 200 : 260
-  const stroke = compact ? 10 : 12
+  const ringSize = 300
+  const stroke = 14
   const radius = (ringSize - stroke) / 2
   const circumference = 2 * Math.PI * radius
   const dashOffset = circumference * (1 - progress)
@@ -73,257 +143,311 @@ export function PomodoroTimerView({
   const isRunning = status === 'running'
   const isAlarm = status === 'alarm'
   const canChangePhase = status === 'idle' || status === 'paused'
+  const cycleDone =
+    completedFocusSessions % settings.longBreakEvery ||
+    (completedFocusSessions > 0 && phase === 'longBreak'
+      ? settings.longBreakEvery
+      : 0)
+  const ringColors = isAlarm
+    ? ['#f9a8c0', '#f472a0']
+    : phase === 'focus'
+      ? ['#b8a6f0', '#f080a0']
+      : ['#9bcfe9', '#b8a8e8']
 
   return (
     <div
       className={cn(
-        'flex flex-col items-center',
-        isAlarm && 'animate-[pulse_1.2s_ease-in-out_infinite]',
+        'grid w-full gap-10 min-[1024px]:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] min-[1024px]:items-center min-[1024px]:gap-16',
         className,
       )}
     >
-      <div className="flex flex-wrap justify-center gap-2">
-        {PHASES.map((p) => (
-          <Button
-            key={p}
-            type="button"
-            variant={phase === p ? 'primary' : 'outline'}
-            size="sm"
-            disabled={!canChangePhase}
-            onClick={() => selectPhase(p)}
-            className={cn(!canChangePhase && 'opacity-50')}
-          >
-            {phaseEmoji(p)} {phaseLabel(p)}
-          </Button>
-        ))}
-      </div>
-
       <div
-        className={cn('relative mt-4 flex aspect-square items-center justify-center', compact ? 'w-[min(200px,30dvh)]' : 'w-[min(260px,34dvh)]')}
-        style={{ height: 'auto' }}
+        className={cn(
+          'flex w-full flex-col items-center',
+          isAlarm && 'animate-[pulse_1.2s_ease-in-out_infinite]',
+        )}
       >
-        <svg
-          width="100%"
-          height="100%"
-          className="-rotate-90"
-          aria-hidden
-        >
-          <circle
-            cx={ringSize / 2}
-            cy={ringSize / 2}
-            r={radius}
-            fill="none"
-            stroke="currentColor"
-            strokeWidth={stroke}
-            className="text-bloomora-line/35"
-          />
-          <circle
-            cx={ringSize / 2}
-            cy={ringSize / 2}
-            r={radius}
-            fill="none"
-            stroke="currentColor"
-            strokeWidth={stroke}
-            strokeLinecap="round"
-            strokeDasharray={circumference}
-            strokeDashoffset={dashOffset}
-            className={cn(
-              'transition-[stroke-dashoffset] duration-300',
-              isAlarm
-                ? 'text-rose-500'
-                : phase === 'focus'
-                  ? 'text-bloomora-violet'
-                  : 'text-emerald-500',
-            )}
-          />
-        </svg>
-        <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-          <span className="text-4xl" aria-hidden>
-            {isAlarm ? '🔔' : phaseEmoji(phase)}
-          </span>
-          <p
-            className={cn(
-              'mt-1 font-mono text-4xl font-bold tabular-nums tracking-tight sm:text-5xl',
-              isAlarm ? 'text-rose-600' : 'text-bloomora-deep',
-            )}
-          >
-            {timeLabel}
-          </p>
-          <p className="mt-1 text-xs font-semibold text-bloomora-text-muted">
-            {isAlarm
-              ? '¡Tiempo!'
-              : isRunning
-                ? 'En curso…'
-                : status === 'paused'
-                  ? 'Pausado'
-                  : phaseLabel(phase)}
-          </p>
+        <div className="flex w-full max-w-md gap-1 rounded-full bg-bloomora-lavender-50 p-1">
+          {PHASES.map((p) => (
+            <button
+              key={p}
+              type="button"
+              disabled={!canChangePhase}
+              onClick={() => selectPhase(p)}
+              className={cn(
+                'flex-1 rounded-full px-2 py-2.5 text-xs font-bold leading-tight transition sm:text-sm',
+                phase === p
+                  ? 'bg-white text-bloomora-deep shadow-[0_6px_16px_-8px_rgba(124,107,181,0.55)]'
+                  : 'text-bloomora-text-muted hover:text-bloomora-deep',
+                !canChangePhase && 'cursor-not-allowed opacity-60',
+              )}
+            >
+              <span aria-hidden>{phaseEmoji(p)}</span> {phaseLabel(p)}
+            </button>
+          ))}
         </div>
-      </div>
 
-      {isAlarm ? (
-        <div className="mt-6 w-full max-w-sm space-y-3 text-center">
-          <p className="text-sm font-semibold text-rose-600">
-            La alarma sigue sonando. Deténla para continuar.
-          </p>
-          <Button
-            type="button"
-            variant="primary"
-            size="lg"
-            fullWidth
-            className="bg-gradient-to-r from-rose-500 to-orange-500 shadow-[0_12px_32px_-8px_rgba(244,63,94,0.45)]"
-            onClick={stopAlarm}
+        <div
+          className={cn(
+            'relative mt-8 aspect-square',
+            compact
+              ? 'w-[min(76vw,38dvh,300px)] min-[1024px]:w-[min(380px,52dvh)]'
+              : 'w-[min(78vw,300px)] min-[1024px]:w-[min(400px,50dvh)]',
+          )}
+        >
+          <div className="absolute inset-[9%] rounded-full bg-white/70 shadow-[0_24px_60px_-30px_rgba(124,107,181,0.55)]" />
+          <svg
+            width="100%"
+            height="100%"
+            viewBox={`0 0 ${ringSize} ${ringSize}`}
+            className="relative -rotate-90"
+            aria-hidden
           >
-            Detener alarma
-          </Button>
+            <defs>
+              <linearGradient id={gradientId} x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stopColor={ringColors[0]} />
+                <stop offset="100%" stopColor={ringColors[1]} />
+              </linearGradient>
+            </defs>
+            <circle
+              cx={ringSize / 2}
+              cy={ringSize / 2}
+              r={radius}
+              fill="none"
+              stroke="#ece8f7"
+              strokeWidth={stroke}
+            />
+            <circle
+              cx={ringSize / 2}
+              cy={ringSize / 2}
+              r={radius}
+              fill="none"
+              stroke={`url(#${gradientId})`}
+              strokeWidth={stroke}
+              strokeLinecap="round"
+              strokeDasharray={circumference}
+              strokeDashoffset={dashOffset}
+              className="transition-[stroke-dashoffset] duration-300"
+            />
+          </svg>
+          <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
+            <span className="text-3xl min-[1024px]:text-4xl" aria-hidden>
+              {isAlarm ? '🔔' : phaseEmoji(phase)}
+            </span>
+            <p
+              className={cn(
+                'mt-1 font-[Poppins] text-[clamp(3rem,2.2rem+3vw,4.5rem)] font-semibold leading-none tabular-nums tracking-tight',
+                isAlarm ? 'text-rose-500' : 'text-bloomora-deep',
+              )}
+            >
+              {timeLabel}
+            </p>
+            <span
+              className={cn(
+                'mt-3 rounded-full px-3 py-1 text-xs font-bold',
+                isAlarm
+                  ? 'bg-rose-100 text-rose-600'
+                  : isRunning
+                    ? 'bg-bloomora-blush text-bloomora-rose-deep'
+                    : 'bg-bloomora-lavender-50 text-bloomora-violet',
+              )}
+            >
+              {isAlarm
+                ? '¡Tiempo!'
+                : isRunning
+                  ? 'En curso…'
+                  : status === 'paused'
+                    ? 'Pausado'
+                    : phaseLabel(phase)}
+            </span>
+          </div>
         </div>
-      ) : (
-        <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
-          {!isRunning ? (
+
+        {isAlarm ? (
+          <div className="mt-8 w-full max-w-sm space-y-3 text-center">
+            <p className="text-sm font-semibold text-rose-600">
+              La alarma sigue sonando. Deténla para continuar.
+            </p>
             <Button
               type="button"
               variant="primary"
               size="lg"
-              onClick={() => void start()}
+              fullWidth
+              className="rounded-full bg-gradient-to-r from-rose-400 to-pink-400"
+              onClick={stopAlarm}
             >
-              {status === 'paused' ? 'Reanudar' : 'Iniciar'}
+              Detener alarma
             </Button>
-          ) : (
-            <Button type="button" variant="outline" size="lg" onClick={pause}>
-              Pausar
+          </div>
+        ) : (
+          <div className="mt-8 flex items-center justify-center gap-4">
+            <button
+              type="button"
+              onClick={reset}
+              disabled={
+                status === 'idle' &&
+                remainingMs >= phaseDurationMs(phase, settings) - 500
+              }
+              aria-label="Reiniciar"
+              title="Reiniciar"
+              className="flex size-12 items-center justify-center rounded-full bg-white text-bloomora-violet ring-1 ring-bloomora-line transition hover:bg-bloomora-lavender-50 disabled:opacity-40"
+            >
+              <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                <path d="M3 12a9 9 0 1 0 3-6.7" />
+                <path d="M3 4v5h5" />
+              </svg>
+            </button>
+            <Button
+              type="button"
+              variant="primary"
+              size="lg"
+              className="min-w-[11rem] rounded-full !min-h-14 text-base"
+              onClick={() => (isRunning ? pause() : void start())}
+            >
+              {isRunning ? 'Pausar' : status === 'paused' ? 'Reanudar' : 'Iniciar'}
             </Button>
-          )}
-          <Button
-            type="button"
-            variant="ghost"
-            size="lg"
-            onClick={reset}
-            disabled={
-              status === 'idle' &&
-              remainingMs >= phaseDurationMs(phase, settings) - 500
-            }
+            <button
+              type="button"
+              onClick={skipToNext}
+              disabled={!(isRunning || status === 'paused')}
+              aria-label="Saltar a la siguiente fase"
+              title="Saltar"
+              className="flex size-12 items-center justify-center rounded-full bg-white text-bloomora-violet ring-1 ring-bloomora-line transition hover:bg-bloomora-lavender-50 disabled:opacity-40"
+            >
+              <svg viewBox="0 0 24 24" className="size-5" fill="currentColor" aria-hidden>
+                <path d="M5 5.5v13a1 1 0 0 0 1.5.86l10-6.5a1 1 0 0 0 0-1.72l-10-6.5A1 1 0 0 0 5 5.5Z" />
+                <rect x="17.5" y="5" width="2.5" height="14" rx="1.25" />
+              </svg>
+            </button>
+          </div>
+        )}
+
+        <div className="mt-7 flex flex-col items-center gap-2">
+          <div
+            className="flex items-center gap-2"
+            role="img"
+            aria-label={`${cycleDone} de ${settings.longBreakEvery} pomodoros antes del descanso largo`}
           >
-            Reiniciar
-          </Button>
-          {(isRunning || status === 'paused') && (
-            <Button type="button" variant="ghost" size="sm" onClick={skipToNext}>
-              Saltar
-            </Button>
-          )}
+            {Array.from({ length: settings.longBreakEvery }, (_, i) => (
+              <span
+                key={i}
+                className={cn(
+                  'size-3 rounded-full transition-colors',
+                  i < cycleDone
+                    ? 'bg-gradient-to-br from-bloomora-lilac to-bloomora-rose-deep'
+                    : 'bg-bloomora-lavender-100',
+                )}
+              />
+            ))}
+          </div>
+          <p className="text-xs text-bloomora-text-muted">
+            Pomodoros de hoy:{' '}
+            <span className="font-bold text-bloomora-violet">
+              {completedFocusSessions}
+            </span>
+          </p>
         </div>
-      )}
+      </div>
 
-      <p className="mt-4 text-center text-xs text-bloomora-text-muted">
-        Pomodoros completados:{' '}
-        <span className="font-bold text-bloomora-violet">
-          {completedFocusSessions}
-        </span>
-      </p>
+      <div className="w-full">
+        <button
+          type="button"
+          onClick={() => setShowSettings((v) => !v)}
+          aria-expanded={showSettings}
+          className="mx-auto flex items-center gap-2 rounded-full bg-white px-5 py-2.5 text-sm font-bold text-bloomora-violet ring-1 ring-bloomora-line min-[1024px]:hidden"
+        >
+          <span aria-hidden>⚙️</span>
+          {showSettings ? 'Ocultar ajustes' : 'Ajustes del temporizador'}
+        </button>
 
-      {(
-        <div className="mt-6 w-full max-w-md">
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={() => setShowSettings((v) => !v)}
-          >
-            {showSettings ? 'Ocultar ajustes' : 'Ajustes del temporizador'}
-          </Button>
-
-          {showSettings ? (
-            <Card variant="subtle" className="mt-3 space-y-3 rounded-2xl p-4">
-              <div className="grid grid-cols-3 gap-3">
-                <label className="block text-xs font-medium text-bloomora-text-muted">
-                  Enfoque (min)
-                  <input
-                    type="number"
-                    min={1}
-                    max={120}
-                    value={settings.focusMin}
-                    disabled={!canChangePhase}
-                    onChange={(e) =>
-                      updateSettings({
-                        focusMin: Number(e.target.value) || 25,
-                      })
-                    }
-                    className={cn(bloomoraInputClass, 'mt-1 !min-h-10 rounded-xl px-2 py-2')}
-                  />
-                </label>
-                <label className="block text-xs font-medium text-bloomora-text-muted">
-                  Desc. corto
-                  <input
-                    type="number"
-                    min={1}
-                    max={60}
-                    value={settings.shortBreakMin}
-                    disabled={!canChangePhase}
-                    onChange={(e) =>
-                      updateSettings({
-                        shortBreakMin: Number(e.target.value) || 5,
-                      })
-                    }
-                    className={cn(bloomoraInputClass, 'mt-1 !min-h-10 rounded-xl px-2 py-2')}
-                  />
-                </label>
-                <label className="block text-xs font-medium text-bloomora-text-muted">
-                  Desc. largo
-                  <input
-                    type="number"
-                    min={1}
-                    max={60}
-                    value={settings.longBreakMin}
-                    disabled={!canChangePhase}
-                    onChange={(e) =>
-                      updateSettings({
-                        longBreakMin: Number(e.target.value) || 15,
-                      })
-                    }
-                    className={cn(bloomoraInputClass, 'mt-1 !min-h-10 rounded-xl px-2 py-2')}
-                  />
-                </label>
-              </div>
-              <label className="flex items-center gap-2 text-xs font-medium text-bloomora-deep">
-                <input
-                  type="checkbox"
-                  checked={settings.autoStartBreaks}
-                  disabled={!canChangePhase}
-                  onChange={(e) =>
-                    updateSettings({ autoStartBreaks: e.target.checked })
-                  }
-                  className="size-4 rounded border-bloomora-line/60"
-                />
-                Iniciar descanso al terminar enfoque
-              </label>
-              <label className="flex items-center gap-2 text-xs font-medium text-bloomora-deep">
-                <input
-                  type="checkbox"
-                  checked={settings.autoStartFocus}
-                  disabled={!canChangePhase}
-                  onChange={(e) =>
-                    updateSettings({ autoStartFocus: e.target.checked })
-                  }
-                  className="size-4 rounded border-bloomora-line/60"
-                />
-                Iniciar enfoque al terminar descanso
-              </label>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                className="!min-h-8 px-0"
-                onClick={() => void requestPomodoroNotificationPermission()}
-              >
-                Activar notificaciones del navegador
-              </Button>
-              <p className="text-[0.65rem] leading-relaxed text-bloomora-text-muted">
-                La alarma usa tu sonido personalizado y sigue sonando en otra
-                pestaña si ya iniciaste el temporizador desde esta página.
+        {showSettings || isDesktop ? (
+          <div className="mt-5 space-y-4 min-[1024px]:mt-0">
+            <div className="hidden min-[1024px]:block">
+              <h2 className="text-lg font-bold text-bloomora-deep">
+                Ajustes del temporizador
+              </h2>
+              <p className="mt-1 text-sm text-bloomora-text-muted">
+                Ajusta tus bloques a tu ritmo de estudio.
               </p>
-            </Card>
-          ) : null}
-        </div>
-      )}
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <PomodoroMinutesField
+                label="Enfoque (min)"
+                value={settings.focusMin}
+                min={1}
+                max={120}
+                disabled={!canChangePhase}
+                onCommit={(v) => updateSettings({ focusMin: v })}
+              />
+              <PomodoroMinutesField
+                label="Desc. corto"
+                value={settings.shortBreakMin}
+                min={1}
+                max={60}
+                disabled={!canChangePhase}
+                onCommit={(v) => updateSettings({ shortBreakMin: v })}
+              />
+              <PomodoroMinutesField
+                label="Desc. largo"
+                value={settings.longBreakMin}
+                min={1}
+                max={60}
+                disabled={!canChangePhase}
+                onCommit={(v) => updateSettings({ longBreakMin: v })}
+              />
+              <PomodoroMinutesField
+                label="Desc. largo cada"
+                value={settings.longBreakEvery}
+                min={2}
+                max={10}
+                disabled={!canChangePhase}
+                onCommit={(v) => updateSettings({ longBreakEvery: v })}
+              />
+            </div>
+            {(
+              [
+                ['autoStartBreaks', 'Iniciar descanso al terminar enfoque'],
+                ['autoStartFocus', 'Iniciar enfoque al terminar descanso'],
+              ] as const
+            ).map(([key, text]) => (
+              <label
+                key={key}
+                className="flex cursor-pointer items-center justify-between gap-3 rounded-2xl bg-white/85 px-4 py-3 text-sm font-semibold text-bloomora-deep ring-1 ring-bloomora-line"
+              >
+                <span>{text}</span>
+                <input
+                  type="checkbox"
+                  checked={settings[key]}
+                  disabled={!canChangePhase}
+                  onChange={(e) =>
+                    updateSettings(
+                      key === 'autoStartBreaks'
+                        ? { autoStartBreaks: e.target.checked }
+                        : { autoStartFocus: e.target.checked },
+                    )
+                  }
+                  className="peer sr-only"
+                />
+                <span
+                  aria-hidden
+                  className="relative h-6 w-11 shrink-0 rounded-full bg-bloomora-lavender-100 transition after:absolute after:left-0.5 after:top-0.5 after:size-5 after:rounded-full after:bg-white after:shadow after:transition peer-checked:bg-bloomora-violet peer-checked:after:translate-x-5"
+                />
+              </label>
+            ))}
+            <button
+              type="button"
+              onClick={() => void requestPomodoroNotificationPermission()}
+              className="flex w-full items-center justify-center gap-2 rounded-2xl bg-bloomora-blush px-4 py-3 text-sm font-bold text-bloomora-rose-deep transition hover:brightness-[0.98]"
+            >
+              <span aria-hidden>🔔</span> Activar notificaciones del navegador
+            </button>
+            <p className="text-center text-[0.7rem] leading-relaxed text-bloomora-text-muted min-[1024px]:text-left">
+              La alarma usa tu sonido personalizado y sigue sonando en otra
+              pestaña si ya iniciaste el temporizador desde esta página.
+            </p>
+          </div>
+        ) : null}
+      </div>
     </div>
   )
 }

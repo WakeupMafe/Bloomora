@@ -47,11 +47,17 @@ export function usePomodoroTimer() {
   }, [settings, remainingMs, phase, status, endsAt])
 
   const updateSettings = useCallback((patch: Partial<PomodoroSettings>) => {
-    setSettings((prev) => {
-      const next = { ...prev, ...patch }
-      savePomodoroSettings(next)
-      return next
-    })
+    const next = { ...settingsRef.current, ...patch }
+    settingsRef.current = next
+    savePomodoroSettings(next)
+    setSettings(next)
+    if (statusRef.current === 'paused') {
+      const maxMs = phaseDurationMs(phaseRef.current, next)
+      if (remainingMsRef.current > maxMs) {
+        remainingMsRef.current = maxMs
+        setRemainingMs(maxMs)
+      }
+    }
   }, [])
 
   const syncRemainingFromPhase = useCallback(

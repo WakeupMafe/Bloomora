@@ -19,6 +19,7 @@ import {
 } from "@/features/flashcards/FlashcardIcons";
 import { FlashcardRichTextContent } from "@/features/flashcards/FlashcardRichTextContent";
 import { VerbFormsDisplay } from "@/features/flashcards/VerbFormsDisplay";
+import { speakEnglishWord } from "@/features/flashcards/speakEnglishWord";
 import {
   primaryEnglishDisplay,
   resolveVerbForms,
@@ -61,12 +62,7 @@ export const EnglishFlashcardCard = memo(function EnglishFlashcardCard({
     isQuickFlashcardDraft(card) && !isQuickFlashcardComplete(card);
 
   const speak = useCallback(() => {
-    const text = primaryEnglishDisplay(card.englishWord, card.category);
-    if (!text || !("speechSynthesis" in window)) return;
-    window.speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(text);
-    u.lang = "en-US";
-    window.speechSynthesis.speak(u);
+    speakEnglishWord(primaryEnglishDisplay(card.englishWord, card.category));
   }, [card.category, card.englishWord]);
 
   const exampleBlock = card.exampleEnglish || card.exampleSpanish;

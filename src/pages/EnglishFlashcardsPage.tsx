@@ -196,10 +196,10 @@ export function EnglishFlashcardsPage() {
 
   return (
     <div
-      className="flashcards-page mx-auto min-h-dvh w-[max(80%,min(90%,60rem))] max-w-full overflow-x-hidden bg-[#F7F2F4] pb-16 pt-6 text-[#3E2C41] min-[600px]:mx-0 min-[600px]:w-full min-[600px]:max-w-none min-[600px]:pb-0 min-[600px]:pt-0"
+      className="flashcards-page min-h-dvh w-full max-w-none overflow-x-hidden bg-[#F7F2F4] text-[#3E2C41]"
       style={{ fontFamily: "Quicksand, Poppins, sans-serif" }}
     >
-      <div className="min-[600px]:mx-auto min-[600px]:w-[80%] min-[600px]:max-w-full min-[600px]:pb-16 min-[600px]:pt-6">
+      <div className="mx-auto w-[max(80%,min(90%,60rem))] max-w-full pb-16 pt-6 min-[600px]:w-[80%]">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex min-w-0 flex-1 items-start gap-3">
           <div className="min-w-0 pt-0.5">

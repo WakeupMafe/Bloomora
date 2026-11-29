@@ -164,7 +164,9 @@ function ToolFrame({
       </header>
       <div
         className={`min-h-0 min-w-0 w-full max-w-full flex-1 ${
-          (title === 'Pomodoro' || title === 'Tabata') && !minimized
+          title === 'Pomodoro' && !minimized
+            ? 'overflow-y-auto overflow-x-hidden overscroll-contain'
+            : title === 'Tabata' && !minimized
             ? 'overflow-hidden'
             : title === 'Apuntes'
               ? 'overflow-x-hidden overflow-y-auto'
