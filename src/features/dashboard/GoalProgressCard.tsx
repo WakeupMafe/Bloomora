@@ -279,7 +279,6 @@ export function GoalProgressCard({ className }: GoalProgressCardProps) {
   const total = goals.length;
   const completed = goals.filter(isGoalComplete).length;
   const monthPercent = averageGoalsCompletionPercent(goals, now);
-  const previewGoals = goals.slice(0, 3);
   const motivation = motivationalCopy(completed, total);
   const ringAria = `${completed} de ${total} metas cumplidas este mes`;
 
@@ -375,11 +374,11 @@ export function GoalProgressCard({ className }: GoalProgressCardProps) {
   return (
     <DashboardCard
       className={cn(
-        "dashboard-panel-card dashboard-day-card h-full min-h-0 min-w-0 max-w-full bg-bloomora-white p-5 max-[599px]:p-5 min-[600px]:p-7",
+        "goal-progress-card dashboard-panel-card dashboard-day-card h-full min-h-0 min-w-0 max-w-full flex-col bg-bloomora-white p-5 max-[599px]:p-5 min-[600px]:p-7",
         className,
       )}
     >
-      <header className="flex min-w-0 shrink-0 items-start justify-between gap-3">
+      <header className="goal-progress-card__header flex min-w-0 items-start justify-between gap-3">
         <div className="min-w-0">
           <h2 className="text-xl font-bold tracking-tight text-bloomora-deep min-[1024px]:text-[1.375rem]">
             Tus metas
@@ -424,92 +423,90 @@ export function GoalProgressCard({ className }: GoalProgressCardProps) {
         </div>
       </header>
 
-      <div className="dashboard-card-scroll mt-4 flex min-h-0 w-full max-w-full flex-1 flex-col">
-        {isLoading ? (
-          <p className="py-8 text-center text-base text-bloomora-violet">
-            Cargando metas…
+      {isLoading ? (
+        <p className="goal-progress-card__header mt-4 py-8 text-center text-base text-bloomora-violet">
+          Cargando metas…
+        </p>
+      ) : null}
+
+      {!isLoading && total === 0 ? (
+        <div className="goal-progress-card__header mt-4 rounded-[1.35rem] bg-[color:var(--bloomora-surface-2)] px-4 py-6 text-center ring-1 ring-[color:var(--bloomora-border)] sm:px-5 sm:py-7">
+          <p className="text-3xl leading-none" aria-hidden>
+            🌱
           </p>
-        ) : null}
+          <h3 className="mt-3 text-lg font-bold tracking-tight text-bloomora-deep sm:text-xl">
+            ¡Planta tu primera meta!
+          </h3>
+          <p className="mt-1.5 text-[0.9375rem] font-medium text-bloomora-violet sm:text-base">
+            Elige algo que quieras lograr este mes
+          </p>
+          <Link
+            to="/app/goals/new"
+            className={buttonClassName({
+              variant: "primary",
+              size: "lg",
+              fullWidth: true,
+              className:
+                "mt-5 h-14 min-h-14 bg-[color:var(--bloomora-accent-bg)] text-base font-bold text-[color:var(--bloomora-accent-on)] hover:brightness-105",
+            })}
+          >
+            + Crear mi meta
+          </Link>
+        </div>
+      ) : null}
 
-        {!isLoading && total === 0 ? (
-          <div className="rounded-[1.35rem] bg-[color:var(--bloomora-surface-2)] px-4 py-6 text-center ring-1 ring-[color:var(--bloomora-border)] sm:px-5 sm:py-7">
-            <p className="text-3xl leading-none" aria-hidden>
-              🌱
-            </p>
-            <h3 className="mt-3 text-lg font-bold tracking-tight text-bloomora-deep sm:text-xl">
-              ¡Planta tu primera meta!
-            </h3>
-            <p className="mt-1.5 text-[0.9375rem] font-medium text-bloomora-violet sm:text-base">
-              Elige algo que quieras lograr este mes
-            </p>
-            <Link
-              to="/app/goals/new"
-              className={buttonClassName({
-                variant: "primary",
-                size: "lg",
-                fullWidth: true,
-                className:
-                  "mt-5 h-14 min-h-14 bg-[color:var(--bloomora-accent-bg)] text-base font-bold text-[color:var(--bloomora-accent-on)] hover:brightness-105",
-              })}
+      {!isLoading && total > 0 ? (
+        <>
+          <div className="goal-progress-card__summary mt-4 flex flex-col items-center gap-4 rounded-[1.375rem] bg-bloomora-mist px-4 py-5 text-center min-[600px]:flex-row min-[600px]:items-center min-[600px]:gap-6 min-[600px]:px-6 min-[600px]:py-6 min-[600px]:text-left">
+            <ProgressRing
+              value={monthPercent}
+              size={124}
+              strokeWidth={14}
+              gradient
+              aria-label={ringAria}
+              className="shrink-0"
             >
-              + Crear mi meta
-            </Link>
-          </div>
-        ) : null}
+              <span className="text-[1.4rem] font-bold leading-tight tabular-nums text-bloomora-deep">
+                {completed} de {total}
+              </span>
+              <span className="mt-0.5 text-[0.8125rem] font-semibold text-bloomora-violet">
+                cumplidas
+              </span>
+            </ProgressRing>
 
-        {!isLoading && total > 0 ? (
-          <div className="flex min-h-0 flex-1 flex-col gap-4">
-            <div className="flex shrink-0 flex-col items-center gap-4 rounded-[1.375rem] bg-bloomora-mist px-4 py-5 text-center min-[600px]:flex-row min-[600px]:items-center min-[600px]:gap-6 min-[600px]:px-6 min-[600px]:py-6 min-[600px]:text-left">
-              <ProgressRing
-                value={monthPercent}
-                size={124}
-                strokeWidth={14}
-                gradient
-                aria-label={ringAria}
-                className="shrink-0"
-              >
-                <span className="text-[1.4rem] font-bold leading-tight tabular-nums text-bloomora-deep">
-                  {completed} de {total}
-                </span>
-                <span className="mt-0.5 text-[0.8125rem] font-semibold text-bloomora-violet">
-                  cumplidas
-                </span>
-              </ProgressRing>
-
-              <div className="min-w-0">
-                <p className="text-xl font-bold text-bloomora-deep">
-                  {motivation.headline}
-                </p>
-                <p className="mt-1 text-[0.9375rem] font-medium text-bloomora-violet">
-                  {motivation.detail}
-                </p>
-                <span className="mt-3 inline-flex min-h-8 items-center rounded-pill border border-[color:var(--bloomora-border)] bg-bloomora-white px-3 text-sm font-bold tabular-nums text-bloomora-violet">
-                  {monthPercent}% del mes
-                </span>
-              </div>
-            </div>
-
-            <div className="flex min-w-0 flex-col gap-2.5">
-              {previewGoals.map((g) => (
-                <GoalListRow
-                  key={g.id}
-                  goal={g}
-                  menuOpen={menuGoalId === g.id}
-                  onToggleMenu={() =>
-                    setMenuGoalId((id) => (id === g.id ? null : g.id))
-                  }
-                  onCloseMenu={closeGoalMenu}
-                  onDelete={() => handleDelete(g.id)}
-                  onEdit={() => handleEdit(g.id)}
-                  onShare={() => setShareGoalId(g.id)}
-                  onDoubleMarkToday={() => void handleDoubleMarkToday(g)}
-                  marking={markingGoalId === g.id}
-                />
-              ))}
+            <div className="min-w-0">
+              <p className="text-xl font-bold text-bloomora-deep">
+                {motivation.headline}
+              </p>
+              <p className="mt-1 text-[0.9375rem] font-medium text-bloomora-violet">
+                {motivation.detail}
+              </p>
+              <span className="mt-3 inline-flex min-h-8 items-center rounded-pill border border-[color:var(--bloomora-border)] bg-bloomora-white px-3 text-sm font-bold tabular-nums text-bloomora-violet">
+                {monthPercent}% del mes
+              </span>
             </div>
           </div>
-        ) : null}
-      </div>
+
+          <div className="goal-progress-card__list mt-4 flex flex-col gap-2.5">
+            {goals.map((g) => (
+              <GoalListRow
+                key={g.id}
+                goal={g}
+                menuOpen={menuGoalId === g.id}
+                onToggleMenu={() =>
+                  setMenuGoalId((id) => (id === g.id ? null : g.id))
+                }
+                onCloseMenu={closeGoalMenu}
+                onDelete={() => handleDelete(g.id)}
+                onEdit={() => handleEdit(g.id)}
+                onShare={() => setShareGoalId(g.id)}
+                onDoubleMarkToday={() => void handleDoubleMarkToday(g)}
+                marking={markingGoalId === g.id}
+              />
+            ))}
+          </div>
+        </>
+      ) : null}
       {shareGoal ? (
         <ShareAchievementModal
           open

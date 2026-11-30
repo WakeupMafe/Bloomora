@@ -796,20 +796,6 @@
     color: var(--bloomora-text-muted);
   }
 
-  html[data-bloomora-mode='dark'] .bloomora-new-goal-page .bloomora-new-goal-cancel {
-    border-radius: 9999px;
-    border-color: rgba(255, 255, 255, 0.12);
-    background: var(--bloomora-surface-2);
-    color: var(--bloomora-text);
-    box-shadow: none;
-  }
-
-  html[data-bloomora-mode='dark'] .bloomora-new-goal-page .bloomora-new-goal-cancel:hover {
-    background: var(--bloomora-surface-3);
-    border-color: var(--bloomora-border-strong);
-    color: var(--bloomora-text);
-  }
-
   html[data-bloomora-mode='dark'] .bloomora-new-goal-page .bloomora-new-goal-hint {
     color: var(--bloomora-text-subtle);
   }
@@ -1635,6 +1621,56 @@
     }
   }
 
+  /* Tus metas: header y anillo fijos; scroll solo en la lista */
+  .goal-progress-card {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .goal-progress-card__header,
+  .goal-progress-card__summary {
+    flex-shrink: 0;
+  }
+
+  .goal-progress-card__list {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding-right: 4px;
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, var(--color-bloomora-lilac) 55%, transparent)
+      transparent;
+  }
+
+  .goal-progress-card__list::-webkit-scrollbar {
+    width: 6px;
+  }
+
+  .goal-progress-card__list::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  .goal-progress-card__list::-webkit-scrollbar-thumb {
+    background: color-mix(in srgb, var(--color-bloomora-lilac) 65%, transparent);
+    border-radius: 9999px;
+  }
+
+  @media (max-width: 1023px) {
+    .goal-progress-card {
+      max-height: 80vh;
+      max-height: 80dvh;
+    }
+  }
+
+  @media (min-width: 1024px) {
+    .dashboard-day-pair:has(> .goal-progress-card) {
+      align-items: start;
+      min-height: 0;
+    }
+  }
+
   @keyframes bloomora-tracker-month-in {
     from {
       opacity: 0;
@@ -1868,6 +1904,39 @@
     :where(button:not(:disabled):not([data-backdrop])):active {
       transform: none;
     }
+  }
+}
+
+/* Fuera de @layer para ganar a overflow-hidden de la card */
+.goal-progress-card {
+  overflow: visible;
+}
+
+/*
+ * PC: Tareas y Metas comparten altura fija.
+ * h-full (utilities) ganaba a la regla en @layer y Metas crecía con la lista.
+ */
+@media (min-width: 1024px) {
+  .dashboard-day-pair > .dashboard-day-card {
+    height: 600px;
+    max-height: 600px;
+    min-height: 0;
+    align-self: start;
+    overflow: hidden;
+  }
+
+  .dashboard-day-pair > .dashboard-day-card .agenda-task-scroll,
+  .dashboard-day-pair > .goal-progress-card .goal-progress-card__list {
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: none;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, var(--color-bloomora-violet) 45%, transparent)
+      transparent;
   }
 }
 
