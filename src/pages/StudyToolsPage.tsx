@@ -83,10 +83,7 @@ export function StudyToolsPage() {
 
   return (
     <main className="app-shell-padding--dashboard mx-auto w-full max-w-[1184px]">
-      <DashboardGreeting
-        title="Herramientas"
-        subtitle="Todo lo que te ayuda a enfocarte, aprender y anotar"
-      />
+      <DashboardGreeting title="Herramientas" />
 
       <div className="grid grid-cols-1 gap-4 min-[600px]:grid-cols-2 min-[600px]:gap-6 min-[1024px]:grid-cols-3">
         <StudyToolCard

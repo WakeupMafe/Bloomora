@@ -115,7 +115,11 @@ function ToolFrame({
 }) {
   return (
     <div
-      className={`fixed z-[10060] flex min-w-0 max-w-[100vw] flex-col overflow-hidden bg-bloomora-snow ${
+      className={`fixed z-[10060] flex min-w-0 max-w-[100vw] flex-col overflow-hidden ${
+        title === 'Tabata'
+          ? 'bg-[color:var(--bloomora-surface-1)]'
+          : 'bg-bloomora-snow'
+      } ${
         minimized
           ? '-left-[10000px] top-0 h-dvh w-screen invisible pointer-events-none'
         : 'inset-0 h-dvh max-h-dvh w-screen'
@@ -167,7 +171,7 @@ function ToolFrame({
           title === 'Pomodoro' && !minimized
             ? 'overflow-y-auto overflow-x-clip overscroll-contain [-webkit-overflow-scrolling:touch]'
             : title === 'Tabata' && !minimized
-            ? 'overflow-hidden'
+            ? 'overflow-hidden bg-[color:var(--bloomora-surface-1)]'
             : title === 'Apuntes'
               ? 'overflow-x-clip overflow-y-auto [-webkit-overflow-scrolling:touch]'
               : 'overflow-y-auto [-webkit-overflow-scrolling:touch]'
@@ -322,7 +326,7 @@ export function WorkspaceToolsHost() {
           }}
           onClose={() => void closeTabata()}
         >
-          <div className="mx-auto flex h-full min-h-0 w-[90%] flex-col lg:w-[90vw] lg:min-w-[80vw]">
+          <div className="flex h-full min-h-0 w-full flex-col bg-[color:var(--bloomora-surface-1)]">
             <TabataPanel timer={tabata} embedded />
           </div>
         </ToolFrame>

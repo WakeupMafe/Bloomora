@@ -230,29 +230,29 @@ function StepperRow({
   return (
     <div
       className={cn(
-        'flex min-h-11 items-center justify-between gap-2 rounded-[18px] px-3 py-1.5 ring-1 ring-[color:var(--bloomora-border)]',
+        'grid min-h-11 min-w-0 grid-cols-1 items-center gap-x-[clamp(0.25rem,1.5vw,0.5rem)] gap-y-[clamp(0.25rem,1vw,0.375rem)] rounded-[18px] px-[clamp(0.5rem,2vw,0.75rem)] py-1.5 ring-1 ring-[color:var(--bloomora-border)] lg:grid-cols-[minmax(0,1fr)_auto]',
         accent,
       )}
     >
-      <span className="text-[0.9375rem] font-semibold text-bloomora-deep">
+      <span className="min-w-0 text-[length:clamp(0.8125rem,2.8vw,0.9375rem)] font-semibold leading-tight text-bloomora-deep">
         {label}
       </span>
-      <div className="flex items-center gap-1.5">
+      <div className="flex w-full min-w-0 items-center justify-between gap-[clamp(0.25rem,1.2vw,0.375rem)] lg:w-auto lg:justify-end">
         <button
           type="button"
-          className="inline-flex size-11 items-center justify-center rounded-full bg-bloomora-mist text-lg font-bold text-bloomora-violet transition hover:bg-[color:var(--bloomora-surface-3)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bloomora-lilac"
+          className="inline-flex size-[clamp(2.5rem,10vw,2.75rem)] shrink-0 items-center justify-center rounded-full bg-bloomora-mist text-[length:clamp(1rem,3.5vw,1.125rem)] font-bold text-bloomora-violet transition hover:bg-[color:var(--bloomora-surface-3)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bloomora-lilac"
           aria-label={`Disminuir ${label}`}
           onClick={() => emit(value - delta)}
         >
           −
         </button>
-        <span className="min-w-[3.25rem] text-center text-base font-bold tabular-nums text-bloomora-deep">
+        <span className="min-w-[clamp(2.5rem,12vw,3.25rem)] shrink-0 text-center text-[length:clamp(0.875rem,3vw,1rem)] font-bold tabular-nums text-bloomora-deep">
           {display}
         </span>
         <div
           role="group"
           aria-label={`Unidad de ${label}`}
-          className="inline-flex rounded-full bg-[color:var(--bloomora-surface-2)] p-0.5 ring-1 ring-[color:var(--bloomora-border)]"
+          className="inline-flex shrink-0 rounded-full bg-[color:var(--bloomora-surface-2)] p-0.5 ring-1 ring-[color:var(--bloomora-border)]"
         >
           {(['s', 'min'] as const).map((u) => (
             <button
@@ -260,7 +260,7 @@ function StepperRow({
               type="button"
               aria-pressed={unit === u}
               className={cn(
-                'rounded-full px-1.5 py-0.5 text-[0.65rem] font-bold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bloomora-lilac',
+                'rounded-full px-[clamp(0.3rem,1.2vw,0.375rem)] py-0.5 text-[length:clamp(0.6rem,1.8vw,0.65rem)] font-bold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bloomora-lilac',
                 unit === u
                   ? 'bg-[color:var(--bloomora-accent-bg)] text-[color:var(--bloomora-accent-on)]'
                   : 'text-bloomora-violet hover:bg-[color:var(--bloomora-surface-3)]',
@@ -273,7 +273,7 @@ function StepperRow({
         </div>
         <button
           type="button"
-          className="inline-flex size-11 items-center justify-center rounded-full bg-bloomora-mist text-lg font-bold text-bloomora-violet transition hover:bg-[color:var(--bloomora-surface-3)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bloomora-lilac"
+          className="inline-flex size-[clamp(2.5rem,10vw,2.75rem)] shrink-0 items-center justify-center rounded-full bg-bloomora-mist text-[length:clamp(1rem,3.5vw,1.125rem)] font-bold text-bloomora-violet transition hover:bg-[color:var(--bloomora-surface-3)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bloomora-lilac"
           aria-label={`Aumentar ${label}`}
           onClick={() => emit(value + delta)}
         >
@@ -298,20 +298,20 @@ function CountStepper({
   unit: string
 }) {
   return (
-    <div className="flex min-h-11 items-center justify-between gap-2 rounded-[18px] px-3 py-1.5 ring-1 ring-[color:var(--bloomora-border)]">
-      <span className="text-[0.9375rem] font-semibold text-bloomora-deep">
+    <div className="grid min-h-11 min-w-0 grid-cols-1 items-center gap-x-[clamp(0.25rem,1.5vw,0.5rem)] gap-y-[clamp(0.25rem,1vw,0.375rem)] rounded-[18px] px-[clamp(0.5rem,2vw,0.75rem)] py-1.5 ring-1 ring-[color:var(--bloomora-border)] lg:grid-cols-[minmax(0,1fr)_auto]">
+      <span className="min-w-0 text-[length:clamp(0.8125rem,2.8vw,0.9375rem)] font-semibold leading-tight text-bloomora-deep">
         {label}
       </span>
-      <div className="flex items-center gap-1.5">
+      <div className="flex w-full min-w-0 items-center justify-between gap-[clamp(0.25rem,1.2vw,0.375rem)] lg:w-auto lg:justify-end">
         <button
           type="button"
-          className="inline-flex size-11 items-center justify-center rounded-full bg-bloomora-mist text-lg font-bold text-bloomora-violet"
+          className="inline-flex size-[clamp(2.5rem,10vw,2.75rem)] shrink-0 items-center justify-center rounded-full bg-bloomora-mist text-[length:clamp(1rem,3.5vw,1.125rem)] font-bold text-bloomora-violet"
           aria-label={`Disminuir ${label}`}
           onClick={() => onChange(Math.max(min, value - 1))}
         >
           −
         </button>
-        <span className="min-w-[3.25rem] text-center text-base font-bold tabular-nums text-bloomora-deep">
+        <span className="min-w-[clamp(2.5rem,12vw,3.25rem)] shrink-0 text-center text-[length:clamp(0.875rem,3vw,1rem)] font-bold tabular-nums text-bloomora-deep">
           {value}
           <span className="ml-0.5 text-xs font-semibold text-bloomora-text-muted">
             {unit}
@@ -319,7 +319,7 @@ function CountStepper({
         </span>
         <button
           type="button"
-          className="inline-flex size-11 items-center justify-center rounded-full bg-bloomora-mist text-lg font-bold text-bloomora-violet"
+          className="inline-flex size-[clamp(2.5rem,10vw,2.75rem)] shrink-0 items-center justify-center rounded-full bg-bloomora-mist text-[length:clamp(1rem,3.5vw,1.125rem)] font-bold text-bloomora-violet"
           aria-label={`Aumentar ${label}`}
           onClick={() => onChange(value + 1)}
         >
@@ -607,8 +607,8 @@ export function TabataPanel({
   return (
     <div
       className={cn(
-        'flex h-full min-h-0 flex-col bg-[color:var(--bloomora-surface-1)]',
-        embedded ? 'w-full' : '',
+        'flex h-full min-h-0 w-full flex-col',
+        embedded ? 'bg-transparent' : 'bg-[color:var(--bloomora-surface-1)]',
         className,
       )}
     >
@@ -667,7 +667,7 @@ export function TabataPanel({
       {mobileTip ? (
         <div
           role="status"
-          className="mx-3 mt-3 rounded-2xl bg-[color:var(--bloomora-surface-2)] px-3 py-2.5 text-left text-xs font-medium leading-snug text-bloomora-violet ring-1 ring-[color:var(--bloomora-border)] min-[600px]:hidden"
+          className="mx-5 mt-4 rounded-2xl bg-[color:var(--bloomora-surface-2)] px-3 py-2.5 text-left text-xs font-medium leading-snug text-bloomora-violet ring-1 ring-[color:var(--bloomora-border)] min-[600px]:hidden sm:mx-6"
         >
           <p>
             Esta herramienta está pensada para tablet y computador. Funciona
@@ -686,11 +686,20 @@ export function TabataPanel({
       <div
         className={cn(
           'min-h-0 flex-1 overflow-y-auto',
-          view.kind === 'run' ? 'p-3 lg:p-4' : 'px-3 py-3',
+          view.kind === 'run'
+            ? 'p-4 sm:p-5 lg:p-6'
+            : embedded
+              ? 'px-5 py-4 sm:px-6 sm:py-5 lg:px-0 lg:py-8'
+              : 'px-4 py-3',
         )}
       >
         {view.kind === 'list' ? (
-          <div className="flex min-h-full flex-col gap-3">
+          <div
+            className={cn(
+              'flex min-h-full flex-col gap-3',
+              embedded && 'mx-auto w-full lg:w-[80%] lg:max-w-[80%]',
+            )}
+          >
             {!showChrome ? (
               <div>
                 <h2 className="text-[17px] font-bold text-bloomora-deep">Tabata</h2>
@@ -804,7 +813,13 @@ export function TabataPanel({
         ) : null}
 
         {view.kind === 'form' ? (
-          <form onSubmit={onSubmitForm} className="flex flex-col gap-3">
+          <form
+            onSubmit={onSubmitForm}
+            className={cn(
+              'flex min-w-0 flex-col gap-3',
+              embedded && 'mx-auto w-full lg:w-[80%] lg:max-w-[80%]',
+            )}
+          >
             {!showChrome ? (
               <button
                 type="button"
@@ -980,7 +995,12 @@ export function TabataPanel({
         ) : null}
 
         {view.kind === 'duplicate' ? (
-          <div className="flex flex-col items-center gap-3 py-4 text-center">
+          <div
+            className={cn(
+              'flex flex-col items-center gap-3 py-4 text-center',
+              embedded && 'mx-auto w-full lg:w-[80%] lg:max-w-[80%]',
+            )}
+          >
             <BloomyWaveStill
               heightPx={96}
               className="h-24 w-auto object-contain"
@@ -1185,7 +1205,12 @@ export function TabataPanel({
         ) : null}
 
         {view.kind === 'done' ? (
-          <div className="flex flex-col items-center gap-3 py-2 text-center">
+          <div
+            className={cn(
+              'flex flex-col items-center gap-3 py-2 text-center',
+              embedded && 'mx-auto w-full lg:w-[80%] lg:max-w-[80%]',
+            )}
+          >
             <BloomySaltaCelebrate sizePx={200} />
             <h3 className="text-xl font-bold text-bloomora-deep">
               ¡Lo lograste!
