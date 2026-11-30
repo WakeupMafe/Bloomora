@@ -289,13 +289,16 @@ export function useInsertGoalMutation(cedula: string | null) {
       current_value?: number
       unit?: string | null
       frequency?: string | null
+      icon?: string | null
+      start_date?: string | null
+      end_date?: string | null
+      tracker_color_id?: string | null
     }) => {
       if (!cedula) throw new Error('Sin sesión')
-      await insertGoal(requireSupabase(), cedula, fields)
+      return insertGoal(requireSupabase(), cedula, fields)
     },
-    onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: goalsQueryKey(cedula) })
-    },
+    onSuccess: () =>
+      qc.invalidateQueries({ queryKey: goalsQueryKey(cedula), refetchType: 'all' }),
   })
 }
 
@@ -336,7 +339,13 @@ export function useUpdateGoalFieldsMutation(cedula: string | null) {
     mutationKey: ['goal-fields', cedula],
     retry: 0,
     mutationFn: async (vars: { goalId: string; patch: GoalFieldPatch }) => {
-      await updateGoalFields(requireSupabase(), Number(vars.goalId), vars.patch)
+      if (!cedula) throw new Error('Sin sesión')
+      await updateGoalFields(
+        requireSupabase(),
+        Number(vars.goalId),
+        vars.patch,
+        cedula,
+      )
     },
     onMutate: async (vars) => {
       await qc.cancelQueries({ queryKey: key })
@@ -352,5 +361,6 @@ export function useUpdateGoalFieldsMutation(cedula: string | null) {
       if (ctx?.previous) qc.setQueryData(key, ctx.previous)
       showToast(messageFromSupabaseError(err))
     },
+    onSettled: () => qc.invalidateQueries({ queryKey: key }),
   })
 }

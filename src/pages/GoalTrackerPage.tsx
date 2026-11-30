@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { useParams } from 'react-router-dom'
+import { useParams, useSearchParams } from 'react-router-dom'
 import { BackButton } from '@/components/navigation/BackButton'
 import { Button } from '@/components/ui/Button'
 import { GoalTrackerPanel } from '@/features/goals/GoalTrackerPanel'
@@ -27,6 +27,8 @@ import {
 } from '@/data/dashboardMock'
 import { profileFirstName } from '@/lib/profileAvatarSrc'
 
+const GOAL_ONBOARDING_KEY = 'bloomora-goal-onboarding-v1'
+
 export function GoalTrackerPage() {
   const { goalId } = useParams<{ goalId: string }>()
   const { cedula, phone } = useUserPhone()
@@ -40,6 +42,14 @@ export function GoalTrackerPage() {
   const updateFieldsMut = useUpdateGoalFieldsMutation(cedula)
 
   const goal = goals.find((g) => g.id === goalId)
+  const [searchParams, setSearchParams] = useSearchParams()
+  const [onboardingDismissed, setOnboardingDismissed] = useState(() => {
+    try {
+      return localStorage.getItem(GOAL_ONBOARDING_KEY) === '1'
+    } catch {
+      return false
+    }
+  })
   const [viewYear, setViewYear] = useState(() => new Date().getFullYear())
   const [viewMonthIndex0, setViewMonthIndex0] = useState(
     () => new Date().getMonth(),
@@ -72,8 +82,23 @@ export function GoalTrackerPage() {
     [goal, viewYear, viewMonthIndex0],
   )
 
+  const dismissOnboarding = () => {
+    setOnboardingDismissed(true)
+    try {
+      localStorage.setItem(GOAL_ONBOARDING_KEY, '1')
+    } catch {
+      /* ignorar */
+    }
+    if (searchParams.get('nueva') === '1') {
+      const next = new URLSearchParams(searchParams)
+      next.delete('nueva')
+      setSearchParams(next, { replace: true })
+    }
+  }
+
   const handleToggleDay = (day: number, done: boolean) => {
     if (!goal) return
+    if (done && !onboardingDismissed) dismissOnboarding()
     const before = getCompletedDaysForMonth(goal, viewYear, viewMonthIndex0)
     const after = done
       ? [...before, day].sort((a, b) => a - b)
@@ -231,6 +256,26 @@ export function GoalTrackerPage() {
           </Button>
         </div>
       )}
+
+      {searchParams.get('nueva') === '1' &&
+      !onboardingDismissed &&
+      (goal.totalMarkedDays ?? 0) === 0 ? (
+        <div
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-[18px] bg-bloomora-lavender-50 px-4 py-3 ring-1 ring-bloomora-lilac/45"
+        >
+          <p className="min-w-0 flex-1 text-sm font-semibold text-bloomora-deep">
+            Toca el círculo de hoy para marcar tu primer avance 🌱
+          </p>
+          <button
+            type="button"
+            onClick={dismissOnboarding}
+            className="min-h-11 rounded-full bg-bloomora-white px-4 text-sm font-semibold text-bloomora-violet ring-1 ring-bloomora-lilac/45 transition hover:bg-bloomora-blush focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bloomora-violet"
+          >
+            Entendido
+          </button>
+        </div>
+      ) : null}
 
       <GoalTrackerPanel
         title={goal.title}

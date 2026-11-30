@@ -86,6 +86,7 @@ const GOAL_LIST_COLUMNS = [
   'variant',
   'progress_label',
   'percent_display',
+  'prioridad',
   'tracker_color_id',
   'sort_order',
 ].join(', ')
@@ -176,6 +177,9 @@ export async function insertGoal(
     current_value?: number
     unit?: string | null
     frequency?: string | null
+    icon?: string | null
+    start_date?: string | null
+    end_date?: string | null
   },
 ): Promise<number> {
   const accent = (fields.accent ?? 'lavender') as 'lavender' | 'green' | 'sky'
@@ -218,6 +222,9 @@ export async function insertGoal(
       current_value: currentValue,
       unit,
       frequency: fields.frequency ?? null,
+      icon: fields.icon ?? null,
+      start_date: fields.start_date ?? null,
+      end_date: fields.end_date ?? null,
       accent,
       variant,
       progress_label: fields.progress_label ?? null,
@@ -250,7 +257,12 @@ export async function updateGoalFields(
       | 'prioridad'
     >
   >,
+  userCedula: string,
 ) {
-  const { error } = await sb.from('goals').update(patch).eq('id', goalId)
+  const { error } = await sb
+    .from('goals')
+    .update(patch)
+    .eq('id', goalId)
+    .eq('user_cedula', userCedula)
   if (error) throw error
 }

@@ -1,4 +1,5 @@
 /** Vista de dashboard antes de conectar Supabase — reemplazar por queries reales. */
+import type { GoalEstado, GoalProgressMeta } from '@/features/goals/goalProgress'
 
 export type AgendaSubtask = {
   id: string
@@ -20,6 +21,10 @@ export type AgendaTask = {
 export type MockGoalRow = {
   id: string
   title: string
+  /** Nombre sin emoji (title = `${icon} ${name}`). */
+  name?: string
+  /** Emoji de la meta (columna goals.icon o el emoji inicial de un título viejo). */
+  icon?: string
   description?: string | null
   percent: number
   variant: 'bar' | 'days' | 'pages'
@@ -28,11 +33,15 @@ export type MockGoalRow = {
   progreso: number
   objetivo: number
   streak: number
-  /** Días marcados en toda la historia (agregado del servidor). */
+  /** Mejor racha histórica (días; semanas en metas semanales). */
+  bestStreak?: number
+  /** Texto de racha listo: "3 días seguidos" / "2 semanas seguidas". */
+  streakLabel?: string
+  /** Días marcados en toda la historia. */
   totalMarkedDays?: number
   categoria: 'Salud' | 'Finanzas' | 'Espiritual' | 'Productividad'
   prioridad: 'Alta' | 'Media' | 'Baja'
-  estado: 'Activa' | 'Pausada' | 'Completada'
+  estado: GoalEstado
   fecha_inicio: string | null
   fecha_fin: string | null
   label?: string
@@ -44,7 +53,12 @@ export type MockGoalRow = {
   completedDaysByMonth?: Record<string, number[]>
   /** Id de paleta (`p01`…`p18`, `v01`…`v12`) para días completados en el tracker. */
   trackerColorId?: string
+  /** Datos para recalcular el progreso (goalProgress.ts) sin volver a pedir la meta. */
+  progressMeta?: GoalProgressMeta
 }
+
+/** Nombre nuevo del tipo de meta en UI. MockGoalRow queda como alias temporal. */
+export type GoalView = MockGoalRow
 
 export const mockProfileFirstName = 'Mafe'
 

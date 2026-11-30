@@ -113,6 +113,21 @@ function ToolFrame({
   minimized?: boolean
   children: ReactNode
 }) {
+  useEffect(() => {
+    if (minimized || title !== 'Pomodoro') return
+    const media = window.matchMedia('(min-width: 1024px)')
+    const previous = document.documentElement.style.overflow
+    const lockScroll = () => {
+      document.documentElement.style.overflow = media.matches ? 'hidden' : previous
+    }
+    lockScroll()
+    media.addEventListener('change', lockScroll)
+    return () => {
+      media.removeEventListener('change', lockScroll)
+      document.documentElement.style.overflow = previous
+    }
+  }, [minimized, title])
+
   return (
     <div
       className={`fixed z-[10060] flex min-w-0 max-w-[100vw] flex-col overflow-hidden ${
@@ -169,7 +184,7 @@ function ToolFrame({
       <div
         className={`min-h-0 min-w-0 w-full max-w-full flex-1 ${
           title === 'Pomodoro' && !minimized
-            ? 'overflow-y-auto overflow-x-clip overscroll-contain [-webkit-overflow-scrolling:touch]'
+            ? 'overflow-y-auto overflow-x-clip overscroll-contain [-webkit-overflow-scrolling:touch] min-[1024px]:overflow-hidden'
             : title === 'Tabata' && !minimized
             ? 'overflow-hidden bg-[color:var(--bloomora-surface-1)]'
             : title === 'Apuntes'

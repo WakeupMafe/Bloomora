@@ -158,16 +158,19 @@ export function PomodoroTimerView({
     <div
       className={cn(
         'grid w-full gap-10 min-[1024px]:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] min-[1024px]:items-center min-[1024px]:gap-16',
+        compact &&
+          'min-[1024px]:h-full min-[1024px]:min-h-0 min-[1024px]:grid-rows-[minmax(0,1fr)] min-[1024px]:items-stretch min-[1024px]:gap-8 min-[1024px]:overflow-hidden',
         className,
       )}
     >
       <div
         className={cn(
           'flex w-full flex-col items-center',
+          compact && 'min-[1024px]:h-full min-[1024px]:min-h-0 min-[1024px]:justify-center',
           isAlarm && 'animate-[pulse_1.2s_ease-in-out_infinite]',
         )}
       >
-        <div className="flex w-full max-w-md gap-1 rounded-full bg-bloomora-lavender-50 p-1">
+        <div className="flex w-full max-w-md shrink-0 gap-1 rounded-full bg-bloomora-lavender-50 p-1">
           {PHASES.map((p) => (
             <button
               key={p}
@@ -189,12 +192,19 @@ export function PomodoroTimerView({
 
         <div
           className={cn(
-            'relative mt-8 aspect-square',
-            compact
-              ? 'w-[min(76vw,38dvh,300px)] min-[1024px]:w-[min(380px,52dvh)]'
-              : 'w-[min(78vw,300px)] min-[1024px]:w-[min(400px,50dvh)]',
+            'mt-8 flex w-full items-center justify-center',
+            compact &&
+              'min-[1024px]:mt-3 min-[1024px]:min-h-0 min-[1024px]:flex-1',
           )}
         >
+          <div
+            className={cn(
+              'relative aspect-square',
+              compact
+                ? 'w-[min(76vw,38dvh,300px)] min-[1024px]:h-full min-[1024px]:max-h-[380px] min-[1024px]:w-auto min-[1024px]:max-w-full'
+                : 'w-[min(78vw,300px)] min-[1024px]:w-[min(400px,50dvh)]',
+            )}
+          >
           <div className="absolute inset-[9%] rounded-full bg-white/70 shadow-[0_24px_60px_-30px_rgba(124,107,181,0.55)]" />
           <svg
             width="100%"
@@ -261,6 +271,7 @@ export function PomodoroTimerView({
                     : phaseLabel(phase)}
             </span>
           </div>
+          </div>
         </div>
 
         {isAlarm ? (
@@ -280,7 +291,7 @@ export function PomodoroTimerView({
             </Button>
           </div>
         ) : (
-          <div className="mt-8 flex items-center justify-center gap-4">
+          <div className={cn('mt-8 flex shrink-0 items-center justify-center gap-4', compact && 'min-[1024px]:mt-3')}>
             <button
               type="button"
               onClick={reset}
@@ -322,7 +333,7 @@ export function PomodoroTimerView({
           </div>
         )}
 
-        <div className="mt-7 flex flex-col items-center gap-2">
+        <div className={cn('mt-7 flex shrink-0 flex-col items-center gap-2', compact && 'min-[1024px]:mt-3')}>
           <div
             className="flex items-center gap-2"
             role="img"
@@ -349,7 +360,12 @@ export function PomodoroTimerView({
         </div>
       </div>
 
-      <div className="w-full">
+      <div
+        className={cn(
+          'w-full',
+          compact && 'min-[1024px]:flex min-[1024px]:min-h-0 min-[1024px]:items-center min-[1024px]:overflow-hidden',
+        )}
+      >
         <button
           type="button"
           onClick={() => setShowSettings((v) => !v)}
@@ -361,7 +377,7 @@ export function PomodoroTimerView({
         </button>
 
         {showSettings || isDesktop ? (
-          <div className="mt-5 space-y-4 min-[1024px]:mt-0">
+          <div className={cn('mt-5 space-y-4 min-[1024px]:mt-0', compact && 'min-[1024px]:space-y-3')}>
             <div className="hidden min-[1024px]:block">
               <h2 className="text-lg font-bold text-bloomora-deep">
                 Ajustes del temporizador
