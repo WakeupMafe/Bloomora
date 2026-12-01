@@ -50,7 +50,9 @@ import {
   type UiListItem,
 } from '@/hooks/useBloomoraListItems'
 import { useBodyScrollLock } from '@/hooks/useBodyScrollLock'
+import { useFixedPopoverPosition } from '@/hooks/useFixedPopoverPosition'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
+import { usePopoverDismiss } from '@/hooks/usePopoverDismiss'
 import type { DashboardList } from '@/types/dashboardLists'
 import { cn } from '@/utils/cn'
 
@@ -1284,6 +1286,10 @@ function ItemSection({
   )
 }
 
+const MORE_MENU_WIDTH = 176
+const MORE_MENU_HEIGHT_EST = 100
+const Z_MORE_MENU = 10_060
+
 function ListItemMoreMenu({
   onEdit,
   onDelete,
@@ -1292,27 +1298,21 @@ function ListItemMoreMenu({
   onDelete: () => void
 }) {
   const [open, setOpen] = useState(false)
-  const rootRef = useRef<HTMLDivElement | null>(null)
+  const triggerRef = useRef<HTMLButtonElement>(null)
+  const menuRef = useRef<HTMLDivElement>(null)
+  const coords = useFixedPopoverPosition(
+    open,
+    triggerRef,
+    MORE_MENU_WIDTH,
+    MORE_MENU_HEIGHT_EST,
+  )
 
-  useEffect(() => {
-    if (!open) return
-    const onPointerDown = (e: MouseEvent | TouchEvent) => {
-      const target = e.target
-      if (!(target instanceof Node)) return
-      if (rootRef.current?.contains(target)) return
-      setOpen(false)
-    }
-    document.addEventListener('mousedown', onPointerDown)
-    document.addEventListener('touchstart', onPointerDown, { passive: true })
-    return () => {
-      document.removeEventListener('mousedown', onPointerDown)
-      document.removeEventListener('touchstart', onPointerDown)
-    }
-  }, [open])
+  usePopoverDismiss(open, triggerRef, menuRef, () => setOpen(false))
 
   return (
-    <div ref={rootRef} className="bloomora-lists-more relative">
+    <div className="bloomora-lists-more relative">
       <button
+        ref={triggerRef}
         type="button"
         aria-label="Más acciones"
         aria-haspopup="menu"
@@ -1325,37 +1325,59 @@ function ListItemMoreMenu({
       >
         ⋯
       </button>
-      {open ? (
-        <div
-          role="menu"
-          className="absolute right-0 top-[calc(100%+4px)] z-30 min-w-[10.5rem] overflow-hidden rounded-2xl bg-bloomora-white p-1 shadow-[0_12px_32px_-12px_rgba(91,74,140,0.45)] ring-1 ring-[color:var(--bloomora-border)]"
-        >
-          <button
-            type="button"
-            role="menuitem"
-            className="flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-bloomora-deep transition hover:bg-[color:var(--bloomora-surface-3)]"
-            onClick={(e) => {
-              e.stopPropagation()
-              setOpen(false)
-              onEdit()
-            }}
-          >
-            <span aria-hidden>✏️</span> Editar
-          </button>
-          <button
-            type="button"
-            role="menuitem"
-            className="flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-[#d64062] transition hover:bg-[color:var(--bloomora-surface-3)]"
-            onClick={(e) => {
-              e.stopPropagation()
-              setOpen(false)
-              onDelete()
-            }}
-          >
-            <span aria-hidden>🗑️</span> Quitar
-          </button>
-        </div>
-      ) : null}
+      {open
+        ? createPortal(
+            <div
+              ref={menuRef}
+              role="menu"
+              className="min-w-[10.5rem] overflow-hidden rounded-2xl bg-bloomora-white p-1 shadow-[0_12px_32px_-12px_rgba(91,74,140,0.45)] ring-1 ring-[color:var(--bloomora-border)]"
+              style={
+                coords
+                  ? {
+                      position: 'fixed',
+                      zIndex: Z_MORE_MENU,
+                      top: coords.top,
+                      left: coords.left,
+                      width: coords.width,
+                    }
+                  : {
+                      position: 'fixed',
+                      zIndex: Z_MORE_MENU,
+                      top: 10,
+                      left: 10,
+                      width: MORE_MENU_WIDTH,
+                      visibility: 'hidden',
+                    }
+              }
+            >
+              <button
+                type="button"
+                role="menuitem"
+                className="flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-bloomora-deep transition hover:bg-[color:var(--bloomora-surface-3)]"
+                onClick={(e) => {
+                  e.stopPropagation()
+                  setOpen(false)
+                  onEdit()
+                }}
+              >
+                <span aria-hidden>✏️</span> Editar
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                className="flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-[#d64062] transition hover:bg-[color:var(--bloomora-surface-3)]"
+                onClick={(e) => {
+                  e.stopPropagation()
+                  setOpen(false)
+                  onDelete()
+                }}
+              >
+                <span aria-hidden>🗑️</span> Quitar
+              </button>
+            </div>,
+            document.body,
+          )
+        : null}
     </div>
   )
 }
