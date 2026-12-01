@@ -593,19 +593,13 @@ export function ListsPage() {
           busy={addListMut.isPending}
         />
       ) : (
-        <div
-          className={cn(
-            'grid min-w-0 gap-4',
-            isWide &&
-              'min-[600px]:grid-cols-[minmax(15rem,18.5rem)_minmax(0,1fr)] min-[1024px]:grid-cols-[minmax(16rem,20rem)_minmax(0,1fr)] min-[600px]:items-start',
-          )}
-        >
+        <div className="bloomora-lists-layout">
           {showListPanel ? (
             <aside
               className={cn(
-                'min-w-0',
+                'bloomora-lists-panel min-w-0',
                 isWide
-                  ? 'rounded-[1.5rem] border border-[color:var(--bloomora-border)] bg-bloomora-white p-4 shadow-[0_10px_30px_-18px_rgba(91,74,140,0.28)] sm:p-5'
+                  ? 'bloomora-lists-pad rounded-[1.5rem] border border-[color:var(--bloomora-border)] bg-bloomora-white shadow-[0_10px_30px_-18px_rgba(91,74,140,0.28)]'
                   : 'p-0',
               )}
             >
@@ -650,7 +644,7 @@ export function ListsPage() {
                           type="button"
                           onClick={() => selectList(l.id)}
                           className={cn(
-                            'flex w-full items-center gap-3 rounded-[1.15rem] px-3 py-3 text-left transition touch-manipulation',
+                            'bloomora-lists-pad flex w-full min-w-0 items-center gap-3 rounded-[1.15rem] text-left transition touch-manipulation',
                             active
                               ? 'bg-bloomora-blush/80 ring-2 ring-bloomora-rose/45'
                               : isWide
@@ -666,8 +660,8 @@ export function ListsPage() {
                             {emoji}
                           </span>
                           <span className="min-w-0 flex-1">
-                            <span className="flex items-center gap-1.5">
-                              <span className="truncate font-bold text-bloomora-deep">
+                            <span className="flex min-w-0 items-center gap-1.5">
+                              <span className="bloomora-lists-sidebar-name font-bold text-bloomora-deep">
                                 {l.title}
                               </span>
                               {active && isWide ? (
@@ -680,7 +674,7 @@ export function ListsPage() {
                               <span className="bloomora-lists-progress min-w-0 flex-1">
                                 <span style={{ width: `${pct}%` }} />
                               </span>
-                              <span className="shrink-0 text-xs font-semibold tabular-nums text-bloomora-text-muted">
+                              <span className="bloomora-lists-meta shrink-0 font-semibold tabular-nums text-bloomora-text-muted">
                                 {l.doneCount} de {l.totalCount}
                               </span>
                             </span>
@@ -698,7 +692,7 @@ export function ListsPage() {
               )}
 
               {!isWide && lists.length > 0 ? (
-                <div className="mt-5 rounded-[1.25rem] border border-dashed border-bloomora-lilac/45 bg-bloomora-mist/30 p-4">
+                <div className="bloomora-lists-pad mt-5 rounded-[1.25rem] border border-dashed border-bloomora-lilac/45 bg-bloomora-mist/30">
                   <p className="mb-3 text-sm font-bold text-bloomora-deep">
                     Ideas para tu próxima lista
                   </p>
@@ -722,7 +716,7 @@ export function ListsPage() {
           ) : null}
 
           {showDetailPanel ? (
-            <section className="min-w-0 rounded-[1.5rem] border border-[color:var(--bloomora-border)] bg-bloomora-white p-4 shadow-[0_10px_30px_-18px_rgba(91,74,140,0.28)] sm:p-5 max-[599px]:rounded-none max-[599px]:border-0 max-[599px]:bg-transparent max-[599px]:p-0 max-[599px]:shadow-none">
+            <section className="bloomora-lists-panel bloomora-lists-detail bloomora-lists-pad min-w-0 w-full rounded-[1.5rem] border border-[color:var(--bloomora-border)] bg-bloomora-white shadow-[0_10px_30px_-18px_rgba(91,74,140,0.28)] max-[599px]:rounded-none max-[599px]:border-0 max-[599px]:bg-transparent max-[599px]:shadow-none">
               {!selected ? (
                 <p className="text-sm text-bloomora-text-muted">
                   Elige una lista o crea una nueva.
@@ -730,7 +724,7 @@ export function ListsPage() {
               ) : (
                 <>
                   {showMobileDetail ? (
-                    <header className="mb-4 flex items-center gap-2">
+                    <header className="bloomora-lists-detail-head mb-4">
                       <BackButton
                         parentTo="/app/lists"
                         parentLabel="Listas"
@@ -740,13 +734,13 @@ export function ListsPage() {
                           clearMobileDetail()
                         }}
                       />
-                      <h2 className="min-w-0 flex-1 truncate text-center text-lg font-bold text-bloomora-deep">
+                      <h2 className="bloomora-lists-detail-title min-w-0 flex-1 text-center font-bold text-bloomora-deep">
                         {selected.title}
                       </h2>
                       <button
                         type="button"
                         aria-label="Más acciones"
-                        className="grid size-11 place-items-center rounded-full text-xl text-bloomora-deep"
+                        className="bloomora-lists-icon-btn grid place-items-center rounded-full text-xl text-bloomora-deep"
                         onClick={() => setActionsOpen(true)}
                       >
                         ⋮
@@ -786,15 +780,15 @@ export function ListsPage() {
 
                   <div
                     className={cn(
-                      'rounded-[1.25rem] bg-bloomora-mist/45 p-3 sm:p-4',
+                      'bloomora-lists-pad rounded-[1.25rem] bg-bloomora-mist/45',
                       showMobileDetail && 'bg-bloomora-white ring-1 ring-[color:var(--bloomora-border)]',
                     )}
                   >
-                    <div className="flex flex-wrap items-start gap-3">
+                    <div className="bloomora-lists-detail-head">
                       <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-bloomora-blush text-2xl">
                         {selectedEmoji}
                       </span>
-                      <div className="min-w-0 flex-1">
+                      <div className="bloomora-lists-detail-titleblock min-w-0">
                         {renaming ? (
                           <form
                             onSubmit={handleRenameList}
@@ -811,9 +805,9 @@ export function ListsPage() {
                             </Button>
                           </form>
                         ) : (
-                          <div className="flex flex-wrap items-center gap-2">
+                          <div className="flex min-w-0 flex-wrap items-center gap-2">
                             {!showMobileDetail ? (
-                              <h2 className="text-xl font-bold text-bloomora-deep">
+                              <h2 className="bloomora-lists-detail-title font-bold text-bloomora-deep">
                                 {selected.title}
                               </h2>
                             ) : null}
@@ -834,7 +828,7 @@ export function ListsPage() {
                             ) : null}
                           </div>
                         )}
-                        <p className="mt-0.5 text-sm text-bloomora-text-muted">
+                        <p className="bloomora-lists-meta mt-0.5 text-bloomora-text-muted">
                           {selectedTotal === 0
                             ? 'Sin ítems todavía'
                             : `${selectedDone} de ${selectedTotal} hechos`}
@@ -843,7 +837,7 @@ export function ListsPage() {
                             : ''}
                         </p>
                       </div>
-                      <div className="ml-auto flex flex-wrap items-center gap-2">
+                      <div className="bloomora-lists-detail-tools">
                         {canUseGadgets ? (
                           <Button
                             type="button"
@@ -871,7 +865,7 @@ export function ListsPage() {
                           <button
                             type="button"
                             aria-label="Más acciones"
-                            className="grid size-10 place-items-center rounded-full text-lg text-bloomora-deep ring-1 ring-[color:var(--bloomora-border)]"
+                            className="bloomora-lists-icon-btn grid place-items-center rounded-full text-lg text-bloomora-deep ring-1 ring-[color:var(--bloomora-border)]"
                             onClick={() => setActionsOpen(true)}
                           >
                             ⋮
@@ -909,7 +903,7 @@ export function ListsPage() {
                   {!showMobileDetail ? (
                     <form
                       onSubmit={handleAddItem}
-                      className="mt-4 flex items-center gap-2 rounded-pill bg-bloomora-blush/70 p-1.5 ring-1 ring-[color:var(--bloomora-border)]"
+                      className="bloomora-lists-add mt-4 rounded-pill bg-bloomora-blush/70 p-1.5 ring-1 ring-[color:var(--bloomora-border)]"
                     >
                       <span className="pl-3 text-bloomora-rose-deep" aria-hidden>
                         +
@@ -923,7 +917,7 @@ export function ListsPage() {
                             ? 'Escribe tu primer ítem…'
                             : 'Agregar algo a la lista…'
                         }
-                        className="min-h-11 min-w-0 flex-1 bg-transparent px-1 text-sm font-semibold text-bloomora-deep outline-none placeholder:text-bloomora-text-muted"
+                        className="bloomora-lists-add__input min-h-11 bg-transparent px-1 font-semibold text-bloomora-deep outline-none placeholder:text-bloomora-text-muted"
                       />
                       <span className="hidden text-xs font-bold text-bloomora-text-muted sm:inline">
                         Enter ↵
@@ -932,7 +926,7 @@ export function ListsPage() {
                         type="submit"
                         disabled={!newItem.trim() || addItem.isPending}
                         aria-label="Agregar ítem"
-                        className="grid size-11 shrink-0 place-items-center rounded-full bg-[color:var(--bloomora-accent-bg)] text-lg font-bold text-[color:var(--bloomora-accent-on)] shadow-sm disabled:opacity-45"
+                        className="bloomora-lists-add__submit grid place-items-center rounded-full bg-[color:var(--bloomora-accent-bg)] text-lg font-bold text-[color:var(--bloomora-accent-on)] shadow-sm disabled:opacity-45"
                       >
                         +
                       </button>
@@ -1066,7 +1060,7 @@ export function ListsPage() {
                   {showMobileDetail ? (
                     <form
                       onSubmit={handleAddItem}
-                      className="sticky bottom-0 z-10 mt-4 flex items-center gap-2 rounded-pill bg-bloomora-white p-1.5 shadow-[0_8px_28px_-10px_rgba(91,74,140,0.35)] ring-1 ring-[color:var(--bloomora-border)]"
+                      className="bloomora-lists-add sticky bottom-0 z-10 mt-4 rounded-pill bg-bloomora-white p-1.5 shadow-[0_8px_28px_-10px_rgba(91,74,140,0.35)] ring-1 ring-[color:var(--bloomora-border)]"
                     >
                       <span className="pl-3 text-bloomora-rose-deep" aria-hidden>
                         +
@@ -1076,13 +1070,13 @@ export function ListsPage() {
                         value={newItem}
                         onChange={(e) => setNewItem(e.target.value)}
                         placeholder="Agregar algo…"
-                        className="min-h-11 min-w-0 flex-1 bg-transparent px-1 text-sm font-semibold outline-none"
+                        className="bloomora-lists-add__input min-h-11 bg-transparent px-1 font-semibold outline-none"
                       />
                       <button
                         type="submit"
                         disabled={!newItem.trim() || addItem.isPending}
                         aria-label="Agregar ítem"
-                        className="grid size-12 shrink-0 place-items-center rounded-full bg-[color:var(--bloomora-accent-bg)] text-xl font-bold text-[color:var(--bloomora-accent-on)] shadow-md disabled:opacity-45"
+                        className="bloomora-lists-add__submit grid place-items-center rounded-full bg-[color:var(--bloomora-accent-bg)] text-xl font-bold text-[color:var(--bloomora-accent-on)] shadow-md disabled:opacity-45"
                       >
                         +
                       </button>
@@ -1317,13 +1311,13 @@ function ListItemMoreMenu({
   }, [open])
 
   return (
-    <div ref={rootRef} className="relative shrink-0">
+    <div ref={rootRef} className="bloomora-lists-more relative">
       <button
         type="button"
         aria-label="Más acciones"
         aria-haspopup="menu"
         aria-expanded={open}
-        className="flex size-11 shrink-0 items-center justify-center rounded-xl border border-[color:var(--bloomora-border)] bg-bloomora-white/90 text-lg font-bold leading-none text-bloomora-deep shadow-sm ring-1 ring-[color:var(--bloomora-border)] transition hover:bg-[color:var(--bloomora-surface-3)]"
+        className="bloomora-lists-icon-btn flex items-center justify-center rounded-xl border border-[color:var(--bloomora-border)] bg-bloomora-white/90 text-lg font-bold leading-none text-bloomora-deep shadow-sm ring-1 ring-[color:var(--bloomora-border)] transition hover:bg-[color:var(--bloomora-surface-3)]"
         onClick={(e) => {
           e.stopPropagation()
           setOpen((v) => !v)
@@ -1579,7 +1573,7 @@ function ListItemRow({
 
       <div
         className={cn(
-          'relative z-10 flex w-full min-w-0 items-start gap-3 p-3 ring-1 ring-[color:var(--bloomora-border)] sm:p-3.5',
+          'bloomora-lists-item-row relative z-10 w-full ring-1 ring-[color:var(--bloomora-border)]',
           swipeEnabled
             ? cn('bg-bloomora-white', item.done && 'bg-bloomora-mist')
             : cn('bg-bloomora-mist/40', item.done && 'bg-bloomora-mist/25'),
@@ -1637,7 +1631,7 @@ function ListItemRow({
                 else onToggle(!item.done)
               }}
               className={cn(
-                'mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-[0.7rem] border-2 text-sm font-bold transition',
+                'bloomora-lists-icon-btn flex items-center justify-center rounded-[0.7rem] border-2 text-sm font-bold transition',
                 multiSelectMode
                   ? selected
                     ? 'border-bloomora-violet bg-[color:var(--bloomora-accent-bg)] text-[color:var(--bloomora-accent-on)]'
@@ -1649,52 +1643,50 @@ function ListItemRow({
             >
               {(multiSelectMode ? selected : item.done) ? '✓' : ''}
             </button>
-            <div className="min-w-0 flex-1">
-              <p
-                className={cn(
-                  'min-w-0 whitespace-normal font-semibold text-bloomora-deep [overflow-wrap:anywhere] [word-break:break-word]',
-                  item.done &&
-                    'text-bloomora-text-muted line-through decoration-bloomora-lilac/60',
-                )}
-                style={{
-                  fontSize: 'clamp(14px, 3.8vw, 16px)',
-                  lineHeight: 1.35,
-                }}
-              >
-                {item.title}
-              </p>
+            <p
+              className={cn(
+                'bloomora-lists-item-text font-semibold text-bloomora-deep',
+                item.done &&
+                  'text-bloomora-text-muted line-through decoration-bloomora-lilac/60',
+              )}
+            >
+              {item.title}
+            </p>
+            {!multiSelectMode ? (
+            <div className="bloomora-lists-item-actions">
+              {showHoverActions ? (
+                <div
+                  className="pointer-events-none flex items-center gap-1.5 opacity-0 transition-opacity duration-150 group-hover/item:pointer-events-auto group-hover/item:opacity-100 focus-within:pointer-events-auto focus-within:opacity-100"
+                  aria-hidden={false}
+                >
+                  <button
+                    type="button"
+                    className="rounded-full bg-bloomora-white px-3 py-1.5 text-xs font-semibold text-bloomora-violet ring-1 ring-[color:var(--bloomora-border)] transition hover:bg-[color:var(--bloomora-surface-3)]"
+                    onClick={beginEdit}
+                  >
+                    Editar
+                  </button>
+                  <button
+                    type="button"
+                    className="rounded-full bg-bloomora-white px-3 py-1.5 text-xs font-semibold text-[#d64062] ring-1 ring-red-200/60 transition hover:bg-[color:var(--bloomora-surface-3)]"
+                    onClick={beginDelete}
+                  >
+                    Quitar
+                  </button>
+                </div>
+              ) : null}
+              {!multiSelectMode && !showHoverActions ? (
+                <ListItemMoreMenu onEdit={beginEdit} onDelete={beginDelete} />
+              ) : null}
+              {showAgenda ? (
+                <ListItemAgendaMenu
+                  cedula={cedula}
+                  itemTitle={item.title}
+                  itemDone={item.done}
+                  onTransferred={markAsTransferred}
+                />
+              ) : null}
             </div>
-            {showHoverActions ? (
-              <div
-                className="pointer-events-none flex shrink-0 items-center gap-1.5 self-center opacity-0 transition-opacity duration-150 group-hover/item:pointer-events-auto group-hover/item:opacity-100 focus-within:pointer-events-auto focus-within:opacity-100"
-                aria-hidden={false}
-              >
-                <button
-                  type="button"
-                  className="rounded-full bg-bloomora-white px-3 py-1.5 text-xs font-semibold text-bloomora-violet ring-1 ring-[color:var(--bloomora-border)] transition hover:bg-[color:var(--bloomora-surface-3)]"
-                  onClick={beginEdit}
-                >
-                  Editar
-                </button>
-                <button
-                  type="button"
-                  className="rounded-full bg-bloomora-white px-3 py-1.5 text-xs font-semibold text-[#d64062] ring-1 ring-red-200/60 transition hover:bg-[color:var(--bloomora-surface-3)]"
-                  onClick={beginDelete}
-                >
-                  Quitar
-                </button>
-              </div>
-            ) : null}
-            {!multiSelectMode && !showHoverActions ? (
-              <ListItemMoreMenu onEdit={beginEdit} onDelete={beginDelete} />
-            ) : null}
-            {showAgenda ? (
-              <ListItemAgendaMenu
-                cedula={cedula}
-                itemTitle={item.title}
-                itemDone={item.done}
-                onTransferred={markAsTransferred}
-              />
             ) : null}
           </>
         )}

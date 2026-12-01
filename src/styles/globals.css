@@ -1907,6 +1907,183 @@
   }
 }
 
+/*
+ * Listas: fuera de @layer para ganar a utilidades Tailwind (text-*, p-*, size-*).
+ * Reutiliza el criterio de clamp del proyecto; estos valores son los de la sección.
+ */
+.bloomora-lists-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: clamp(12px, 2vw, 24px);
+  width: 100%;
+  min-width: 0;
+}
+
+@media (min-width: 1100px) {
+  .bloomora-lists-layout {
+    grid-template-columns: minmax(280px, 360px) minmax(0, 1fr);
+    align-items: start;
+  }
+}
+
+.bloomora-lists-layout > * {
+  min-width: 0;
+  width: 100%;
+}
+
+.bloomora-lists-panel {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.bloomora-lists-panel :is(.flex, .inline-flex, .grid) > * {
+  min-width: 0;
+}
+
+.bloomora-lists-panel button {
+  flex-shrink: 0;
+}
+
+.bloomora-lists-pad {
+  padding: clamp(10px, 1.5vw, 20px);
+}
+
+@media (max-width: 599px) {
+  .bloomora-lists-detail.bloomora-lists-pad {
+    padding: 0;
+  }
+}
+
+.bloomora-lists-detail {
+  container-type: inline-size;
+  container-name: lists-detail;
+}
+
+.bloomora-lists-detail-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: clamp(8px, 1.2vw, 16px);
+  min-width: 0;
+}
+
+.bloomora-lists-detail-titleblock {
+  flex: 1 1 10rem;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.bloomora-lists-detail-title {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  word-break: normal;
+  font-size: clamp(1.25rem, 1rem + 1.2vw, 1.75rem);
+  line-height: 1.2;
+}
+
+.bloomora-lists-detail-tools {
+  display: flex;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: clamp(6px, 1vw, 12px);
+  margin-left: auto;
+  position: static;
+}
+
+.bloomora-lists-sidebar-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: clamp(0.9rem, 0.85rem + 0.4vw, 1.05rem);
+}
+
+.bloomora-lists-meta {
+  font-size: clamp(0.75rem, 0.72rem + 0.25vw, 0.875rem);
+  line-height: 1.35;
+}
+
+.bloomora-lists-item-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: clamp(6px, 1vw, 12px);
+  width: 100%;
+  min-width: 0;
+  padding: clamp(10px, 1.5vw, 20px);
+  box-sizing: border-box;
+}
+
+.bloomora-lists-item-text {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: normal;
+  font-size: clamp(0.9rem, 0.85rem + 0.4vw, 1.05rem);
+  line-height: 1.35;
+}
+
+.bloomora-lists-icon-btn,
+.bloomora-lists-more > button,
+.bloomora-lists-item-actions > button {
+  flex: 0 0 auto;
+  width: clamp(32px, 4vw, 40px);
+  height: clamp(32px, 4vw, 40px);
+  min-width: clamp(32px, 4vw, 40px);
+  min-height: clamp(32px, 4vw, 40px);
+}
+
+.bloomora-lists-item-actions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: clamp(6px, 1vw, 12px);
+  margin-left: auto;
+}
+
+.bloomora-lists-more {
+  position: relative;
+  flex: 0 0 auto;
+}
+
+@container lists-detail (max-width: 519px) {
+  .bloomora-lists-item-actions {
+    flex: 1 0 100%;
+    justify-content: flex-end;
+  }
+}
+
+.bloomora-lists-add {
+  display: flex;
+  align-items: center;
+  gap: clamp(6px, 1vw, 12px);
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.bloomora-lists-add__input {
+  width: 100%;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.bloomora-lists-add__input::placeholder {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bloomora-lists-add__submit {
+  flex: 0 0 auto;
+}
+
 /* Fuera de @layer para ganar a overflow-hidden de la card */
 .goal-progress-card {
   overflow: visible;
