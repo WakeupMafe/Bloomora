@@ -15,6 +15,7 @@ import {
   PROFILE_PASSWORD_MIN_LENGTH,
   ensureProfile,
   fetchProfile,
+  fetchProfileByCedula,
   setProfilePassword,
   type FormattedAuthError,
 } from '@/services/supabase/profilesRepo'
@@ -127,20 +128,16 @@ export function PhoneGatePage() {
     try {
       const already = await fetchProfile(sb, phoneDigits)
       if (already) {
-        if (already.password_hash) {
-          setUserError(
-            'Ya tienes cuenta. Entra desde Ingresar con tu cédula o celular y contraseña.',
-          )
-          return
-        }
-        try {
-          await setProfilePassword(sb, already.cedula, password)
-        } catch (pwdErr) {
-          presentAuthError(pwdErr, { setError, showToast, alert })
-          return
-        }
-        setSession(phoneDigits, already.cedula)
-        setStep('success')
+        setUserError(
+          'Ese celular ya está registrado. Entra desde Ingresar con tu cédula o celular.',
+        )
+        return
+      }
+      const cedulaTaken = await fetchProfileByCedula(sb, cedulaDigits)
+      if (cedulaTaken) {
+        setUserError(
+          'Esa cédula ya está registrada. Entra desde Ingresar con tu cédula o celular.',
+        )
         return
       }
 

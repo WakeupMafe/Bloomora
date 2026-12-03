@@ -14,8 +14,7 @@ import {
   isChunkLoadError,
   reloadOnceForStaleChunk,
 } from '@/lib/chunkLoadRecovery'
-import { DayHomePage } from '@/pages/DayHomePage'
-import { PhoneGatePage } from '@/pages/PhoneGatePage'
+import { CreatePasswordPage } from '@/pages/CreatePasswordPage'
 import { QuickEntryPage } from '@/pages/QuickEntryPage'
 import { WelcomePage } from '@/pages/WelcomePage'
 
@@ -82,6 +81,22 @@ const EditProfilePage = createLazyPage(
       default: m.EditProfilePage,
     })),
   'Cargando perfil…',
+)
+
+const DayHomePage = createLazyPage(
+  () =>
+    import('@/pages/DayHomePage').then((m) => ({
+      default: m.DayHomePage,
+    })),
+  'Cargando tu día…',
+)
+
+const PhoneGatePage = createLazyPage(
+  () =>
+    import('@/pages/PhoneGatePage').then((m) => ({
+      default: m.PhoneGatePage,
+    })),
+  'Cargando…',
 )
 
 const GoalsOverviewPage = createLazyPage(
@@ -164,6 +179,7 @@ export const appRouter = createBrowserRouter([
       { index: true, element: <WelcomePage /> },
       { path: 'entrar', element: <QuickEntryPage /> },
       { path: 'phone', element: <PhoneGatePage /> },
+      { path: 'crear-contrasena', element: <CreatePasswordPage /> },
       ...(import.meta.env.DEV
         ? ([
             {

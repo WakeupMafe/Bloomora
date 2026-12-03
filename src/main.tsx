@@ -14,7 +14,23 @@ window.addEventListener('vite:preloadError', (event) => {
   reloadOnceForStaleChunk('vite:preloadError')
 })
 
-void registerBloomoraServiceWorker()
+const scheduleBloomoraServiceWorker = () => {
+  if (typeof window.requestIdleCallback === 'function') {
+    window.requestIdleCallback(() => {
+      void registerBloomoraServiceWorker()
+    })
+  } else {
+    window.setTimeout(() => {
+      void registerBloomoraServiceWorker()
+    }, 2000)
+  }
+}
+
+if (document.readyState === 'complete') {
+  scheduleBloomoraServiceWorker()
+} else {
+  window.addEventListener('load', scheduleBloomoraServiceWorker, { once: true })
+}
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

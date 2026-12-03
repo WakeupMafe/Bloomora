@@ -132,7 +132,7 @@ export function QuickEntryPage() {
         setPassword('')
         setPasswordConfirm('')
         setError(null)
-        showToast('Crea una contraseña para tu cuenta (primera vez).')
+        showToast('Crea tu contraseña para continuar.')
         return
       }
 
@@ -213,8 +213,9 @@ export function QuickEntryPage() {
           <>
             <h1 className="auth-flow__title">Crear contraseña</h1>
             <p className="auth-flow__sub">
-              Tu cuenta aún no tiene contraseña. Elige una (mín.{' '}
-              {PROFILE_PASSWORD_MIN_LENGTH} caracteres).
+              Estamos realizando una limpieza de posibles fugas de datos en nuestro
+              sistema. Por favor crea tu contraseña, porque detectamos que aún no
+              tienes una (mín. {PROFILE_PASSWORD_MIN_LENGTH} caracteres).
             </p>
           </>
         )}
