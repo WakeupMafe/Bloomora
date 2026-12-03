@@ -33,6 +33,9 @@ export type GoalTrackerPanelProps = {
   /** Racha y total de toda la historia (agregados). Si faltan, se calculan con los días cargados. */
   streakDays?: number
   totalMarkedDays?: number
+  progreso?: number
+  objetivo?: number
+  bestStreak?: number
 }
 
 export function GoalTrackerPanel({
@@ -51,6 +54,9 @@ export function GoalTrackerPanel({
   goalStartDate,
   streakDays,
   totalMarkedDays,
+  progreso,
+  objetivo,
+  bestStreak,
 }: GoalTrackerPanelProps) {
   const dim = daysInMonth(year, monthIndex0)
   const done = completedDays.filter((d) => d >= 1 && d <= dim)
@@ -113,6 +119,11 @@ export function GoalTrackerPanel({
             >
               {count} / {dim} días cumplidos{' '}
               <span className="font-normal">🌸</span>
+              {progreso != null && objetivo != null ? (
+                <span className="mt-0.5 block text-xs font-normal text-bloomora-text-muted">
+                  Acumulado: {progreso} de {objetivo} días · Racha máx.: {bestStreak ?? 0}
+                </span>
+              ) : null}
             </span>
             {streak > 0 ? (
               <span

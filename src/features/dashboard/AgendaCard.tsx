@@ -436,7 +436,10 @@ export function AgendaCard({ className }: AgendaCardProps) {
         <button
           type="button"
           onClick={openCreateForm}
-          className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-pill bg-[color:var(--bloomora-accent-bg)] px-[1.125rem] text-[0.9375rem] font-bold text-[color:var(--bloomora-accent-on)] shadow-[0_4px_12px_rgba(232,155,184,0.35)] transition hover:brightness-105"
+          className={cn(
+            "inline-flex min-h-11 shrink-0 items-center justify-center rounded-pill bg-[color:var(--bloomora-accent-bg)] px-[1.125rem] text-[0.9375rem] font-bold text-[color:var(--bloomora-accent-on)] shadow-[0_4px_12px_rgba(232,155,184,0.35)] transition hover:brightness-105",
+            sortedTasks.length > 0 && "max-[599px]:hidden",
+          )}
         >
           + Tarea
         </button>
@@ -739,6 +742,16 @@ export function AgendaCard({ className }: AgendaCardProps) {
               ))}
             </ul>
           </div>
+        ) : null}
+
+        {!isLoading && sortedTasks.length > 0 && !showCreateForm ? (
+          <button
+            type="button"
+            onClick={openCreateForm}
+            className="mt-3 hidden w-full min-h-10 items-center justify-center rounded-pill border border-dashed border-[color:var(--bloomora-border)] bg-transparent px-4 text-sm font-semibold text-bloomora-violet transition hover:bg-bloomora-mist/60 max-[599px]:inline-flex"
+          >
+            + Agregar tarea
+          </button>
         ) : null}
 
         {showCreateForm ? (

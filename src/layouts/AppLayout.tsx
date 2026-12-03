@@ -3,6 +3,7 @@ import { ListGadgetsProvider } from '@/contexts/ListGadgetsContext'
 import { TaskBlockCountdownProvider } from '@/contexts/TaskBlockCountdownContext'
 import { WorkspaceToolsProvider } from '@/contexts/WorkspaceToolsContext'
 import { AgendaStartSoonHost } from '@/features/dashboard/AgendaStartSoonHost'
+import { AppUpdateBanner } from '@/features/pwa/AppUpdateBanner'
 import { InstallBloomoraPrompt } from '@/features/pwa/InstallBloomoraPrompt'
 import { DashboardShellNav } from '@/features/dashboard/DashboardShellNav'
 import { FlashcardsPipProvider } from '@/features/flashcards/pip/FlashcardsPipContext'
@@ -31,6 +32,7 @@ export function AppLayout() {
                 <ListGadgetsHost />
                 <FlashcardsPipHost />
                 <AgendaStartSoonHost />
+                <AppUpdateBanner />
                 <InstallBloomoraPrompt />
               </RequirePhone>
             </FlashcardsPipProvider>

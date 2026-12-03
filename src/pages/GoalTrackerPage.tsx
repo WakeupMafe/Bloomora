@@ -285,6 +285,13 @@ export function GoalTrackerPage() {
         goalStartDate={goal.fecha_inicio}
         streakDays={goal.streak}
         totalMarkedDays={goal.totalMarkedDays}
+        {...(goal.frecuencia === 'mensual'
+          ? {}
+          : {
+              progreso: goal.progreso,
+              objetivo: goal.objetivo,
+              bestStreak: goal.bestStreak,
+            })}
         onTrackerColorChange={(id) =>
           setTrackerMut.mutate({ goalId: goal.id, trackerColorId: id })
         }

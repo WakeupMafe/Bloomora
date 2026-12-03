@@ -7,6 +7,7 @@ import {
   type RefObject,
 } from 'react'
 import { useBloomoraToast } from '@/contexts/BloomoraToastContext'
+import { sanitizeNoteHtml } from '@/lib/safeHtml'
 import {
   cleanLeadingEmptyNoteBlocks,
   extractOverflowHtml,
@@ -673,7 +674,7 @@ export function NotePagesEditor({
                             .split(/\r?\n+/)
                             .map((paragraph) => `<p>${paragraph.replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char] ?? char).replace(/\n/g, '<br>')}</p>`)
                             .join('')
-                      document.execCommand('insertHTML', false, cleanLeadingEmptyNoteBlocks(pastedHtml))
+                      document.execCommand('insertHTML', false, sanitizeNoteHtml(cleanLeadingEmptyNoteBlocks(pastedHtml)))
                       onPageInput()
                       scheduleOverflowCheck(pageIndex)
                     }}

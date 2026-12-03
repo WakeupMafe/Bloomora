@@ -1,8 +1,9 @@
 import type { MockGoalRow } from '@/data/dashboardMock'
 import {
-  buildGoalProgressInsights,
-  monthKey,
-} from '@/features/goals/goalTrackerUtils'
+  goalProgressUiFields,
+  type GoalProgressMeta,
+} from '@/features/goals/goalProgress'
+import { monthKey } from '@/features/goals/goalTrackerUtils'
 import type { GoalDbRow } from '@/services/supabase/goalsRepo'
 
 function uiVariant(row: GoalDbRow): MockGoalRow['variant'] {
@@ -34,14 +35,34 @@ export function dbGoalToUi(
   completedDaysByMonth: Record<string, number[]>,
   stats?: { totalDays?: number; currentStreak?: number },
 ): MockGoalRow {
-  const insights = buildGoalProgressInsights(completedDaysByMonth)
+  const meta: GoalProgressMeta = {
+    goalType: row.goal_type,
+    frequency: row.frequency,
+    unit: row.unit,
+    targetValue: row.target_value,
+    startDate: row.start_date ?? localYmdFromTimestamp(row.created_at),
+    endDate: row.end_date,
+    legacyLabel: row.progress_label,
+    logs: [],
+  }
+  const ui = goalProgressUiFields(meta, completedDaysByMonth)
+  // Meta de un mes concreto: el conteo sigue siendo solo el mes actual.
+  const monthly = row.frequency === 'monthly'
   const now = new Date()
-  const objetivo = row.target_value != null ? Number(row.target_value) : 30
-  const progreso = (
-    completedDaysByMonth[monthKey(now.getFullYear(), now.getMonth())] ?? []
-  ).length
-  const percent =
-    objetivo > 0 ? Math.min(100, Math.round((progreso / objetivo) * 100)) : 0
+  const objetivo = monthly
+    ? row.target_value != null
+      ? Number(row.target_value)
+      : 30
+    : ui.objetivo
+  const progreso = monthly
+    ? (completedDaysByMonth[monthKey(now.getFullYear(), now.getMonth())] ?? [])
+        .length
+    : ui.progreso
+  const percent = monthly
+    ? objetivo > 0
+      ? Math.min(100, Math.round((progreso / objetivo) * 100))
+      : 0
+    : ui.percent
   const tipo: MockGoalRow['tipo'] =
     row.goal_type === 'habit'
       ? row.frequency?.startsWith('weekly')
@@ -88,14 +109,17 @@ export function dbGoalToUi(
     frecuencia,
     progreso,
     objetivo,
-    streak: stats?.currentStreak ?? insights.diasConsecutivos,
-    totalMarkedDays: stats?.totalDays ?? insights.totalDiasCumplidos,
+    streak: stats?.currentStreak ?? ui.streak,
+    bestStreak: ui.bestStreak,
+    streakLabel: ui.streakLabel,
+    totalMarkedDays: ui.totalMarkedDays,
     categoria,
     prioridad,
     estado,
     fecha_inicio: row.start_date ?? localYmdFromTimestamp(row.created_at) ?? null,
     fecha_fin: row.end_date ?? null,
-    label: row.progress_label ?? undefined,
+    label: monthly ? (row.progress_label ?? undefined) : ui.label,
+    progressMeta: meta,
     accent: uiAccent(row),
     trackerColorId: row.tracker_color_id ?? undefined,
     completedDaysByMonth:

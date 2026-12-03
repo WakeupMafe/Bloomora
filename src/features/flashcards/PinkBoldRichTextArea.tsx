@@ -10,6 +10,7 @@ import {
   prepareFlashcardRichHtml,
   togglePinkBoldOnSelection,
 } from '@/features/flashcards/flashcardRichText'
+import { sanitizeFlashcardHtmlStrict } from '@/lib/safeHtml'
 import { cn } from '@/utils/cn'
 
 type PinkBoldRichTextAreaProps = {
@@ -33,7 +34,7 @@ export function PinkBoldRichTextArea({
   const syncFromValue = useCallback(() => {
     const el = editorRef.current
     if (!el) return
-    const displayHtml = value ? prepareFlashcardRichHtml(value) : ''
+    const displayHtml = value ? sanitizeFlashcardHtmlStrict(prepareFlashcardRichHtml(value)) : ''
     if (el.innerHTML !== displayHtml) {
       isInternalSync.current = true
       el.innerHTML = displayHtml

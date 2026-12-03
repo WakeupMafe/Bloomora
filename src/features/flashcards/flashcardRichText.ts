@@ -159,7 +159,7 @@ export function formatNumberedListsInHtmlString(html: string): string {
   }
 
   const wrap = document.createElement('div')
-  wrap.innerHTML = trimmed
+  wrap.innerHTML = sanitizeFlashcardHtml(trimmed)
 
   const blocks = wrap.children.length > 0 ? [...wrap.children] : [wrap]
 
