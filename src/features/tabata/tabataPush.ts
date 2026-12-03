@@ -1,9 +1,9 @@
 import type { TabataPhase } from '@/features/tabata/tabataTypes'
 import type { PushItem } from '@/lib/push/bloomoraPush'
 
-const WARN_BEFORE_SEC = 10
-/** Solo avisar "quedan 10 s" en bloques de 30 s o más (en los cortos sería ruido). */
-const WARN_MIN_PHASE_SEC = 30
+const WARN_BEFORE_SEC = 15
+/** Avisar también en bloques de trabajo de 20 s, no solo en descansos de 30 s o más. */
+const WARN_MIN_PHASE_SEC = 20
 const TAG = 'bloomora-tabata'
 
 function phaseName(p: TabataPhase): string {

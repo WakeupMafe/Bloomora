@@ -49,6 +49,7 @@ import {
   useUpdateListTitleMutation,
   type UiListItem,
 } from '@/hooks/useBloomoraListItems'
+import { useVisualViewportDock } from '@/features/notes/useVisualViewportDock'
 import { useBodyScrollLock } from '@/hooks/useBodyScrollLock'
 import { useFixedPopoverPosition } from '@/hooks/useFixedPopoverPosition'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
@@ -80,6 +81,7 @@ export function ListsPage() {
   const isWide = useMediaQuery('(min-width: 600px)')
   const isDesktop = useMediaQuery('(min-width: 1024px)')
   const canUseGadgets = useMediaQuery('(min-width: 768px)')
+  const { bottomOffset, keyboardOpen } = useVisualViewportDock()
   const { data: listsData, isLoading: listsLoading } = useBloomoraLists(cedula)
   const lists = listsData ?? EMPTY_LISTS
   const addListMut = useAddListMutation(cedula)
@@ -527,7 +529,18 @@ export function ListsPage() {
   }, [selectedId])
 
   return (
-    <div className="bloomora-lists-page app-shell-padding--dashboard mx-auto flex flex-col gap-5 max-[599px]:gap-4">
+    <div
+      className={cn(
+        'bloomora-lists-page app-shell-padding--dashboard mx-auto flex flex-col gap-5 max-[599px]:gap-4',
+        showMobileDetail && 'bloomora-lists-page--dock',
+        showMobileDetail && keyboardOpen && 'is-keyboard-open',
+      )}
+      style={
+        showMobileDetail
+          ? { ['--bloomora-lists-dock-shift']: `${bottomOffset}px` }
+          : undefined
+      }
+    >
       {!showMobileDetail ? (
         <header className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3 pb-1 pt-6 max-[599px]:pt-6 min-[600px]:pt-8 min-[1024px]:pt-10">
           <div className="min-w-0">
@@ -935,6 +948,11 @@ export function ListsPage() {
                     </form>
                   ) : null}
 
+                  <div
+                    className={
+                      showMobileDetail ? 'bloomora-lists-items' : undefined
+                    }
+                  >
                   {itemsLoading ? (
                     <p className="mt-4 text-sm text-bloomora-text-muted">
                       Cargando…
@@ -1058,11 +1076,12 @@ export function ListsPage() {
                       </ItemSection>
                     </div>
                   )}
+                  </div>
 
                   {showMobileDetail ? (
                     <form
                       onSubmit={handleAddItem}
-                      className="bloomora-lists-add sticky bottom-0 z-10 mt-4 rounded-pill bg-bloomora-white p-1.5 shadow-[0_8px_28px_-10px_rgba(91,74,140,0.35)] ring-1 ring-[color:var(--bloomora-border)]"
+                      className="bloomora-lists-add bloomora-lists-add--dock z-10 mt-3 rounded-pill bg-bloomora-white p-1.5 shadow-[0_8px_28px_-10px_rgba(91,74,140,0.35)] ring-1 ring-[color:var(--bloomora-border)]"
                     >
                       <span className="pl-3 text-bloomora-rose-deep" aria-hidden>
                         +

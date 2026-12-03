@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { AuthErrorBanner } from '@/components/auth/AuthErrorBanner'
 import { BunnyPassword } from '@/components/auth/BunnyPassword'
+import { PasswordConfirmField } from '@/components/auth/PasswordConfirmField'
 import { RegisterShell } from '@/components/auth/RegisterShell'
 import { BloomyPose } from '@/components/brand/BloomyPose'
 import { useBloomoraAlert } from '@/contexts/BloomoraAlertContext'
@@ -263,19 +264,11 @@ export function QuickEntryPage() {
 
         {isCreate ? (
           <>
-            <label className="auth-flow__label" htmlFor="entrar-password-confirm">
-              Confirmar contraseña
-            </label>
-            <div className="auth-flow__field">
-              <input
-                id="entrar-password-confirm"
-                type="password"
-                autoComplete="new-password"
-                value={passwordConfirm}
-                onChange={(e) => setPasswordConfirm(e.target.value)}
-                placeholder="Repite tu contraseña"
-              />
-            </div>
+            <PasswordConfirmField
+              id="entrar-password-confirm"
+              value={passwordConfirm}
+              onChange={setPasswordConfirm}
+            />
           </>
         ) : (
           <p className="mt-4 text-right text-base font-bold text-bloomora-deep">

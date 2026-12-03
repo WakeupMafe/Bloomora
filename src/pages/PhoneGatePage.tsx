@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { AuthErrorBanner } from '@/components/auth/AuthErrorBanner'
 import { BunnyPassword } from '@/components/auth/BunnyPassword'
+import { PasswordConfirmField } from '@/components/auth/PasswordConfirmField'
 import { RegisterShell } from '@/components/auth/RegisterShell'
 import { BloomyPose } from '@/components/brand/BloomyPose'
 import { useBloomoraAlert } from '@/contexts/BloomoraAlertContext'
@@ -382,19 +383,11 @@ export function PhoneGatePage() {
             <Rule ok={passwordRules.number}>Al menos un número</Rule>
             <Rule ok={passwordRules.upper}>Una letra mayúscula</Rule>
           </div>
-          <label className="auth-flow__label" htmlFor="reg-password-confirm">
-            Confirmar contraseña
-          </label>
-          <div className="auth-flow__field">
-            <input
-              id="reg-password-confirm"
-              type="password"
-              autoComplete="new-password"
-              value={passwordConfirm}
-              onChange={(e) => setPasswordConfirm(e.target.value)}
-              placeholder="Repite tu contraseña"
-            />
-          </div>
+          <PasswordConfirmField
+            id="reg-password-confirm"
+            value={passwordConfirm}
+            onChange={setPasswordConfirm}
+          />
           <div className="mt-3">
             <AuthErrorBanner error={error} />
           </div>

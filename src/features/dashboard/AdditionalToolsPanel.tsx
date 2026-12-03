@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { DashboardQuickAction } from '@/components/dashboard/DashboardQuickAction'
 import { DashboardCard } from '@/components/dashboard/DashboardCard'
 import { Button } from '@/components/ui/Button'
@@ -9,6 +9,7 @@ import {
 } from '@/contexts/WorkspaceToolsContext'
 import { useUserPhone } from '@/contexts/UserPhoneContext'
 import { useBloomoraEnglishFlashcardsDashboard } from '@/hooks/useBloomoraEnglishFlashcards'
+import { useFlashcardsPip } from '@/features/flashcards/pip/FlashcardsPipContext'
 import { useTabatas } from '@/hooks/useTabatas'
 import { cn } from '@/utils/cn'
 
@@ -144,6 +145,9 @@ export function AdditionalToolsPanel({ className }: AdditionalToolsPanelProps) {
   const [toolChoice, setToolChoice] = useState<
     'pomodoro' | 'english-notes' | 'tabata' | null
   >(null)
+  const [flashcardsChoiceOpen, setFlashcardsChoiceOpen] = useState(false)
+  const navigate = useNavigate()
+  const { isSupported: pipSupported, openPip } = useFlashcardsPip()
 
   const toolLabel = (id: WorkspaceToolId) =>
     id === 'pomodoro' ? 'Pomodoro' : id === 'tabata' ? 'Tabata' : 'Apuntes'
@@ -186,7 +190,11 @@ export function AdditionalToolsPanel({ className }: AdditionalToolsPanelProps) {
               iconClassName="bg-bloomora-blush text-bloomora-rose-deep ring-bloomora-rose/40"
             />
             <DashboardQuickAction
-              to="/app/flashcards"
+              onClick={() =>
+                pipSupported
+                  ? setFlashcardsChoiceOpen(true)
+                  : navigate('/app/flashcards')
+              }
               label="Flashcards"
               description={
                 isFlashcardsLoading
@@ -285,6 +293,71 @@ export function AdditionalToolsPanel({ className }: AdditionalToolsPanelProps) {
               fullWidth
               className="mt-3"
               onClick={() => setToolChoice(null)}
+            >
+              Cancelar
+            </Button>
+          </section>
+        </div>
+      ) : null}
+      {flashcardsChoiceOpen ? (
+        <div
+          className="fixed inset-0 z-[10080] flex items-center justify-center bg-slate-950/35 p-4 backdrop-blur-sm"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) setFlashcardsChoiceOpen(false)
+          }}
+        >
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="flashcards-choice-title"
+            className="w-full max-w-sm rounded-3xl border border-[color:var(--bloomora-border)] bg-[color:var(--bloomora-surface-1)] p-6 shadow-2xl"
+          >
+            <h2 id="flashcards-choice-title" className="text-lg font-bold text-bloomora-deep">
+              ¿Cómo quieres abrir Flashcards?
+            </h2>
+            <p className="mt-1 text-sm text-bloomora-text-muted">
+              Puedes cambiar de modo cuando quieras.
+            </p>
+            <div className="mt-5 grid gap-3">
+              <Button
+                variant="secondary"
+                fullWidth
+                className="h-auto min-h-0 justify-start rounded-2xl px-4 py-3 text-left"
+                onClick={() => {
+                  setFlashcardsChoiceOpen(false)
+                  navigate('/app/flashcards')
+                }}
+              >
+                <span>
+                  <span className="block text-sm font-bold">Página completa</span>
+                  <span className="mt-0.5 block text-xs font-normal text-bloomora-text-muted">
+                    Todas tus flashcards, mazos y edición.
+                  </span>
+                </span>
+              </Button>
+              <Button
+                variant="secondary"
+                fullWidth
+                className="h-auto min-h-0 justify-start rounded-2xl px-4 py-3 text-left"
+                onClick={() => {
+                  setFlashcardsChoiceOpen(false)
+                  void openPip('decks')
+                }}
+              >
+                <span>
+                  <span className="block text-sm font-bold">Ventana flotante</span>
+                  <span className="mt-0.5 block text-xs font-normal text-bloomora-text-muted">
+                    Mini ventana encima de otras apps: repasa mazos y agrega palabras.
+                  </span>
+                </span>
+              </Button>
+            </div>
+            <Button
+              variant="ghost"
+              size="sm"
+              fullWidth
+              className="mt-3"
+              onClick={() => setFlashcardsChoiceOpen(false)}
             >
               Cancelar
             </Button>

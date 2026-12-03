@@ -190,13 +190,24 @@ export function useTabataTimer() {
     const secLeft = Math.ceil(result.remainingMs / 1000)
     const idx = result.phaseIndex
     const phase = phasesRef.current[idx]
-    if (phase && lastAnnouncedPhaseRef.current !== idx && secLeft >= 1 && secLeft <= VOICE_ANNOUNCE_AT_SEC) {
+    const shouldAnnounce =
+      phase &&
+      lastAnnouncedPhaseRef.current !== idx &&
+      secLeft >= 1 &&
+      secLeft <= VOICE_ANNOUNCE_AT_SEC
+    if (shouldAnnounce) {
       lastAnnouncedPhaseRef.current = idx
       const next = phasesRef.current[idx + 1] ?? null
-      // fases ≤10 s: la voz sale al inicio y en versión corta para no pisar los pitidos
-      speakTabata(buildNextPhaseAnnouncement(next, phase.durationSec <= COUNTDOWN_BEEP_FROM_SEC), mutedRef.current)
+      // Frase completa siempre (“Tu próxima sesión es…”). Si la fase dura ≤15 s, sale al inicio.
+      speakTabata(buildNextPhaseAnnouncement(next, false), mutedRef.current)
     }
-    if (secLeft >= 1 && secLeft <= COUNTDOWN_BEEP_FROM_SEC && lastBeepSecRef.current !== secLeft) {
+    // No pitar en el mismo segundo de la voz, para que no se pisen en fases cortas.
+    if (
+      secLeft >= 1 &&
+      secLeft <= COUNTDOWN_BEEP_FROM_SEC &&
+      lastBeepSecRef.current !== secLeft &&
+      !shouldAnnounce
+    ) {
       lastBeepSecRef.current = secLeft
       playCountdownBeep(mutedRef.current)
       vibrateTabata(20)

@@ -5,6 +5,8 @@ import { WorkspaceToolsProvider } from '@/contexts/WorkspaceToolsContext'
 import { AgendaStartSoonHost } from '@/features/dashboard/AgendaStartSoonHost'
 import { InstallBloomoraPrompt } from '@/features/pwa/InstallBloomoraPrompt'
 import { DashboardShellNav } from '@/features/dashboard/DashboardShellNav'
+import { FlashcardsPipProvider } from '@/features/flashcards/pip/FlashcardsPipContext'
+import { FlashcardsPipHost } from '@/features/flashcards/pip/FlashcardsPipHost'
 import { ListGadgetsHost } from '@/features/lists/ListGadgetsHost'
 import { WorkspaceToolsHost } from '@/features/workspace/WorkspaceToolsHost'
 import { RequirePhone } from '@/layouts/RequirePhone'
@@ -19,16 +21,19 @@ export function AppLayout() {
       <TaskBlockCountdownProvider>
         <WorkspaceToolsProvider>
           <ListGadgetsProvider>
-            <RequirePhone>
-              <DashboardShellNav />
-              <div className="app-shell-content">
-                <Outlet />
-              </div>
-              <WorkspaceToolsHost />
-              <ListGadgetsHost />
-              <AgendaStartSoonHost />
-              <InstallBloomoraPrompt />
-            </RequirePhone>
+            <FlashcardsPipProvider>
+              <RequirePhone>
+                <DashboardShellNav />
+                <div className="app-shell-content">
+                  <Outlet />
+                </div>
+                <WorkspaceToolsHost />
+                <ListGadgetsHost />
+                <FlashcardsPipHost />
+                <AgendaStartSoonHost />
+                <InstallBloomoraPrompt />
+              </RequirePhone>
+            </FlashcardsPipProvider>
           </ListGadgetsProvider>
         </WorkspaceToolsProvider>
       </TaskBlockCountdownProvider>

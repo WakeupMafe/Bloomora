@@ -432,12 +432,6 @@ export function AgendaCard({ className }: AgendaCardProps) {
           <h2 className="text-xl font-bold tracking-tight text-bloomora-deep min-[1024px]:text-[1.375rem]">
             Tareas del día
           </h2>
-          <p className="mt-0.5 text-[0.9375rem] text-bloomora-violet">
-            Marca lo que completes ·{" "}
-            <span className="font-semibold text-bloomora-deep">
-              {completedCount} de {total}
-            </span>
-          </p>
         </div>
         <button
           type="button"
