@@ -1,4 +1,5 @@
 import {
+  type CSSProperties,
   type FormEvent,
   type ReactNode,
   useCallback,
@@ -537,7 +538,7 @@ export function ListsPage() {
       )}
       style={
         showMobileDetail
-          ? { ['--bloomora-lists-dock-shift']: `${bottomOffset}px` }
+          ? ({ '--bloomora-lists-dock-shift': `${bottomOffset}px` } as CSSProperties)
           : undefined
       }
     >

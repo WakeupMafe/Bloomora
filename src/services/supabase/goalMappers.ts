@@ -42,7 +42,7 @@ export function dbGoalToUi(
     targetValue: row.target_value,
     startDate: row.start_date ?? localYmdFromTimestamp(row.created_at),
     endDate: row.end_date,
-    legacyLabel: row.progress_label,
+    legacyLabel: row.progress_label ?? null,
     logs: [],
   }
   const ui = goalProgressUiFields(meta, completedDaysByMonth)
