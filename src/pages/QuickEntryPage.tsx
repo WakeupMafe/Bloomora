@@ -13,12 +13,13 @@ import { isValidCedula } from '@/lib/cedula'
 import { isValidPhone, normalizePhone } from '@/lib/userPhone'
 import {
   PROFILE_PASSWORD_MIN_LENGTH,
-  findProfileForQuickEntry,
-  setProfilePassword,
-  verifyProfilePassword,
   type FormattedAuthError,
-  type ProfileRow,
 } from '@/services/supabase/profilesRepo'
+import {
+  authErrorFromResult,
+  createFirstPassword,
+  loginWithPassword,
+} from '@/services/supabase/bloomoraAuth'
 import { getSupabaseBrowserClient } from '@/services/supabase/client'
 import '@/styles/auth-flow.css'
 
@@ -31,7 +32,6 @@ export function QuickEntryPage() {
   const [password, setPassword] = useState('')
   const [passwordConfirm, setPasswordConfirm] = useState('')
   const [mode, setMode] = useState<'login' | 'createPassword'>('login')
-  const [pendingProfile, setPendingProfile] = useState<ProfileRow | null>(null)
   const [error, setError] = useState<FormattedAuthError | null>(null)
   const [loading, setLoading] = useState(false)
   const [idFocused, setIdFocused] = useState(false)
@@ -45,12 +45,6 @@ export function QuickEntryPage() {
 
   const setUserError = (message: string) => {
     setError({ message, isSystem: false, fullText: message })
-  }
-
-  const enterWithProfile = (profile: ProfileRow) => {
-    showToast('¡Bienvenida!')
-    setSession(profile.numero_celular, profile.cedula)
-    navigate('/app', { replace: true })
   }
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -83,12 +77,6 @@ export function QuickEntryPage() {
     setLoading(true)
     try {
       if (mode === 'createPassword') {
-        const profile = pendingProfile
-        if (!profile) {
-          setMode('login')
-          setUserError('Vuelve a escribir tu cédula o celular e intenta de nuevo.')
-          return
-        }
         if (password.length < PROFILE_PASSWORD_MIN_LENGTH) {
           setUserError(
             `La contraseña debe tener al menos ${PROFILE_PASSWORD_MIN_LENGTH} caracteres.`,
@@ -101,14 +89,13 @@ export function QuickEntryPage() {
           )
           return
         }
-        try {
-          await setProfilePassword(sb, profile.cedula, password)
-        } catch (pwdErr) {
-          presentAuthError(pwdErr, { setError, showToast, alert })
+        const created = await createFirstPassword(sb, d, password)
+        if (created.status !== 'ok') {
+          presentAuthError(authErrorFromResult(created), { setError, showToast, alert })
           return
         }
         showToast('¡Contraseña creada! Bienvenida.')
-        setSession(profile.numero_celular, profile.cedula)
+        setSession(created.numero_celular, created.cedula)
         navigate('/app', { replace: true })
         return
       }
@@ -118,16 +105,8 @@ export function QuickEntryPage() {
         return
       }
 
-      const profile = await findProfileForQuickEntry(sb, raw)
-      if (!profile) {
-        setUserError(
-          'No hay perfil con ese dato. Revisa cédula o celular, o crea tu cuenta en Registrarme.',
-        )
-        return
-      }
-
-      if (!profile.password_hash) {
-        setPendingProfile(profile)
+      const result = await loginWithPassword(sb, d, password)
+      if (result.status === 'needs_password') {
         setMode('createPassword')
         setPassword('')
         setPasswordConfirm('')
@@ -135,19 +114,13 @@ export function QuickEntryPage() {
         showToast('Crea tu contraseña para continuar.')
         return
       }
-
-      let ok = false
-      try {
-        ok = await verifyProfilePassword(sb, d, password)
-      } catch (verifyErr) {
-        presentAuthError(verifyErr, { setError, showToast, alert })
+      if (result.status !== 'ok') {
+        presentAuthError(authErrorFromResult(result), { setError, showToast, alert })
         return
       }
-      if (!ok) {
-        setUserError('Contraseña incorrecta. Inténtalo de nuevo.')
-        return
-      }
-      enterWithProfile(profile)
+      showToast('¡Bienvenida!')
+      setSession(result.numero_celular, result.cedula)
+      navigate('/app', { replace: true })
     } catch (err) {
       presentAuthError(err, { setError, showToast, alert })
     } finally {
@@ -182,7 +155,6 @@ export function QuickEntryPage() {
               className="auth-flow__btn auth-flow__btn--ghost"
               onClick={() => {
                 setMode('login')
-                setPendingProfile(null)
                 setPassword('')
                 setPasswordConfirm('')
                 setError(null)
@@ -239,7 +211,6 @@ export function QuickEntryPage() {
               setRaw(e.target.value)
               if (isCreate) {
                 setMode('login')
-                setPendingProfile(null)
                 setPasswordConfirm('')
               }
             }}

@@ -11,10 +11,10 @@ import { useUserPhone } from '@/contexts/UserPhoneContext'
 import { presentAuthError } from '@/lib/authErrorUi'
 import {
   PROFILE_PASSWORD_MIN_LENGTH,
-  setProfilePassword,
   type FormattedAuthError,
   type ProfileRow,
 } from '@/services/supabase/profilesRepo'
+import { authErrorFromResult, createFirstPassword } from '@/services/supabase/bloomoraAuth'
 import { getSupabaseBrowserClient } from '@/services/supabase/client'
 import '@/styles/auth-flow.css'
 
@@ -52,19 +52,22 @@ export function CreatePasswordPage() {
     if (!sb) return
     setLoading(true)
     try {
-      await setProfilePassword(sb, cedula, password)
+      const result = await createFirstPassword(sb, cedula, password)
+      if (result.status === 'already_set') {
+        logoutPhone()
+        navigate('/entrar', { replace: true })
+        return
+      }
+      if (result.status !== 'ok') {
+        presentAuthError(authErrorFromResult(result), { setError, showToast, alert })
+        return
+      }
       qc.setQueryData(['profile', phone], (prev: ProfileRow | undefined) =>
         prev ? { ...prev, password_hash: 'set' } : prev,
       )
       showToast('¡Contraseña creada!')
       navigate('/app', { replace: true })
     } catch (err) {
-      const msg = String((err as { message?: unknown } | null)?.message ?? '')
-      if (/password_already_set/i.test(msg)) {
-        logoutPhone()
-        navigate('/entrar', { replace: true })
-        return
-      }
       presentAuthError(err, { setError, showToast, alert })
     } finally {
       setLoading(false)

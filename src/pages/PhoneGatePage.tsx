@@ -13,12 +13,9 @@ import { isValidCedula, normalizeCedula } from '@/lib/cedula'
 import { isValidPhone, normalizePhone } from '@/lib/userPhone'
 import {
   PROFILE_PASSWORD_MIN_LENGTH,
-  ensureProfile,
-  fetchProfile,
-  fetchProfileByCedula,
-  setProfilePassword,
   type FormattedAuthError,
 } from '@/services/supabase/profilesRepo'
+import { authErrorFromResult, registerAccount } from '@/services/supabase/bloomoraAuth'
 import { getSupabaseBrowserClient } from '@/services/supabase/client'
 import iconCheck from '@/assets/svg/icon_check.svg'
 import iconId from '@/assets/svg/icon_id.svg'
@@ -126,32 +123,17 @@ export function PhoneGatePage() {
 
     setLoading(true)
     try {
-      const already = await fetchProfile(sb, phoneDigits)
-      if (already) {
-        setUserError(
-          'Ese celular ya está registrado. Entra desde Ingresar con tu cédula o celular.',
-        )
-        return
-      }
-      const cedulaTaken = await fetchProfileByCedula(sb, cedulaDigits)
-      if (cedulaTaken) {
-        setUserError(
-          'Esa cédula ya está registrada. Entra desde Ingresar con tu cédula o celular.',
-        )
-        return
-      }
-
-      const created = await ensureProfile(sb, phoneDigits, {
-        full_name: fullName.trim(),
+      const result = await registerAccount(sb, {
         cedula: cedulaDigits,
+        phone: phoneDigits,
+        fullName: fullName.trim(),
+        password,
       })
-      try {
-        await setProfilePassword(sb, created.cedula, password)
-      } catch (pwdErr) {
-        presentAuthError(pwdErr, { setError, showToast, alert })
+      if (result.status !== 'ok') {
+        presentAuthError(authErrorFromResult(result), { setError, showToast, alert })
         return
       }
-      setSession(phoneDigits, created.cedula)
+      setSession(result.numero_celular, result.cedula)
       setStep('success')
     } catch (err) {
       presentAuthError(err, { setError, showToast, alert })

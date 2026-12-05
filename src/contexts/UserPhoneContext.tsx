@@ -87,6 +87,7 @@ export function UserPhoneProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const logoutPhone = useCallback(() => {
+    void getSupabaseBrowserClient()?.auth.signOut()
     clearStoredPhone()
     clearStoredCedula()
     setPhoneState(null)
