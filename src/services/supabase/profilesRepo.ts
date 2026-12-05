@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { isValidCedula } from '@/lib/cedula'
-import { isValidPhone } from '@/lib/userPhone'
+import { getStoredCedula, getStoredPhone, isValidPhone } from '@/lib/userPhone'
 
 /** Alineado a `public.profiles` en Supabase (PK = cedula, celular único). */
 export type ProfileRow = {
@@ -146,6 +146,18 @@ export function formatAuthUserError(err: unknown): FormattedAuthError {
       'Ya existe una cuenta con esos datos. Prueba entrar o usa otro celular/cédula.'
     return { message, isSystem: false, fullText: message }
   }
+  if (/phone_taken/i.test(raw)) {
+    const message = 'Ese celular ya está registrado. Entra desde Ingresar.'
+    return { message, isSystem: false, fullText: message }
+  }
+  if (/cedula_taken/i.test(raw)) {
+    const message = 'Esa cédula ya está registrada. Entra desde Ingresar.'
+    return { message, isSystem: false, fullText: message }
+  }
+  if (/cedula_change_not_allowed/i.test(raw)) {
+    const message = 'La cédula no se puede cambiar.'
+    return { message, isSystem: false, fullText: message }
+  }
 
   if (!raw) {
     const message = 'No se pudo guardar o verificar la contraseña. Inténtalo de nuevo.'
@@ -214,30 +226,50 @@ export async function verifyProfilePassword(
   return data === true
 }
 
+function asProfileRow(data: unknown): ProfileRow | null {
+  return data && typeof data === 'object' ? (data as ProfileRow) : null
+}
+
+/** Busca por un solo dato (login/registro): solo cédula, celular y si tiene contraseña. */
+async function lookupProfile(
+  sb: SupabaseClient,
+  id: string,
+  kind: 'auto' | 'phone' | 'cedula',
+): Promise<ProfileRow | null> {
+  const { data, error } = await sb.rpc('profile_login_lookup', {
+    p_id: id,
+    p_kind: kind,
+  })
+  if (error) throw error
+  return asProfileRow(data)
+}
+
 export async function fetchProfile(
   sb: SupabaseClient,
   phone: string,
 ): Promise<ProfileRow | null> {
-  const { data, error } = await sb
-    .from('profiles')
-    .select('*')
-    .eq('numero_celular', phone)
-    .maybeSingle()
+  const storedCedula = getStoredCedula()
+  if (!storedCedula) return lookupProfile(sb, phone, 'phone')
+  const { data, error } = await sb.rpc('profile_get', {
+    p_cedula: storedCedula,
+    p_phone: phone,
+  })
   if (error) throw error
-  return data as ProfileRow | null
+  return asProfileRow(data)
 }
 
 export async function fetchProfileByCedula(
   sb: SupabaseClient,
   cedula: string,
 ): Promise<ProfileRow | null> {
-  const { data, error } = await sb
-    .from('profiles')
-    .select('*')
-    .eq('cedula', cedula)
-    .maybeSingle()
+  const storedPhone = getStoredPhone()
+  if (!storedPhone) return lookupProfile(sb, cedula, 'cedula')
+  const { data, error } = await sb.rpc('profile_get', {
+    p_cedula: cedula,
+    p_phone: storedPhone,
+  })
   if (error) throw error
-  return data as ProfileRow | null
+  return asProfileRow(data)
 }
 
 /**
@@ -249,16 +281,8 @@ export async function findProfileForQuickEntry(
 ): Promise<ProfileRow | null> {
   const digits = raw.replace(/\D/g, '')
   if (!digits) return null
-
-  if (isValidPhone(digits)) {
-    const byPhone = await fetchProfile(sb, digits)
-    if (byPhone) return byPhone
-  }
-  if (isValidCedula(digits)) {
-    const byCedula = await fetchProfileByCedula(sb, digits)
-    if (byCedula) return byCedula
-  }
-  return null
+  if (!isValidPhone(digits) && !isValidCedula(digits)) return null
+  return lookupProfile(sb, digits, 'auto')
 }
 
 /**
@@ -279,20 +303,15 @@ export async function ensureProfile(
     throw new Error('La cédula es obligatoria para crear el perfil.')
   }
 
-  const row = {
-    cedula,
-    numero_celular: phone,
-    full_name: defaults.full_name?.trim() || 'Usuario',
-    email: defaults.email ?? null,
-    preferred_theme: defaults.preferred_theme ?? 'bloomora_pastel',
-  }
-  const { data, error } = await sb
-    .from('profiles')
-    .insert(row)
-    .select('*')
-    .single()
+  const { data, error } = await sb.rpc('profile_register', {
+    p_cedula: cedula,
+    p_phone: phone,
+    p_full_name: defaults.full_name?.trim() || 'Usuario',
+  })
   if (error) throw error
-  return data as ProfileRow
+  const created = asProfileRow(data)
+  if (!created) throw new Error('No se pudo crear el perfil.')
+  return created
 }
 
 /** Perfil debe existir (tras registro en /phone). */
@@ -342,13 +361,13 @@ export async function updateProfile(
     >
   >,
 ): Promise<void> {
-  const { data, error } = await sb
-    .from('profiles')
-    .update({ ...patch, updated_at: new Date().toISOString() })
-    .eq('numero_celular', phone)
-    .select('numero_celular')
+  const { data, error } = await sb.rpc('profile_update', {
+    p_cedula: getStoredCedula(),
+    p_phone: phone,
+    p_patch: patch,
+  })
   if (error) throw error
-  if (!data?.length) {
+  if (!data) {
     throw new Error('No se pudo guardar, revisa permisos')
   }
 }
