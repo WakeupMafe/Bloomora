@@ -7,6 +7,7 @@ import { useBloomoraToast } from '@/contexts/BloomoraToastContext'
 import { useUserPhone } from '@/contexts/UserPhoneContext'
 import { usePurgePreviousAgendaMonth } from '@/hooks/useAgendaDayOperations'
 import { useBloomoraProfile } from '@/hooks/useBloomoraProfile'
+import { useIsAdmin } from '@/hooks/useAdmin'
 import {
   formatYearMonthLabel,
   previousYearMonthLocal,
@@ -77,6 +78,7 @@ export function DashboardShellNav() {
   const active = resolveActiveTab(location.pathname)
   const { phone, cedula, logoutPhone } = useUserPhone()
   const { data: profile } = useBloomoraProfile(phone)
+  const { data: isAdmin } = useIsAdmin()
   const { showToast } = useBloomoraToast()
   const purgeMonth = usePurgePreviousAgendaMonth(cedula)
   const [purgeConfirmOpen, setPurgeConfirmOpen] = useState(false)
@@ -208,6 +210,16 @@ export function DashboardShellNav() {
                 >
                   Editar perfil
                 </Link>
+                {isAdmin === true ? (
+                  <Link
+                    to="/app/admin"
+                    role="menuitem"
+                    className="block px-3 py-2.5 text-sm font-medium text-bloomora-deep transition hover:bg-bloomora-mist/90"
+                    onClick={() => setMenuOpen(false)}
+                  >
+                    Panel admin
+                  </Link>
+                ) : null}
                 {!isStandalone ? (
                   <button
                     type="button"

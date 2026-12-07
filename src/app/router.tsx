@@ -156,6 +156,11 @@ const NewGoalPage = createLazyPage(
   'Cargando…',
 )
 
+const AdminPage = createLazyPage(
+  () => import('@/pages/AdminPage').then((m) => ({ default: m.AdminPage })),
+  'Cargando panel…',
+)
+
 const PlaceholderFlowPage = createLazyPage(() =>
   import('@/pages/PlaceholderFlowPage').then((m) => ({
     default: m.PlaceholderFlowPage,
@@ -211,6 +216,7 @@ export const appRouter = createBrowserRouter([
           { path: 'pomodoro', element: <PomodoroPage /> },
           { path: 'study-tools', element: <StudyToolsPage /> },
           { path: 'english-notes', element: <EnglishNotesPage /> },
+          { path: 'admin', element: <AdminPage /> },
         ],
       },
       { path: 'home', element: <Navigate to="/app" replace /> },
