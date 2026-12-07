@@ -1,4 +1,5 @@
 import { notePageSheetClass } from '@/features/notes/noteEditorUtils'
+import { sanitizeNoteHtml } from '@/lib/safeHtml'
 import type { EnglishNotePageSize } from '@/types/englishNote'
 import { cn } from '@/utils/cn'
 
@@ -27,7 +28,7 @@ export function PrintableA4Note({
       </h2>
       <div
         className="english-note-content mt-5 text-[15px] text-[#1f1f1f]"
-        dangerouslySetInnerHTML={{ __html: html }}
+        dangerouslySetInnerHTML={{ __html: sanitizeNoteHtml(html) }}
       />
     </article>
   )

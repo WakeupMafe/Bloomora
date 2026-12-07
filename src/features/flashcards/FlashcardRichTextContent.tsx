@@ -2,6 +2,7 @@ import {
   isFlashcardRichHtml,
   prepareFlashcardRichHtml,
 } from '@/features/flashcards/flashcardRichText'
+import { sanitizeFlashcardHtmlStrict } from '@/lib/safeHtml'
 import { cn } from '@/utils/cn'
 
 type FlashcardRichTextContentProps = {
@@ -27,7 +28,7 @@ export function FlashcardRichTextContent({
   return (
     <div
       className={cn('flashcard-rich-content', className)}
-      dangerouslySetInnerHTML={{ __html: prepared }}
+      dangerouslySetInnerHTML={{ __html: sanitizeFlashcardHtmlStrict(prepared) }}
     />
   )
 }

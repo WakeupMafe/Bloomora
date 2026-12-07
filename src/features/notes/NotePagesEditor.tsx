@@ -205,7 +205,7 @@ export function NotePagesEditor({
       const el = pageContentRefsRef.current[index]
       if (!el) return
       if (!hydratedPageIdsRef.current.has(page.id)) {
-        el.innerHTML = page.html
+        el.innerHTML = sanitizeNoteHtml(page.html)
         hydratedPageIdsRef.current.add(page.id)
         enhanceNoteImages(el)
       }
@@ -544,7 +544,7 @@ export function NotePagesEditor({
   const hydratePage = (pageIndex: number, el: HTMLDivElement, page: NotePageSlice) => {
     pageContentRefsRef.current[pageIndex] = el
     if (!hydratedPageIdsRef.current.has(page.id)) {
-      el.innerHTML = page.html
+      el.innerHTML = sanitizeNoteHtml(page.html)
       hydratedPageIdsRef.current.add(page.id)
       enhanceNoteImages(el)
     }

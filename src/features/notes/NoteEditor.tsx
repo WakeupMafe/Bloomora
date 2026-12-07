@@ -11,6 +11,7 @@ import { bloomoraInputClass, bloomoraPanelCardClass } from '@/components/ui/form
 import { useBloomoraAlert } from '@/contexts/BloomoraAlertContext'
 import { useBloomoraToast } from '@/contexts/BloomoraToastContext'
 import { NotePagesEditor } from '@/features/notes/NotePagesEditor'
+import { sanitizeNoteHtml } from '@/lib/safeHtml'
 import {
   collectPagesHtmlFromRefs,
   parseNotePagesFromHtml,
@@ -497,7 +498,9 @@ export function NoteEditor({
 
   const readEditorPayload = () => {
     const pageHtmlList = collectPagesHtmlFromRefs(pageContentRefsRef.current)
-    const html = normalizeSpacing(restoreNoteHtmlImageSources(serializeNotePagesHtml(pageHtmlList)))
+    const html = sanitizeNoteHtml(
+      normalizeSpacing(restoreNoteHtmlImageSources(serializeNotePagesHtml(pageHtmlList))),
+    )
     const doc = new DOMParser().parseFromString(html, 'text/html')
     const plainRoot = doc.body
     return {

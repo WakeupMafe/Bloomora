@@ -7,6 +7,7 @@ import type {
   NoteTypingDefaults,
 } from '@/features/notes/noteTypingDefaults'
 import { parseNotePagesHtmlList } from '@/features/notes/notePageLayoutUtils'
+import { sanitizeNoteHtml } from '@/lib/safeHtml'
 import type { EnglishNoteColor, EnglishNotePageSize, EnglishNoteTitleFont } from '@/types/englishNote'
 import { ENGLISH_NOTE_COLORS } from '@/types/englishNote'
 import { noteBodyFontFamily } from '@/features/notes/noteFontUtils'
@@ -1216,7 +1217,7 @@ export function buildNotePrintDocumentHtml(options: {
   twoColumns?: boolean
 }): string {
   const { bodyHtml, docTitle, pageSize, pageNumberEnabled, twoColumns = false } = options
-  const preparedHtml = prepareNoteHtmlForPrint(bodyHtml)
+  const preparedHtml = prepareNoteHtmlForPrint(sanitizeNoteHtml(bodyHtml))
   const pageHtmlList = parseNotePagesHtmlList(preparedHtml)
   const pageCss = notePrintPageCss(pageSize, pageNumberEnabled)
   const contentClass = twoColumns

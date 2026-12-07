@@ -1,3 +1,5 @@
+import { sanitizeFlashcardHtmlStrict } from '@/lib/safeHtml'
+
 const PINK_BOLD_CLASS = 'flashcard-pink-bold'
 export const NUMBERED_LIST_CLASS = 'flashcard-numbered-list'
 export const NO_AUTO_LIST_ATTR = 'data-no-auto-list'
@@ -275,7 +277,9 @@ export function sanitizeFlashcardHtml(dirty: string): string {
   }
 
   cleanNode(body)
-  return body.innerHTML.replace(/<br\s*\/?>/gi, '<br>').trim()
+  return sanitizeFlashcardHtmlStrict(
+    body.innerHTML.replace(/<br\s*\/?>/gi, '<br>').trim(),
+  ).trim()
 }
 
 export function prepareFlashcardRichHtml(html: string): string {
