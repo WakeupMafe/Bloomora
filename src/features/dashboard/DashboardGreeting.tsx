@@ -1,4 +1,3 @@
-import { useMemo } from 'react'
 import { useUserPhone } from '@/contexts/UserPhoneContext'
 import { useBloomoraProfile } from '@/hooks/useBloomoraProfile'
 import {
@@ -7,15 +6,6 @@ import {
 } from '@/lib/profileAvatarSrc'
 import { mockProfileFirstName } from '@/data/dashboardMock'
 import { cn } from '@/utils/cn'
-
-function formatGreetingDate(d: Date) {
-  const weekday = d.toLocaleDateString('es-CO', { weekday: 'long' })
-  const day = d.getDate()
-  const month = d.toLocaleDateString('es-CO', { month: 'long' })
-  const capWeek =
-    weekday.charAt(0).toUpperCase() + weekday.slice(1)
-  return `${capWeek}, ${day} de ${month}`
-}
 
 type DashboardGreetingProps = {
   firstName?: string
@@ -41,10 +31,8 @@ export function DashboardGreeting({
       ? formatProfileGreeting(String(firstNameProp), mockProfileFirstName)
       : profileFirstName(profile ?? undefined, mockProfileFirstName)
 
-  const dateLabel = useMemo(() => formatGreetingDate(new Date()), [])
-
   const heading = title ?? `Hola, ${displayName} 👋`
-  const sub = subtitle ?? dateLabel
+  const sub = subtitle?.trim() ?? ''
 
   return (
     <header
@@ -56,9 +44,11 @@ export function DashboardGreeting({
       <h1 className="text-[1.625rem] font-bold tracking-tight text-bloomora-deep max-[599px]:text-[1.625rem] min-[600px]:text-[1.75rem] min-[1024px]:text-[2rem]">
         {heading}
       </h1>
-      <p className="text-[0.9375rem] font-medium text-bloomora-violet min-[1024px]:text-[1.0625rem]">
-        {sub}
-      </p>
+      {sub ? (
+        <p className="text-[0.9375rem] font-medium text-bloomora-violet min-[1024px]:text-[1.0625rem]">
+          {sub}
+        </p>
+      ) : null}
     </header>
   )
 }

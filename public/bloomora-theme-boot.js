@@ -554,6 +554,7 @@
 
   var mode = isDark(themeId) ? 'dark' : 'light'
   root.setAttribute('data-bloomora-mode', mode)
+  root.setAttribute('data-bloomora-theme-id', themeId)
   root.style.colorScheme = mode
   if (mode === 'dark') root.setAttribute('data-bloomora-theme', 'dark')
   else root.removeAttribute('data-bloomora-theme')

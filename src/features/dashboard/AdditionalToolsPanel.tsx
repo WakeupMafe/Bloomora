@@ -108,30 +108,45 @@ function FlashcardsToolIcon({ className }: { className?: string }) {
   )
 }
 
-function TabataToolIcon({ className }: { className?: string }) {
+function TabataDumbbellIcon({ className }: { className?: string }) {
   return (
-    <svg className={className} viewBox="0 0 48 48" fill="none" aria-hidden>
-      <circle cx="24" cy="24" r="14" fill="currentColor" opacity="0.12" />
-      <circle
-        cx="24"
-        cy="24"
-        r="14"
-        stroke="currentColor"
-        strokeWidth="2.5"
-      />
-      <path
-        d="M24 14v10l6 4"
-        stroke="currentColor"
-        strokeWidth="2.5"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M16 34c2.5-3 6-5 8-5s5.5 2 8 5"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-      />
+    <svg
+      className={className}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      <path d="M7.5 12h9" />
+      <rect x="4.5" y="7.5" width="3" height="9" rx="1.2" fill="currentColor" fillOpacity="0.12" />
+      <rect x="16.5" y="7.5" width="3" height="9" rx="1.2" fill="currentColor" fillOpacity="0.12" />
+      <path d="M2.5 9.5v5M21.5 9.5v5" />
+    </svg>
+  )
+}
+
+function RoutinesCalendarIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      className={className}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      <rect x="3.5" y="5" width="17" height="15.5" rx="3" fill="currentColor" fillOpacity="0.12" />
+      <path d="M3.5 9.5h17M8 3v3.5M16 3v3.5" />
+      <circle cx="8.5" cy="13.5" r="1" fill="currentColor" stroke="none" />
+      <circle cx="12" cy="13.5" r="1" fill="currentColor" stroke="none" />
+      <circle cx="15.5" cy="13.5" r="1" fill="currentColor" stroke="none" />
+      <circle cx="8.5" cy="17" r="1" fill="currentColor" stroke="none" />
+      <circle cx="12" cy="17" r="1" fill="currentColor" stroke="none" />
     </svg>
   )
 }
@@ -223,10 +238,15 @@ export function AdditionalToolsPanel({ className }: AdditionalToolsPanelProps) {
                     ? 'Intervalos · sin guardados'
                     : `${tabatas.length} guardado${tabatas.length === 1 ? '' : 's'}`
               }
-              icon={
-                <TabataToolIcon className="size-7 text-emerald-700 sm:size-8" />
-              }
-              iconClassName="bg-emerald-50 text-emerald-700 ring-emerald-200/50"
+              icon={<TabataDumbbellIcon className="size-6 text-bloomora-deep" />}
+              iconClassName="bg-[color:var(--bloomora-surface-2)] text-bloomora-deep ring-[color:var(--bloomora-border)]"
+            />
+            <DashboardQuickAction
+              to="/app/routines"
+              label="Rutinas y calendario"
+              description="Actividades repetitivas y avisos"
+              icon={<RoutinesCalendarIcon className="size-6 text-bloomora-rose-deep" />}
+              iconClassName="bg-bloomora-blush text-bloomora-rose-deep ring-bloomora-rose/40"
             />
           </nav>
         </DashboardCard>

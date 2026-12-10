@@ -600,6 +600,14 @@
     --tabata-phase-block-rest: #6fd3c3;
   }
 
+  html[data-bloomora-theme-id='andrew'] {
+    --tabata-phase-prep: #c4a484;
+    --tabata-phase-work: #1e3a5f;
+    --tabata-phase-rest: #b08968;
+    --tabata-phase-set-rest: #7b8491;
+    --tabata-phase-block-rest: #98a0ab;
+  }
+
   /* Wordmark: rosa en temas claros; blanco sólido en oscuro (gana a utilidades Tailwind). */
   html[data-bloomora-mode='dark'] .bloomora-logo-wordmark {
     color: var(--bloomora-text);
@@ -1060,16 +1068,10 @@
     }
   }
 
-  /* Contenedor principal fluido: móvil ≥90% del viewport; desktop sigue acotado elegante */
+  /* Contenedor principal fluido: ~96% en móvil/tablet y mínimo 80% del ancho en desktop, sin media queries */
   .app-content-fluid {
-    width: min(100%, clamp(90vw, 96vw, 100%));
+    width: min(100%, max(80vw, min(96vw, 1200px)));
     margin-inline: auto;
-  }
-
-  @media (min-width: 1024px) {
-    .app-content-fluid {
-      width: min(100%, clamp(60vw, 68vw, 96rem));
-    }
   }
 
   .app-fluid-title {
@@ -1726,10 +1728,10 @@
     min-height: 44px;
     padding: 0;
     border-radius: 9999px;
-    border: 1px solid #e6dce4;
-    background: #ffffff;
-    color: #544687;
-    box-shadow: 0 4px 14px -6px rgba(84, 70, 135, 0.18);
+    border: 1px solid var(--bloomora-border);
+    background: var(--color-bloomora-white);
+    color: var(--color-bloomora-violet);
+    box-shadow: 0 4px 14px -6px color-mix(in srgb, var(--color-bloomora-violet) 22%, transparent);
     cursor: pointer;
     transition:
       background-color 150ms ease,
@@ -1759,20 +1761,20 @@
   }
 
   .bloomora-back-btn:hover {
-    background: #f4f0fa;
-    border-color: #b8a6f0;
-    color: #3f3468;
+    background: var(--bloomora-surface-3);
+    border-color: color-mix(in srgb, var(--color-bloomora-violet) 45%, var(--bloomora-border));
+    color: var(--color-bloomora-deep);
   }
 
   .bloomora-back-btn:focus-visible {
     outline: none;
     box-shadow:
-      0 0 0 3px #fff,
-      0 0 0 5px #544687;
+      0 0 0 3px var(--color-bloomora-white),
+      0 0 0 5px var(--color-bloomora-violet);
   }
 
   .bloomora-back-btn:active {
-    background: #efeafb;
+    background: var(--bloomora-surface-2);
     box-shadow: none;
     transform: scale(0.96);
   }
@@ -2169,5 +2171,37 @@
     scrollbar-color: color-mix(in srgb, var(--color-bloomora-violet) 45%, transparent)
       transparent;
   }
+}
+
+/* Campanita de Rutinas: vibra suave ~0.6s cada 4s (sin media queries) */
+@keyframes bloomora-bell-ring {
+  0%,
+  16%,
+  100% {
+    transform: rotate(0deg);
+  }
+  2% {
+    transform: rotate(16deg);
+  }
+  4% {
+    transform: rotate(-14deg);
+  }
+  6% {
+    transform: rotate(10deg);
+  }
+  8% {
+    transform: rotate(-8deg);
+  }
+  10% {
+    transform: rotate(5deg);
+  }
+  12% {
+    transform: rotate(-3deg);
+  }
+}
+
+.bloomora-bell-ring {
+  transform-origin: 50% 8%;
+  animation: bloomora-bell-ring 4s ease-in-out infinite;
 }
 

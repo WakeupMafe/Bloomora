@@ -102,12 +102,16 @@ function formatPomodoroTime(ms: number) {
 
 function ToolFrame({
   title,
+  onBack,
+  backLabel = 'Volver',
   onMinimize,
   onClose,
   minimized = false,
   children,
 }: {
   title: string
+  onBack?: () => void
+  backLabel?: string
   onMinimize: () => void
   onClose?: () => void
   minimized?: boolean
@@ -143,9 +147,34 @@ function ToolFrame({
     >
       <header className="z-10 flex h-14 min-w-0 shrink-0 items-center justify-between gap-2 border-b border-[color:var(--bloomora-border)] bg-[color:var(--bloomora-surface-1)] px-3 shadow-sm backdrop-blur sm:gap-3 sm:px-6">
         <div className="flex min-w-0 items-center gap-2">
-          <span className="flex size-8 items-center justify-center rounded-xl bg-[color:var(--bloomora-surface-2)] text-bloomora-violet" aria-hidden>
-            ✦
-          </span>
+          {onBack ? (
+            <button
+              type="button"
+              onClick={onBack}
+              className="inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-[linear-gradient(135deg,var(--bloomora-btn-from),var(--bloomora-btn-to))] text-[color:var(--bloomora-on-accent)] shadow-sm transition hover:brightness-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--bloomora-btn-from)]"
+              aria-label={backLabel}
+              title={backLabel}
+            >
+              <svg
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.4"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M19 12H5" />
+                <path d="M12 19l-7-7 7-7" />
+              </svg>
+            </button>
+          ) : (
+            <span className="flex size-8 items-center justify-center rounded-xl bg-[color:var(--bloomora-surface-2)] text-bloomora-violet" aria-hidden>
+              ✦
+            </span>
+          )}
           <h1 className="truncate text-sm font-bold text-bloomora-deep">{title}</h1>
         </div>
         <div className="flex shrink-0 items-center gap-2">
@@ -294,6 +323,23 @@ export function WorkspaceToolsHost() {
     if (tabataMode === null || tabataMode === 'full') setTabataChip(false)
   }, [tabataMode])
 
+  const [tabataInSubView, setTabataInSubView] = useState(false)
+
+  const backToTabataList = async () => {
+    if (tabata.status === 'running' || tabata.status === 'paused') {
+      const ok = await confirm({
+        title: '¿Detener el Tabata?',
+        description: 'Se cancelará la sesión en curso y volverás al listado.',
+        confirmLabel: 'Volver al listado',
+        cancelLabel: 'Seguir',
+        tone: 'danger',
+      })
+      if (!ok) return
+      tabata.stop()
+    }
+    window.dispatchEvent(new Event('bloomora:tabata-back-to-list'))
+  }
+
   const closeTabata = async () => {
     if (tabata.status === 'running' || tabata.status === 'paused') {
       const ok = await confirm({
@@ -330,6 +376,8 @@ export function WorkspaceToolsHost() {
       {showTabataFull ? (
         <ToolFrame
           title="Tabata"
+          onBack={tabataInSubView ? () => void backToTabataList() : undefined}
+          backLabel="Mis Tabatas"
           onMinimize={() => {
             if (isMobile) {
               setTabataChip(false)
@@ -342,7 +390,11 @@ export function WorkspaceToolsHost() {
           onClose={() => void closeTabata()}
         >
           <div className="flex h-full min-h-0 w-full flex-col bg-[color:var(--bloomora-surface-1)]">
-            <TabataPanel timer={tabata} embedded />
+            <TabataPanel
+              timer={tabata}
+              embedded
+              onViewChange={(kind) => setTabataInSubView(kind !== 'list')}
+            />
           </div>
         </ToolFrame>
       ) : null}

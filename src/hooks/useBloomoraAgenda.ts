@@ -186,6 +186,7 @@ export function useAgendaMutations(cedula: string | null, dayKey: string) {
     },
     onSettled: () => {
       void qc.invalidateQueries({ queryKey: agendaQueryKey })
+      void qc.invalidateQueries({ queryKey: ['rutinas-occ', cedula] })
     },
   })
 

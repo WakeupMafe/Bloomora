@@ -761,6 +761,7 @@ function applyModeAttributes(themeId: AppThemeId): void {
   const root = document.documentElement
   const mode = isDarkThemeId(themeId) ? 'dark' : 'light'
   root.setAttribute('data-bloomora-mode', mode)
+  root.setAttribute('data-bloomora-theme-id', themeId)
   root.style.colorScheme = mode
   // Compat: reglas antiguas que miran data-bloomora-theme="dark"
   if (mode === 'dark') {
@@ -820,6 +821,7 @@ export function clearBloomoraThemeCssVars(): void {
   }
   root.removeAttribute('data-bloomora-theme')
   root.removeAttribute('data-bloomora-mode')
+  root.removeAttribute('data-bloomora-theme-id')
   root.style.removeProperty('color-scheme')
   applyBloomoraThemeColorMeta('pink')
 }

@@ -20,6 +20,7 @@ import {
 import { mockProfileFirstName } from '@/data/dashboardMock'
 import { openInstallFlow } from '@/features/pwa/InstallBloomoraPrompt'
 import { usePopoverDismiss } from '@/hooks/usePopoverDismiss'
+import { RutinasBellButton } from '@/features/rutinas/RutinasBellButton'
 import { usePwaInstall } from '@/hooks/usePwaInstall'
 import { cn } from '@/utils/cn'
 
@@ -56,7 +57,8 @@ function resolveActiveTab(pathname: string): NavMatch | null {
     pathname === '/app/' ||
     pathname.startsWith('/app/today') ||
     pathname.startsWith('/app/agenda') ||
-    pathname.startsWith('/app/tasks')
+    pathname.startsWith('/app/tasks') ||
+    pathname.startsWith('/app/routines')
   ) {
     return 'hoy'
   }
@@ -171,7 +173,9 @@ export function DashboardShellNav() {
             })}
           </nav>
 
-          <div className="relative ml-auto shrink-0">
+          <div className="relative ml-auto flex shrink-0 items-center gap-2">
+            <RutinasBellButton />
+            <div className="relative shrink-0">
             <button
               ref={triggerRef}
               type="button"
@@ -266,6 +270,7 @@ export function DashboardShellNav() {
                 </Link>
               </div>
             ) : null}
+            </div>
           </div>
         </div>
       </header>

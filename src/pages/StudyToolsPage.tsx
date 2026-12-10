@@ -14,6 +14,7 @@ import bunnyThink1xAvif from "@/assets/bloomy/bunny_think_1x.avif";
 import bunnyThink1xWebp from "@/assets/bloomy/bunny_think_1x.webp";
 import bunnyThink2xAvif from "@/assets/bloomy/bunny_think_2x.avif";
 import bunnyThink2xWebp from "@/assets/bloomy/bunny_think_2x.webp";
+import bunnyGlassesPng from "@/assets/bloomy/bunny_glasses_512.png";
 import { Button } from "@/components/ui/Button";
 
 function StudyToolBloomy({
@@ -55,6 +56,7 @@ import {
 import { useUserPhone } from "@/contexts/UserPhoneContext";
 import { useBloomoraEnglishFlashcardsDashboard } from "@/hooks/useBloomoraEnglishFlashcards";
 import { useTabatas } from "@/hooks/useTabatas";
+import { useRutinas } from "@/hooks/useRutinas";
 import { formatMmSs, totalSeconds } from "@/features/tabata/tabataPlan";
 
 export function StudyToolsPage() {
@@ -63,6 +65,7 @@ export function StudyToolsPage() {
   const { data: flashcards, isLoading } =
     useBloomoraEnglishFlashcardsDashboard(cedula);
   const { tabatas, isLoading: tabatasLoading } = useTabatas();
+  const { data: rutinas = [], isLoading: rutinasLoading } = useRutinas(cedula);
   const [toolChoice, setToolChoice] = useState<
     "pomodoro" | "english-notes" | "tabata" | null
   >(null);
@@ -73,6 +76,11 @@ export function StudyToolsPage() {
     : tabatas.length === 0
       ? "Sin guardados"
       : `${tabatas.length} guardado${tabatas.length === 1 ? "" : "s"}`;
+  const rutinasChip = rutinasLoading
+    ? "…"
+    : rutinas.length === 0
+      ? "Sin rutinas"
+      : `${rutinas.length} rutina${rutinas.length === 1 ? "" : "s"}`;
   const firstTabataChip =
     tabatas[0] != null
       ? `${tabatas[0].nombre} ${formatMmSs(totalSeconds(tabatas[0]))}`
@@ -153,6 +161,27 @@ export function StudyToolsPage() {
             />
           }
           onClick={() => setToolChoice("tabata")}
+        />
+
+        <StudyToolCard
+          title="Rutinas y calendario"
+          description="Programa tus clases y actividades repetitivas con avisos."
+          to="/app/routines"
+          ctaLabel="Abrir rutinas"
+          chips={[rutinasChip, "Calendario"]}
+          visualClassName="bg-violet-50"
+          visual={
+            <img
+              src={bunnyGlassesPng}
+              alt=""
+              width={140}
+              height={140}
+              loading="lazy"
+              decoding="async"
+              className="h-[140px] w-auto object-contain object-center"
+              aria-hidden
+            />
+          }
         />
       </div>
 

@@ -126,6 +126,7 @@ export async function insertAgendaTask(
     completed?: boolean
     sort_order?: number
     goal_id?: number
+    source?: 'manual' | 'recurring'
   },
 ): Promise<number> {
   const planId = await getOrCreateDailyPlanId(
@@ -156,6 +157,7 @@ export async function insertAgendaTask(
       title: row.title.trim(),
       status: completed ? 'completed' : 'pending',
       task_type: 'simple',
+      source: row.source ?? 'manual',
       sort_order: sortOrder,
       completed_at: completed ? new Date().toISOString() : null,
     })

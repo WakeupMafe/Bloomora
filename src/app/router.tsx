@@ -161,6 +161,12 @@ const AdminPage = createLazyPage(
   'Cargando panel…',
 )
 
+const RoutinesPage = createLazyPage(
+  () =>
+    import('@/pages/RoutinesPage').then((m) => ({ default: m.RoutinesPage })),
+  'Cargando rutinas…',
+)
+
 const PlaceholderFlowPage = createLazyPage(() =>
   import('@/pages/PlaceholderFlowPage').then((m) => ({
     default: m.PlaceholderFlowPage,
@@ -217,6 +223,7 @@ export const appRouter = createBrowserRouter([
           { path: 'study-tools', element: <StudyToolsPage /> },
           { path: 'english-notes', element: <EnglishNotesPage /> },
           { path: 'admin', element: <AdminPage /> },
+          { path: 'routines', element: <RoutinesPage /> },
         ],
       },
       { path: 'home', element: <Navigate to="/app" replace /> },

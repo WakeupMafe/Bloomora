@@ -199,6 +199,7 @@ type TabataPanelProps = {
   onRequestClose?: () => void
   onRequestMinimize?: () => void
   showChrome?: boolean
+  onViewChange?: (kind: View['kind']) => void
 }
 
 function StepperRow({
@@ -405,6 +406,7 @@ export function TabataPanel({
   onRequestClose,
   onRequestMinimize,
   showChrome = false,
+  onViewChange,
 }: TabataPanelProps) {
   const { confirm } = useBloomoraAlert()
   const {
@@ -424,6 +426,16 @@ export function TabataPanel({
 
   const [view, setView] = useState<View>({ kind: 'list' })
   const [menuId, setMenuId] = useState<string | null>(null)
+
+  useEffect(() => {
+    onViewChange?.(view.kind)
+  }, [onViewChange, view.kind])
+
+  useEffect(() => {
+    const onBackToList = () => setView({ kind: 'list' })
+    window.addEventListener('bloomora:tabata-back-to-list', onBackToList)
+    return () => window.removeEventListener('bloomora:tabata-back-to-list', onBackToList)
+  }, [])
   const [mobileTip, setMobileTip] = useState(() => {
     try {
       return localStorage.getItem(TABATA_MOBILE_TIP_KEY) !== '1'
@@ -1097,7 +1109,26 @@ export function TabataPanel({
                     else void timer.resume()
                   }}
                 >
-                  {timer.status === 'running' ? 'Ⅱ' : '▶'}
+                  {timer.status === 'running' ? (
+                    <svg
+                      viewBox="0 0 24 24"
+                      fill="currentColor"
+                      className="size-7"
+                      aria-hidden
+                    >
+                      <rect x="6" y="4.5" width="4.2" height="15" rx="1.4" />
+                      <rect x="13.8" y="4.5" width="4.2" height="15" rx="1.4" />
+                    </svg>
+                  ) : (
+                    <svg
+                      viewBox="0 0 24 24"
+                      fill="currentColor"
+                      className="size-7 translate-x-[1.5px]"
+                      aria-hidden
+                    >
+                      <path d="M7 5.2c0-1.1 1.2-1.8 2.1-1.2l10.6 6.8c.9.6.9 1.8 0 2.4L9.1 20c-.9.6-2.1-.1-2.1-1.2V5.2Z" />
+                    </svg>
+                  )}
                 </button>
                 <button
                   type="button"
@@ -1297,7 +1328,26 @@ export function TabataMiniWidget({
               : 'Abrir Tabata'
         }
       >
-        {timer.status === 'running' ? 'Ⅱ' : '▶'}
+        {timer.status === 'running' ? (
+          <svg
+            viewBox="0 0 24 24"
+            fill="currentColor"
+            className="size-4"
+            aria-hidden
+          >
+            <rect x="6" y="4.5" width="4.2" height="15" rx="1.4" />
+            <rect x="13.8" y="4.5" width="4.2" height="15" rx="1.4" />
+          </svg>
+        ) : (
+          <svg
+            viewBox="0 0 24 24"
+            fill="currentColor"
+            className="size-4 translate-x-[1px]"
+            aria-hidden
+          >
+            <path d="M7 5.2c0-1.1 1.2-1.8 2.1-1.2l10.6 6.8c.9.6.9 1.8 0 2.4L9.1 20c-.9.6-2.1-.1-2.1-1.2V5.2Z" />
+          </svg>
+        )}
       </button>
     </div>
   )
