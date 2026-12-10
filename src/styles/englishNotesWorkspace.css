@@ -529,7 +529,7 @@
   min-width: 14.5rem;
   overflow: hidden;
   padding: 0.35rem;
-  border-radius: 1rem;
+  border-radius: 10px;
   background: color-mix(in srgb, var(--notes-paper) 98%, transparent);
   box-shadow: 0 14px 40px rgba(91, 74, 140, 0.18);
   border: 1px solid var(--notes-border);
@@ -538,7 +538,7 @@
 .notes-overflow-menu--sheet {
   width: auto;
   max-width: min(100vw - 24px, 18rem);
-  border-radius: 1.25rem;
+  border-radius: 10px;
   padding: 0.45rem;
 }
 .notes-overflow-item {

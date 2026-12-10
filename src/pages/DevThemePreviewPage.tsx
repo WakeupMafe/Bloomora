@@ -17,7 +17,7 @@ export function DevThemePreviewPage() {
     'noche'
   const [themePref, setThemePref] = useState<ThemePreference>({
     kind: 'fixed',
-    themeId: initial === 'bosque' || initial === 'pizarra' || initial === 'noche'
+    themeId: initial === 'bosque' || initial === 'pizarra' || initial === 'andrew' || initial === 'noche'
       ? initial
       : 'noche',
   })
@@ -25,7 +25,7 @@ export function DevThemePreviewPage() {
     serializeThemePreference({
       kind: 'fixed',
       themeId:
-        initial === 'bosque' || initial === 'pizarra' || initial === 'noche'
+        initial === 'bosque' || initial === 'pizarra' || initial === 'andrew' || initial === 'noche'
           ? initial
           : 'noche',
     }),

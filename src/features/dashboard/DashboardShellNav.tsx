@@ -197,7 +197,7 @@ export function DashboardShellNav() {
                 id="app-shell-profile-menu"
                 role="menu"
                 aria-labelledby="app-shell-profile-trigger"
-                className="absolute right-0 z-50 mt-2 min-w-[12rem] overflow-hidden rounded-xl border border-bloomora-line/30 bg-bloomora-white py-1 shadow-[0_14px_40px_rgba(91,74,140,0.16)]"
+                className="absolute right-0 z-50 mt-2 min-w-[12rem] overflow-hidden rounded-[10px] border border-bloomora-line/30 bg-bloomora-white py-1 shadow-[0_14px_40px_rgba(91,74,140,0.16)]"
               >
                 <p className="truncate px-3 py-2 text-xs font-semibold text-bloomora-text-muted">
                   {displayName}

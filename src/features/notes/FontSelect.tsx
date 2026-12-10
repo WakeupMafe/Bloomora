@@ -95,7 +95,7 @@ export function FontSelect({
           role="listbox"
           aria-label="Fuentes disponibles"
           style={{ position: 'fixed', top: position.top, left: position.left, zIndex: 99999, width: 'min(16rem, calc(100vw - 1.5rem))', maxHeight: position.maxHeight, pointerEvents: 'auto' }}
-          className="overflow-y-auto overscroll-contain rounded-2xl border border-[color:var(--bloomora-border)] bg-[color:var(--bloomora-surface-1)] p-2 shadow-[0_16px_48px_-18px_rgba(67,47,97,0.42)] backdrop-blur"
+          className="overflow-y-auto overscroll-contain rounded-[10px] border border-[color:var(--bloomora-border)] bg-[color:var(--bloomora-surface-1)] p-2 shadow-[0_16px_48px_-18px_rgba(67,47,97,0.42)] backdrop-blur"
         >
           <p className="px-2 pb-1 pt-1.5 text-[0.62rem] font-semibold uppercase tracking-[0.12em] text-bloomora-text-muted">Fuente</p>
           <div className="grid gap-1">

@@ -147,6 +147,37 @@
       '--bloomora-scrollbar-thumb': '#C9D2DD',
       '--bloomora-theme-color': '#F3F5F8',
     },
+    andrew: {
+      '--bloomora-btn-from': '#111318',
+      '--bloomora-btn-to': '#2C313A',
+      '--bloomora-btn-shadow': '0 4px 12px rgba(17,19,24,.22)',
+      '--bloomora-btn-shadow-hover': '0 6px 18px rgba(17,19,24,.32)',
+      '--bloomora-list-cta-from': '#111318',
+      '--bloomora-list-cta-via': '#1F232A',
+      '--bloomora-list-cta-to': '#2C313A',
+      '--bloomora-list-border-from': '#D5D8DE',
+      '--bloomora-list-border-via': '#E2E5EA',
+      '--bloomora-list-border-to': '#C3C8D0',
+      '--bloomora-list-add-from': '#111318',
+      '--bloomora-list-add-to': '#2C313A',
+      '--bloomora-list-panel-glow': '0 12px 32px rgba(14,16,20,.07)',
+      '--bloomora-on-accent': '#FFFFFF',
+      '--bloomora-success': '#2F7A52',
+      '--bloomora-success-soft': '#EAF5EE',
+      '--bloomora-danger': '#B5473A',
+      '--bloomora-danger-soft': '#F8E6E2',
+      '--bloomora-card-shadow':
+        '0 1px 2px rgba(14,16,20,.05), 0 12px 32px rgba(14,16,20,.08)',
+      '--bloomora-focus-ring': '0 0 0 3px rgba(17,19,24,.28)',
+      '--bloomora-overlay': 'rgba(10,11,13,.45)',
+      '--bloomora-progress-from': '#9AA1AC',
+      '--bloomora-progress-to': '#111318',
+      '--bloomora-mascot-halo':
+        'radial-gradient(closest-side, rgba(154,161,172,.22), transparent 100%)',
+      '--bloomora-mascot-filter': 'none',
+      '--bloomora-scrollbar-thumb': '#C8CCD3',
+      '--bloomora-theme-color': '#F5F6F8',
+    },
     noche: {
       '--bloomora-btn-from': '#A99BF5',
       '--bloomora-btn-to': '#7FD6C8',
@@ -263,7 +294,7 @@
     },
   }
 
-  ;['bosque', 'pizarra'].forEach(function (id) {
+  ;['bosque', 'pizarra', 'andrew'].forEach(function (id) {
     for (var ck in LIGHT_CONTRAST) {
       if (Object.prototype.hasOwnProperty.call(LIGHT_CONTRAST, ck)) {
         CHROME[id][ck] = LIGHT_CONTRAST[ck]
@@ -415,6 +446,24 @@
       'text-muted': '#5A6676',
       white: '#FFFFFF',
       line: '#DBE1E9',
+    },
+    andrew: {
+      snow: '#F5F6F8',
+      mist: '#ECEEF1',
+      'lavender-50': '#F0F1F4',
+      'lavender-100': '#E1E4E9',
+      lilac: '#9AA1AC',
+      violet: '#3A404A',
+      deep: '#0E1014',
+      rose: '#23262C',
+      'rose-deep': '#0A0B0D',
+      blush: '#E8EAEE',
+      sky: '#B8BEC8',
+      'sky-deep': '#6B7280',
+      text: '#16181D',
+      'text-muted': '#555C68',
+      white: '#FFFFFF',
+      line: '#E2E5EA',
     },
     noche: {
       snow: '#15131C',

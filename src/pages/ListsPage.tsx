@@ -1350,7 +1350,7 @@ function ListItemMoreMenu({
             <div
               ref={menuRef}
               role="menu"
-              className="min-w-[10.5rem] overflow-hidden rounded-2xl bg-bloomora-white p-1 shadow-[0_12px_32px_-12px_rgba(91,74,140,0.45)] ring-1 ring-[color:var(--bloomora-border)]"
+              className="min-w-[10.5rem] overflow-hidden rounded-[10px] bg-bloomora-white p-1 shadow-[0_12px_32px_-12px_rgba(91,74,140,0.45)] ring-1 ring-[color:var(--bloomora-border)]"
               style={
                 coords
                   ? {

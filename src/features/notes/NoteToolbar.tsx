@@ -356,7 +356,7 @@ function HojaMoreMenu({ props }: { props: NoteToolbarProps }) {
           role="dialog"
           aria-label="Más opciones de hoja"
           style={{ position: 'fixed', top: position.top, left: position.left, zIndex: 99999, width: 'min(18rem, calc(100vw - 1rem))', maxHeight: position.maxHeight, pointerEvents: 'auto' }}
-          className="grid gap-3 overflow-y-auto overscroll-contain rounded-xl border border-[color:var(--bloomora-border)] bg-[var(--color-bloomora-white)] p-3 shadow-xl"
+          className="grid gap-3 overflow-y-auto overscroll-contain rounded-[10px] border border-[color:var(--bloomora-border)] bg-[var(--color-bloomora-white)] p-3 shadow-xl"
         >
           <div className="flex flex-wrap gap-2">
             <Button type="button" variant={props.pageNumberEnabled ? 'primary' : 'secondary'} size="sm" onClick={() => props.onPageNumberEnabledChange(!props.pageNumberEnabled)} aria-pressed={props.pageNumberEnabled} title="Mostrar número de página">N.º hoja</Button>
@@ -445,7 +445,7 @@ function AlignMenu({
           role="menu"
           aria-label="Alineación del párrafo"
           style={{ position: 'fixed', top: position.top, left: position.left, zIndex: 99999, width: '11rem' }}
-          className="grid gap-1 rounded-xl border border-[color:var(--bloomora-border)] bg-[var(--color-bloomora-white)] p-1.5 shadow-xl"
+          className="grid gap-1 rounded-[10px] border border-[color:var(--bloomora-border)] bg-[var(--color-bloomora-white)] p-1.5 shadow-xl"
         >
           {ALIGN_OPTIONS.map((option) => (
             <button

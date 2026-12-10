@@ -87,7 +87,7 @@ export function GoalActionsMenu({
           role="menu"
           aria-labelledby={triggerId}
           className={cn(
-            'fixed min-w-[180px] overflow-hidden rounded-xl bg-bloomora-blush/[0.98] p-1 shadow-[0_14px_40px_rgba(91,74,140,0.18)] ring-1 ring-[color:var(--bloomora-border)] backdrop-blur-sm',
+            'fixed min-w-[180px] overflow-hidden rounded-[10px] bg-bloomora-blush/[0.98] p-1 shadow-[0_14px_40px_rgba(91,74,140,0.18)] ring-1 ring-[color:var(--bloomora-border)] backdrop-blur-sm',
           )}
           style={
             coords

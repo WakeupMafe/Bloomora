@@ -188,8 +188,8 @@ export function ListItemAgendaMenu({
           role="menu"
           aria-labelledby={triggerId}
           className={cn(
-            'min-w-[11rem] overflow-hidden rounded-xl bg-bloomora-blush/[0.98] py-1 shadow-[0_14px_40px_rgba(91,74,140,0.18)] ring-1 ring-[color:var(--bloomora-border)] backdrop-blur-sm',
-            isNarrow ? 'fixed rounded-[18px] p-1' : 'fixed rounded-xl p-1',
+            'min-w-[11rem] overflow-hidden rounded-[10px] bg-bloomora-blush/[0.98] py-1 shadow-[0_14px_40px_rgba(91,74,140,0.18)] ring-1 ring-[color:var(--bloomora-border)] backdrop-blur-sm',
+            isNarrow ? 'fixed rounded-[10px] p-1' : 'fixed rounded-[10px] p-1',
           )}
           style={
             isNarrow
