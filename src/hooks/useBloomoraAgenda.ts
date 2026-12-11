@@ -1,11 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { AgendaSubtask, AgendaTask } from '@/data/dashboardMock'
+import type { GoalMarkValue } from '@/features/goals/goalMeasure'
 import {
   deleteAgendaSubtask,
   deleteAgendaTask,
   insertAgendaSubtask,
   insertAgendaTask,
   listAgendaTasks,
+  listGoalIdsForTaskIds,
   listSubtasksForTaskIds,
   markLinkedGoalsDoneForDay,
   setAgendaSubtaskCompleted,
@@ -17,7 +19,11 @@ import {
 import { mergeGoalDayMarkResults } from '@/features/goals/goalDayMarkState'
 import { requireSupabase } from '@/services/supabase/typedClient'
 
-function rowToAgendaTask(r: AgendaTaskRow, subtasks: AgendaSubtask[]): AgendaTask {
+function rowToAgendaTask(
+  r: AgendaTaskRow,
+  subtasks: AgendaSubtask[],
+  goalIds: string[] = [],
+): AgendaTask {
   return {
     id: String(r.id),
     title: r.title,
@@ -25,6 +31,7 @@ function rowToAgendaTask(r: AgendaTaskRow, subtasks: AgendaSubtask[]): AgendaTas
     endMin: r.end_min,
     completed: r.completed,
     subtasks,
+    goalIds,
   }
 }
 
@@ -36,7 +43,12 @@ export function useBloomoraAgenda(cedula: string | null, dayKey: string) {
       const sb = requireSupabase()
       const rows = await listAgendaTasks(sb, cedula!, dayKey)
       const taskIds = rows.map((r) => r.id)
-      const subRows = await listSubtasksForTaskIds(sb, cedula!, taskIds)
+      const [subRows, goalLinks] = await Promise.all([
+        listSubtasksForTaskIds(sb, cedula!, taskIds),
+        listGoalIdsForTaskIds(sb, cedula!, taskIds).catch(
+          () => new Map<number, string[]>(),
+        ),
+      ])
       const byTask = new Map<number, AgendaSubtaskRow[]>()
       for (const s of subRows) {
         const arr = byTask.get(s.task_id) ?? []
@@ -50,7 +62,7 @@ export function useBloomoraAgenda(cedula: string | null, dayKey: string) {
           title: s.title,
           completed: s.status === 'completed',
         }))
-        return rowToAgendaTask(r, subtasks)
+        return rowToAgendaTask(r, subtasks, goalLinks.get(r.id) ?? [])
       })
     },
   })
@@ -63,7 +75,11 @@ export function useAgendaMutations(cedula: string | null, dayKey: string) {
     void qc.invalidateQueries({ queryKey: agendaQueryKey })
 
   const toggle = useMutation({
-    onMutate: async (vars: { id: string; completed: boolean }) => {
+    onMutate: async (vars: {
+      id: string
+      completed: boolean
+      goalValues?: Record<string, GoalMarkValue>
+    }) => {
       await qc.cancelQueries({ queryKey: agendaQueryKey })
       const previous = qc.getQueryData<AgendaTask[]>(agendaQueryKey)
       qc.setQueryData<AgendaTask[]>(agendaQueryKey, (curr = []) =>
@@ -73,7 +89,11 @@ export function useAgendaMutations(cedula: string | null, dayKey: string) {
       )
       return { previous }
     },
-    mutationFn: async (vars: { id: string; completed: boolean }) => {
+    mutationFn: async (vars: {
+      id: string
+      completed: boolean
+      goalValues?: Record<string, GoalMarkValue>
+    }) => {
       const sb = requireSupabase()
       const taskId = Number(vars.id)
       await updateAgendaTask(sb, taskId, dayKey, {
@@ -84,6 +104,7 @@ export function useAgendaMutations(cedula: string | null, dayKey: string) {
           userCedula: cedula,
           taskId,
           dayKey,
+          values: vars.goalValues,
         })
           .then((results) => {
             mergeGoalDayMarkResults(qc, cedula, results)
@@ -124,6 +145,7 @@ export function useAgendaMutations(cedula: string | null, dayKey: string) {
         endMin: vars.endMin,
         completed: false,
         subtasks: [],
+        goalIds: vars.goalId ? [vars.goalId] : [],
       } satisfies AgendaTask
     },
     onSuccess: (createdTask) => {

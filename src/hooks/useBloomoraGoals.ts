@@ -24,6 +24,7 @@ import {
   fetchMarksByUser,
   goalMarkDateIso,
   groupMarksByGoal,
+  groupMarkValuesByGoal,
   setGoalDayMark,
   type SetGoalDayMarkResult,
 } from '@/services/supabase/goalMarksRepo'
@@ -57,11 +58,13 @@ export function useBloomoraGoals(cedula: string | null) {
           ? (await fetchMarksByUser(sb, c, oldest, since)).concat(recentMarks)
           : recentMarks
       const grouped = groupMarksByGoal(marks)
+      const values = groupMarkValuesByGoal(marks)
       return goals.map((goal) =>
         dbGoalToUi(
           goal,
           grouped[String(goal.id)] ?? {},
           stats.get(Number(goal.id)),
+          values[String(goal.id)],
         ),
       )
     },
@@ -121,6 +124,8 @@ export function useSetGoalDayMutation(cedula: string | null) {
             userCedula: cedula,
             date: goalMarkDateIso(v.year, v.monthIndex0, v.day),
             done: v.done,
+            amount: v.value?.amount ?? null,
+            macroAmounts: v.value?.macroAmounts ?? null,
           }),
         onMutate: async (v) => {
           await qc.cancelQueries({ queryKey: key })
@@ -297,6 +302,12 @@ export function useInsertGoalMutation(cedula: string | null) {
       reminder_time_min?: number | null
       reminder_days?: number[] | null
       reminder_sound?: string | null
+      categoria?: string
+      measure_kind?: 'check' | 'amount' | 'macros'
+      measure_unit?: string | null
+      daily_target?: number | null
+      macro_targets?: Record<string, number> | null
+      measure_direction?: 'min' | 'max'
     }) => {
       if (!cedula) throw new Error('Sin sesión')
       return insertGoal(requireSupabase(), cedula, fields)

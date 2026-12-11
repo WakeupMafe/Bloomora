@@ -17,6 +17,9 @@ import { Button } from "@/components/ui/Button";
 import { BloomoraConfirmDialog } from "@/components/ui/BloomoraConfirmDialog";
 import { ProgressBar } from "@/components/ui/ProgressBar";
 import { useBloomoraToast } from "@/contexts/BloomoraToastContext";
+import { useGoalMeasure } from "@/contexts/GoalMeasureContext";
+import type { AgendaTask } from "@/data/dashboardMock";
+import { needsMeasure, type GoalMarkValue } from "@/features/goals/goalMeasure";
 import { useUserPhone } from "@/contexts/UserPhoneContext";
 import {
   useAgendaMutations,
@@ -120,6 +123,7 @@ export function AgendaCard({ className }: AgendaCardProps) {
     error: agendaError,
   } = useBloomoraAgenda(cedula, dayKey);
   const { data: goals = [] } = useBloomoraGoals(cedula);
+  const { askMeasure } = useGoalMeasure();
   const { templateIds } = useGoalTaskTemplates(cedula);
   const {
     toggle,
@@ -178,6 +182,39 @@ export function AgendaCard({ className }: AgendaCardProps) {
   const selectedGoal = useMemo(
     () => orderedGoalOptions.find((g) => g.id === selectedGoalId) ?? null,
     [orderedGoalOptions, selectedGoalId],
+  );
+
+  /** C11: pide cantidades de las metas vinculadas que se miden. `null` = canceló. */
+  const askLinkedGoalValues = useCallback(
+    async (
+      task: AgendaTask | undefined,
+    ): Promise<Record<string, GoalMarkValue> | null> => {
+      const values: Record<string, GoalMarkValue> = {};
+      if (!task?.goalIds?.length) return values;
+      const linked = goals.filter(
+        (g) => task.goalIds?.includes(g.id) && needsMeasure(g),
+      );
+      for (const g of linked) {
+        const value = await askMeasure(g, { dateKey: dayKey });
+        if (!value) return null;
+        values[g.id] = value;
+      }
+      return values;
+    },
+    [goals, askMeasure, dayKey],
+  );
+
+  const completeTaskWithGoals = useCallback(
+    async (
+      task: AgendaTask | undefined,
+      id: string,
+      opts?: Parameters<typeof toggle.mutate>[1],
+    ) => {
+      const goalValues = await askLinkedGoalValues(task);
+      if (!goalValues) return;
+      toggle.mutate({ id, completed: true, goalValues }, opts);
+    },
+    [askLinkedGoalValues, toggle],
   );
 
   const completedCount = sortedTasks.filter((t) => t.completed).length;
@@ -394,8 +431,9 @@ export function AgendaCard({ className }: AgendaCardProps) {
         onConfirm={() => {
           if (!blockEndPrompt) return;
           const id = blockEndPrompt.taskId;
-          toggle.mutate(
-            { id, completed: true },
+          void completeTaskWithGoals(
+            sortedTasks.find((t) => t.id === id),
+            id,
             {
               onSuccess: () => {
                 showToast("¡Tarea marcada como hecha!");
@@ -602,10 +640,9 @@ export function AgendaCard({ className }: AgendaCardProps) {
                     subtasksDone={task.subtasks.filter((s) => s.completed).length}
                     subtasksTotal={task.subtasks.length}
                     onToggle={() =>
-                      toggle.mutate({
-                        id: task.id,
-                        completed: !task.completed,
-                      })
+                      task.completed
+                        ? toggle.mutate({ id: task.id, completed: false })
+                        : void completeTaskWithGoals(task, task.id)
                     }
                     onEdit={() => openEdit(task.id)}
                     onDelete={() =>

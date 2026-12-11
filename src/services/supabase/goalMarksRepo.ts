@@ -1,4 +1,9 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
+import {
+  parseMarkValue,
+  type GoalMarkValue,
+  type MacroValues,
+} from '@/features/goals/goalMeasure'
 import { monthKey } from '@/features/goals/goalTrackerUtils'
 import type { GoalDbRow } from '@/services/supabase/goalsRepo'
 
@@ -7,6 +12,8 @@ export type GoalDayMarkRow = {
   user_cedula: string
   year_month: string
   day: number
+  amount?: number | string | null
+  macro_amounts?: Record<string, unknown> | null
 }
 
 export type GoalMarkStats = {
@@ -21,6 +28,9 @@ export type SetGoalDayMarkResult = {
   days: number[]
   totalDays: number
   currentStreak: number
+  /** C11: día tocado (`YYYY-MM-DD`) y sus valores (null si no hay). */
+  dateKey: string
+  value: GoalMarkValue | null
 }
 
 /** Meses de calendario que el tablero pide de una vez (incluye el mes en curso). */
@@ -79,7 +89,7 @@ export async function fetchMarksByUser(
 ): Promise<GoalDayMarkRow[]> {
   let query = sb
     .from('goal_day_marks')
-    .select('goal_id, user_cedula, year_month, day')
+    .select('goal_id, user_cedula, year_month, day, amount, macro_amounts')
     .eq('user_cedula', userCedula)
   if (sinceYearMonth) query = query.gte('year_month', sinceYearMonth)
   if (beforeYearMonth) query = query.lt('year_month', beforeYearMonth)
@@ -148,6 +158,22 @@ export function groupMarksByGoal(
   return out
 }
 
+/** C11: goal_id -> { YYYY-MM-DD: valores }. Solo días con cantidad o macros. */
+export function groupMarkValuesByGoal(
+  rows: GoalDayMarkRow[],
+): Record<string, Record<string, GoalMarkValue>> {
+  const out: Record<string, Record<string, GoalMarkValue>> = {}
+  for (const row of rows) {
+    const value = parseMarkValue(row.amount, row.macro_amounts)
+    if (!value) continue
+    const gid = String(row.goal_id)
+    const byDate = out[gid] ?? {}
+    byDate[`${row.year_month}-${String(row.day).padStart(2, '0')}`] = value
+    out[gid] = byDate
+  }
+  return out
+}
+
 function parseSetGoalDayMarkResult(data: unknown): SetGoalDayMarkResult {
   if (!data || typeof data !== 'object') {
     throw new Error('Respuesta vacía al guardar el día.')
@@ -163,6 +189,8 @@ function parseSetGoalDayMarkResult(data: unknown): SetGoalDayMarkResult {
     days: daysRaw.map((d) => Number(d)).filter((n) => Number.isFinite(n)),
     totalDays: Number(row.total_days ?? 0) || 0,
     currentStreak: Number(row.current_streak ?? 0) || 0,
+    dateKey: String(row.date ?? ''),
+    value: parseMarkValue(row.amount, row.macro_amounts),
   }
 }
 
@@ -174,6 +202,8 @@ export async function setGoalDayMark(
     userCedula: string
     date: string
     done: boolean
+    amount?: number | null
+    macroAmounts?: MacroValues | null
   },
 ): Promise<SetGoalDayMarkResult> {
   const { data, error } = await sb.rpc('set_goal_day_mark', {
@@ -181,6 +211,8 @@ export async function setGoalDayMark(
     p_user_cedula: params.userCedula,
     p_date: params.date,
     p_done: params.done,
+    p_amount: params.amount ?? null,
+    p_macro_amounts: params.macroAmounts ?? null,
   })
   if (error) throw error
   return parseSetGoalDayMarkResult(data)
@@ -194,15 +226,25 @@ export async function setGoalDayMarksBulk(
     userCedula: string
     date: string
     done: boolean
+    /** C11: goal_id → valores del día (solo metas con cantidad o macros). */
+    values?: Record<string, GoalMarkValue>
   },
 ): Promise<SetGoalDayMarkResult[]> {
   const goalIds = [...new Set(params.goalIds)]
   if (goalIds.length === 0) return []
+  const amounts: Record<string, number> = {}
+  const macros: Record<string, MacroValues> = {}
+  for (const [gid, value] of Object.entries(params.values ?? {})) {
+    if (value.amount != null) amounts[gid] = value.amount
+    if (value.macroAmounts) macros[gid] = value.macroAmounts
+  }
   const { data, error } = await sb.rpc('set_goal_day_marks_bulk', {
     p_goal_ids: goalIds,
     p_user_cedula: params.userCedula,
     p_date: params.date,
     p_done: params.done,
+    p_amounts: Object.keys(amounts).length > 0 ? amounts : null,
+    p_macro_amounts: Object.keys(macros).length > 0 ? macros : null,
   })
   if (error) throw error
   const rows = Array.isArray(data) ? data : []

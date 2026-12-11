@@ -1,5 +1,10 @@
 /** Vista de dashboard antes de conectar Supabase — reemplazar por queries reales. */
 import type { GoalEstado, GoalProgressMeta } from '@/features/goals/goalProgress'
+import type {
+  GoalCategoria,
+  GoalMarkValue,
+  GoalMeasure,
+} from '@/features/goals/goalMeasure'
 
 export type AgendaSubtask = {
   id: string
@@ -16,6 +21,8 @@ export type AgendaTask = {
   completed: boolean
   /** Pasos opcionales (tabla `subtasks` en Supabase). */
   subtasks: AgendaSubtask[]
+  /** C11: metas vinculadas por `task_goal_links`. */
+  goalIds?: string[]
 }
 
 export type MockGoalRow = {
@@ -39,7 +46,11 @@ export type MockGoalRow = {
   streakLabel?: string
   /** Días marcados en toda la historia. */
   totalMarkedDays?: number
-  categoria: 'Salud' | 'Finanzas' | 'Espiritual' | 'Productividad'
+  categoria: GoalCategoria
+  /** C11: cómo se mide cada día. Sin dato = «Cumplí / no cumplí». */
+  measure?: GoalMeasure
+  /** C11: valores por día (`YYYY-MM-DD`) para metas con cantidad o macros. */
+  dayValues?: Record<string, GoalMarkValue>
   prioridad: 'Alta' | 'Media' | 'Baja'
   estado: GoalEstado
   fecha_inicio: string | null
@@ -142,7 +153,7 @@ export const mockGoalRows: MockGoalRow[] = [
     progreso: 3,
     objetivo: 5,
     streak: 2,
-    categoria: 'Salud',
+    categoria: 'Salud y bienestar',
     prioridad: 'Alta',
     estado: 'Activa',
     fecha_inicio: '2026-04-01',

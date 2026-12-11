@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import bunnyWavePng from '@/assets/bloomy/bunny_wave_512.png'
 import { useUserPhone } from '@/contexts/UserPhoneContext'
+import { useGoalMeasure } from '@/contexts/GoalMeasureContext'
+import { needsMeasure } from '@/features/goals/goalMeasure'
 import { splitLeadingEmoji } from '@/features/goals/goalProgress'
 import { getCompletedDaysForMonth } from '@/features/goals/goalTrackerUtils'
 import { useBloomoraGoals, useSetGoalDayMutation } from '@/hooks/useBloomoraGoals'
@@ -57,6 +59,7 @@ export function GoalAlarmHost() {
   const { cedula } = useUserPhone()
   const { data: goals = [] } = useBloomoraGoals(cedula)
   const setDayMut = useSetGoalDayMutation(cedula)
+  const { askMeasure } = useGoalMeasure()
   const [activeId, setActiveId] = useState<string | null>(null)
   const [snoozes, setSnoozes] = useState<Snooze[]>([])
   const [clockNow, setClockNow] = useState(() => new Date())
@@ -149,16 +152,23 @@ export function GoalAlarmHost() {
   const goalName = splitLeadingEmoji(shownGoal.title).name
   const clockLabel = formatMinutes12h(minutesSinceMidnightLocal(clockNow))
 
-  function markDoneToday() {
+  async function markDoneToday() {
+    const goal = shownGoal
+    dismissAlarm()
+    let value = null
+    if (needsMeasure(goal)) {
+      value = await askMeasure(goal)
+      if (!value) return
+    }
     const now = new Date()
     setDayMut.mutate({
-      goalId: shownGoal.id,
+      goalId: goal.id,
       year: now.getFullYear(),
       monthIndex0: now.getMonth(),
       day: now.getDate(),
       done: true,
+      value,
     })
-    dismissAlarm()
   }
 
   function snoozeFiveMinutes() {

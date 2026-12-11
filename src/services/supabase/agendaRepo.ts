@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { bogotaWallToIso, isoToMinutesBogota } from '@/utils/bogotaTime'
+import type { GoalMarkValue } from '@/features/goals/goalMeasure'
 import { setGoalDayMarksBulk } from '@/services/supabase/goalMarksRepo'
 
 export type AgendaTaskRow = {
@@ -579,15 +580,40 @@ export async function listAgendaTasksLinkedToGoal(
   return tasks.filter((t) => linkedIds.has(t.id))
 }
 
+/** C11: task_id → goal_ids vinculadas (para pedir cantidades antes de completar). */
+export async function listGoalIdsForTaskIds(
+  sb: SupabaseClient,
+  userCedula: string,
+  taskIds: number[],
+): Promise<Map<number, string[]>> {
+  const out = new Map<number, string[]>()
+  if (taskIds.length === 0) return out
+  const { data, error } = await sb
+    .from('task_goal_links')
+    .select('task_id, goal_id')
+    .eq('user_cedula', userCedula)
+    .in('task_id', taskIds)
+  if (error) throw error
+  for (const link of (data ?? []) as { task_id: number; goal_id: number }[]) {
+    const list = out.get(link.task_id) ?? []
+    const gid = String(link.goal_id)
+    if (!list.includes(gid)) list.push(gid)
+    out.set(link.task_id, list)
+  }
+  return out
+}
+
 export async function markLinkedGoalsDoneForDay(
   sb: SupabaseClient,
   params: {
     userCedula: string
     taskId: number
     dayKey: string
+    /** C11: goal_id → cantidad / macros del día. */
+    values?: Record<string, GoalMarkValue>
   },
 ) {
-  const { userCedula, taskId, dayKey } = params
+  const { userCedula, taskId, dayKey, values } = params
   const yearMonth = dayKey.slice(0, 7)
   const day = Number(dayKey.slice(8, 10))
   if (!yearMonth || !Number.isFinite(day) || day < 1 || day > 31) return []
@@ -606,5 +632,6 @@ export async function markLinkedGoalsDoneForDay(
     userCedula,
     date: dayKey,
     done: true,
+    values,
   })
 }

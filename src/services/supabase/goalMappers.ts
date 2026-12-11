@@ -3,6 +3,11 @@ import {
   goalProgressUiFields,
   type GoalProgressMeta,
 } from '@/features/goals/goalProgress'
+import {
+  goalMeasureFromRow,
+  normalizeCategoria,
+  type GoalMarkValue,
+} from '@/features/goals/goalMeasure'
 import { monthKey } from '@/features/goals/goalTrackerUtils'
 import type { GoalDbRow } from '@/services/supabase/goalsRepo'
 
@@ -34,6 +39,7 @@ export function dbGoalToUi(
   row: GoalDbRow,
   completedDaysByMonth: Record<string, number[]>,
   stats?: { totalDays?: number; currentStreak?: number },
+  dayValues?: Record<string, GoalMarkValue>,
 ): MockGoalRow {
   const meta: GoalProgressMeta = {
     goalType: row.goal_type,
@@ -85,14 +91,7 @@ export function dbGoalToUi(
       : row.status === 'paused'
         ? 'Pausada'
         : 'Activa'
-  const categoriaRaw = row.categoria ?? 'Productividad'
-  const categoria: MockGoalRow['categoria'] =
-    categoriaRaw === 'Salud' ||
-    categoriaRaw === 'Finanzas' ||
-    categoriaRaw === 'Espiritual' ||
-    categoriaRaw === 'Productividad'
-      ? categoriaRaw
-      : 'Productividad'
+  const categoria: MockGoalRow['categoria'] = normalizeCategoria(row.categoria)
   const prioridadRaw = row.prioridad ?? 'Media'
   const prioridad: MockGoalRow['prioridad'] =
     prioridadRaw === 'Alta' || prioridadRaw === 'Baja' || prioridadRaw === 'Media'
@@ -114,6 +113,9 @@ export function dbGoalToUi(
     streakLabel: ui.streakLabel,
     totalMarkedDays: ui.totalMarkedDays,
     categoria,
+    measure: goalMeasureFromRow(row),
+    dayValues:
+      dayValues && Object.keys(dayValues).length > 0 ? dayValues : undefined,
     prioridad,
     estado,
     fecha_inicio: row.start_date ?? localYmdFromTimestamp(row.created_at) ?? null,

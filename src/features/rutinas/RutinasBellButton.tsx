@@ -13,7 +13,10 @@ import {
   isQuickFlashcardComplete,
   isQuickFlashcardDraft,
 } from '@/features/flashcards/flashcardQuickMode'
+import { splitLeadingEmoji } from '@/features/goals/goalProgress'
+import { getMissedGoalsToday } from '@/features/goals/goalSadReminders'
 import { useBloomoraEnglishFlashcards } from '@/hooks/useBloomoraEnglishFlashcards'
+import { useBloomoraGoals } from '@/hooks/useBloomoraGoals'
 import { usePopoverDismiss } from '@/hooks/usePopoverDismiss'
 import { useAutoRutinasToHoy, useRutinaOccurrences, useRutinas } from '@/hooks/useRutinas'
 import { addDaysToDateKey, toDateKeyLocal } from '@/utils/agendaTime'
@@ -69,6 +72,7 @@ export function RutinasBellButton() {
   const { data: rutinas, isLoading } = useRutinas(cedula)
   const { data: occurrences } = useRutinaOccurrences(cedula, fromKey, tomorrowKey)
   const { data: flashcards = [] } = useBloomoraEnglishFlashcards(cedula)
+  const { data: goals = [] } = useBloomoraGoals(cedula)
   useAutoRutinasToHoy(cedula, rutinas, occurrences, todayKey)
 
   const pendingFlashcards = useMemo(
@@ -88,11 +92,14 @@ export function RutinasBellButton() {
   const tomorrowItems = itemsForDay(list, occMap, tomorrowKey)
 
   const pendingToday = todayItems.filter((i) => i.occurrence?.status !== 'done')
+  const [now, setNow] = useState(() => new Date())
+  const missedGoals = getMissedGoalsToday(goals, now)
   const count =
     pendingToday.length +
     flexPending.length +
     tomorrowItems.length +
-    (pendingFlashcards.length > 0 ? 1 : 0)
+    (pendingFlashcards.length > 0 ? 1 : 0) +
+    missedGoals.length
   const hasAlert = count > 0
 
   const [open, setOpen] = useState(false)
@@ -107,6 +114,19 @@ export function RutinasBellButton() {
     persistSeen()
     setSeen(true)
   }, [open, seen])
+
+  useEffect(() => {
+    const tick = () => setNow(new Date())
+    const id = window.setInterval(tick, 60_000)
+    const onVis = () => {
+      if (document.visibilityState === 'visible') tick()
+    }
+    document.addEventListener('visibilitychange', onVis)
+    return () => {
+      window.clearInterval(id)
+      document.removeEventListener('visibilitychange', onVis)
+    }
+  }, [])
 
   const ringing = hasAlert && !seen && !open
 
@@ -156,6 +176,27 @@ export function RutinasBellButton() {
           aria-label="Rutinas · hoy y mañana"
           className="absolute right-0 top-full z-50 mt-2 grid max-h-[min(75dvh,34rem)] w-[min(24rem,calc(100vw-1.5rem))] gap-3 overflow-y-auto overscroll-contain rounded-[10px] border border-[color:var(--bloomora-border)] bg-[color:var(--bloomora-surface-1)] p-4 text-[color:var(--bloomora-text)] shadow-xl"
         >
+          {missedGoals.length > 0
+            ? missedGoals.map((goal) => (
+                <Link
+                  key={goal.id}
+                  to="/app/goals/overview"
+                  onClick={close}
+                  className="flex items-center gap-3 rounded-[10px] bg-[color:var(--bloomora-surface-2)] px-3 py-2.5 text-sm font-semibold text-[color:var(--bloomora-text)]"
+                >
+                  <img
+                    src="/bloomy-triste-128.webp"
+                    srcSet="/bloomy-triste-128.webp 1x, /bloomy-triste-256.webp 2x"
+                    width={44}
+                    height={44}
+                    alt=""
+                    loading="lazy"
+                    className="size-11 shrink-0 object-contain"
+                  />
+                  {`Bloomy está triste 🥺 porque olvidaste seguir con tu meta ${splitLeadingEmoji(goal.title).name}`}
+                </Link>
+              ))
+            : null}
           <header className="flex items-start justify-between gap-3">
             <div className="min-w-0">
               <h2 className="text-base font-bold tracking-tight text-[color:var(--bloomora-text)]">

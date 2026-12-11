@@ -48,13 +48,6 @@ const THEME_CATEGORIES: readonly {
   },
 ]
 
-function categoryForTheme(id: AppThemeId): ThemeCategoryKey {
-  for (const cat of THEME_CATEGORIES) {
-    if (cat.ids.includes(id)) return cat.key
-  }
-  return 'light'
-}
-
 function themePreviewStyle(id: AppThemeId): CSSProperties {
   const p = THEME_PALETTES[id]
   const c = THEME_CHROME[id]
@@ -273,12 +266,7 @@ export function ThemeSelector({
   const isAuto = preference.kind === 'auto'
   const lightFav = isAuto ? preference.lightId : 'pink'
   const darkFav = isAuto ? preference.darkId : 'noche'
-  const [openCategory, setOpenCategory] = useState<ThemeCategoryKey | null>(
-    () =>
-      categoryForTheme(
-        preference.kind === 'fixed' ? preference.themeId : effectiveThemeId,
-      ),
-  )
+  const [openCategory, setOpenCategory] = useState<ThemeCategoryKey | null>(null)
 
   const selectFixed = (id: AppThemeId) => {
     onChange({ kind: 'fixed', themeId: id })
@@ -465,7 +453,12 @@ export function ThemeSelector({
           return (
             <section
               key={category.key}
-              className="overflow-hidden rounded-[22px] border border-bloomora-line bg-bloomora-white"
+              className={cn(
+                'overflow-hidden rounded-[22px] border bg-bloomora-white transition-colors',
+                isOpen
+                  ? 'border-[color:var(--bloomora-accent)]'
+                  : 'border-transparent',
+              )}
             >
               <button
                 type="button"

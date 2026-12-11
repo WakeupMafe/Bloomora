@@ -19,6 +19,8 @@ type GoalActionsMenuProps = {
   onEdit: () => void
   onDelete: () => void
   onShare?: () => void
+  /** C11: registrar el día de hoy (pide cantidad si la meta se mide). */
+  onLogToday?: () => void
 }
 
 export function GoalActionsMenu({
@@ -29,6 +31,7 @@ export function GoalActionsMenu({
   onEdit,
   onDelete,
   onShare,
+  onLogToday,
 }: GoalActionsMenuProps) {
   const uid = useId().replace(/:/g, '')
   const triggerId = `goal-menu-trigger-${uid}`
@@ -41,7 +44,7 @@ export function GoalActionsMenu({
   usePopoverDismiss(open, triggerRef, menuRef, close)
 
   const isNarrow = useMediaQuery('(max-width: 639px)')
-  const itemCount = 2 + (onShare ? 1 : 0)
+  const itemCount = 2 + (onShare ? 1 : 0) + (onLogToday ? 1 : 0)
   const menuHeight = 12 + itemCount * 42
   const coords = useFixedPopoverPosition(
     open,
@@ -64,6 +67,11 @@ export function GoalActionsMenu({
   const runShare = () => {
     onShare?.()
     close()
+  }
+
+  const runLogToday = () => {
+    close()
+    onLogToday?.()
   }
 
   const overlay =
@@ -108,6 +116,16 @@ export function GoalActionsMenu({
                 }
           }
         >
+          {onLogToday ? (
+            <button
+              type="button"
+              role="menuitem"
+              className="flex w-full items-center rounded-lg px-3 py-2.5 text-left text-sm font-medium text-bloomora-deep transition hover:bg-[color:var(--bloomora-surface-3)]/90"
+              onClick={runLogToday}
+            >
+              Registrar hoy
+            </button>
+          ) : null}
           {onShare ? (
             <button
               type="button"

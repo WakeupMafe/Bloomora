@@ -2,7 +2,7 @@ import { getStoredCedula } from '@/lib/userPhone'
 import { getSupabaseBrowserClient } from '@/services/supabase/client'
 
 /** Grupo de avisos: al reprogramar un grupo se cancelan sus avisos pendientes. */
-export type PushGroup = 'tabata' | 'pomodoro' | 'agenda'
+export type PushGroup = 'tabata' | 'pomodoro' | 'agenda' | 'goals-sad'
 
 export type PushItem = {
   /** Epoch ms en que debe sonar el aviso. */

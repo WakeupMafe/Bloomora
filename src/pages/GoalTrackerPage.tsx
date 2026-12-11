@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useParams, useSearchParams } from 'react-router-dom'
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { BackButton } from '@/components/navigation/BackButton'
 import { Button } from '@/components/ui/Button'
 import { GoalReminderEditor } from '@/features/goals/GoalReminderEditor'
@@ -17,9 +17,13 @@ import type { ShareMilestoneKind } from '@/features/share-achievement/shareAchie
 import { useGoalTaskTemplates } from '@/hooks/useGoalTaskTemplates'
 import { useBloomoraProfile } from '@/hooks/useBloomoraProfile'
 import { useUserPhone } from '@/contexts/UserPhoneContext'
+import { useBloomoraAlert } from '@/contexts/BloomoraAlertContext'
+import { useGoalMeasure } from '@/contexts/GoalMeasureContext'
+import { goalDateKey, needsMeasure } from '@/features/goals/goalMeasure'
 import {
   useBloomoraGoals,
   usePendingGoalDays,
+  useDeleteGoalMutation,
   useSetGoalDayMutation,
   useUpdateGoalFieldsMutation,
   useUpdateGoalTrackerColorMutation,
@@ -34,15 +38,19 @@ const GOAL_ONBOARDING_KEY = 'bloomora-goal-onboarding-v1'
 
 export function GoalTrackerPage() {
   const { goalId } = useParams<{ goalId: string }>()
+  const navigate = useNavigate()
+  const { confirm } = useBloomoraAlert()
   const { cedula, phone } = useUserPhone()
   const { data: profile } = useBloomoraProfile(phone)
   const firstName = profileFirstName(profile ?? undefined, mockProfileFirstName)
   const { isTemplate, toggleTemplate } = useGoalTaskTemplates(cedula)
   const { data: goals = [], isLoading } = useBloomoraGoals(cedula)
   const setGoalDay = useSetGoalDayMutation(cedula)
+  const { askMeasure } = useGoalMeasure()
   const pendingByGoal = usePendingGoalDays(cedula)
   const setTrackerMut = useUpdateGoalTrackerColorMutation(cedula)
   const updateFieldsMut = useUpdateGoalFieldsMutation(cedula)
+  const deleteGoalMut = useDeleteGoalMutation(cedula)
 
   const goal = goals.find((g) => g.id === goalId)
   const [searchParams, setSearchParams] = useSearchParams()
@@ -131,8 +139,15 @@ export function GoalTrackerPage() {
     }
   }
 
-  const handleToggleDay = (day: number, done: boolean) => {
+  const handleToggleDay = async (day: number, done: boolean) => {
     if (!goal) return
+    let value = null
+    if (done && needsMeasure(goal)) {
+      value = await askMeasure(goal, {
+        dateKey: goalDateKey(viewYear, viewMonthIndex0, day),
+      })
+      if (!value) return
+    }
     if (done && !onboardingDismissed) dismissOnboarding()
     const before = getCompletedDaysForMonth(goal, viewYear, viewMonthIndex0)
     const after = done
@@ -145,6 +160,7 @@ export function GoalTrackerPage() {
       monthIndex0: viewMonthIndex0,
       day,
       done,
+      value,
     })
 
     if (!done) return
@@ -186,6 +202,18 @@ export function GoalTrackerPage() {
         />
       </div>
     )
+  }
+
+  const handleDeleteGoal = async () => {
+    const ok = await confirm({
+      title: '¿Eliminar esta meta?',
+      confirmLabel: 'Eliminar',
+      tone: 'danger',
+    })
+    if (!ok) return
+    if (isTemplate(goal.id)) toggleTemplate(goal.id)
+    deleteGoalMut.mutate(goal.id)
+    navigate('/app/goals/overview')
   }
 
   const saveTitle = () => {
@@ -301,6 +329,19 @@ export function GoalTrackerPage() {
                   }}
                 />
               </div>
+              <div className="my-1 border-t border-[color:var(--bloomora-border)]" />
+              <button
+                type="button"
+                role="menuitem"
+                disabled={deleteGoalMut.isPending}
+                onClick={() => {
+                  setOptionsOpen(false)
+                  void handleDeleteGoal()
+                }}
+                className="flex w-full items-center rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-[color:var(--bloomora-danger-fg)] transition hover:bg-[color:var(--bloomora-danger-soft)] disabled:opacity-50"
+              >
+                Eliminar meta
+              </button>
             </div>
           ) : null}
         </div>

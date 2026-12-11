@@ -1,5 +1,6 @@
 import type { QueryClient } from '@tanstack/react-query'
 import type { MockGoalRow } from '@/data/dashboardMock'
+import { goalDateKey, type GoalMarkValue } from '@/features/goals/goalMeasure'
 import { buildGoalProgressInsights, monthKey } from '@/features/goals/goalTrackerUtils'
 import { dbGoalToUi } from '@/services/supabase/goalMappers'
 import type { SetGoalDayMarkResult } from '@/services/supabase/goalMarksRepo'
@@ -10,6 +11,24 @@ export type GoalDayMutationVars = {
   monthIndex0: number
   day: number
   done: boolean
+  /** C11: valores del día (cantidad o macros). */
+  value?: GoalMarkValue | null
+}
+
+function patchDayValues(
+  current: MockGoalRow['dayValues'],
+  dateKey: string,
+  value: GoalMarkValue | null | undefined,
+  done: boolean,
+): MockGoalRow['dayValues'] {
+  if (!done) {
+    if (!current?.[dateKey]) return current
+    const next = { ...current }
+    delete next[dateKey]
+    return Object.keys(next).length > 0 ? next : undefined
+  }
+  if (!value || (value.amount == null && !value.macroAmounts)) return current
+  return { ...(current ?? {}), [dateKey]: value }
 }
 
 export function goalsQueryKey(cedula: string | null) {
@@ -62,6 +81,12 @@ function patchGoalDay(goal: MockGoalRow, vars: GoalDayMutationVars): MockGoalRow
   return {
     ...goal,
     completedDaysByMonth,
+    dayValues: patchDayValues(
+      goal.dayValues,
+      goalDateKey(vars.year, vars.monthIndex0, vars.day),
+      vars.value,
+      vars.done,
+    ),
     progreso,
     percent,
     streak: insights.diasConsecutivos,
@@ -100,10 +125,23 @@ export function mergeGoalDayMarkResult(
       ...(goal.completedDaysByMonth ?? {}),
       [result.yearMonth]: days,
     }
-    const ui = dbGoalToUi(result.goal, completedDaysByMonth, {
-      totalDays: result.totalDays,
-      currentStreak: result.currentStreak,
-    })
+    const dayValues = result.dateKey
+      ? patchDayValues(
+          goal.dayValues,
+          result.dateKey,
+          result.value,
+          result.value != null,
+        )
+      : goal.dayValues
+    const ui = dbGoalToUi(
+      result.goal,
+      completedDaysByMonth,
+      {
+        totalDays: result.totalDays,
+        currentStreak: result.currentStreak,
+      },
+      dayValues,
+    )
     if (sameGoal.length === 0) return ui
     const insights = buildGoalProgressInsights(completedDaysByMonth)
     return {

@@ -4,6 +4,7 @@ import { TaskBlockCountdownProvider } from '@/contexts/TaskBlockCountdownContext
 import { WorkspaceToolsProvider } from '@/contexts/WorkspaceToolsContext'
 import { AgendaStartSoonHost } from '@/features/dashboard/AgendaStartSoonHost'
 import { GoalAlarmHost } from '@/features/goals/GoalAlarmHost'
+import { GoalSadPushHost } from '@/features/goals/GoalSadPushHost'
 import { AppUpdateBanner } from '@/features/pwa/AppUpdateBanner'
 import { InstallBloomoraPrompt } from '@/features/pwa/InstallBloomoraPrompt'
 import { DashboardShellNav } from '@/features/dashboard/DashboardShellNav'
@@ -36,6 +37,7 @@ export function AppLayout() {
                   <FlashcardsPipHost />
                   <AgendaStartSoonHost />
                   <GoalAlarmHost />
+                  <GoalSadPushHost />
                   <AppUpdateBanner />
                   <InstallBloomoraPrompt />
                 </RequirePhone>

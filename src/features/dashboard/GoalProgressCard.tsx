@@ -6,6 +6,16 @@ import { GoalActionsMenu } from "@/features/dashboard/GoalActionsMenu";
 import { ProgressRing } from "@/components/ui/ProgressRing";
 import { buttonClassName } from "@/components/ui/buttonRecipe";
 import { useBloomoraAlert } from "@/contexts/BloomoraAlertContext";
+import { useGoalMeasure } from "@/contexts/GoalMeasureContext";
+import { CATEGORY_ICON, GoalLineIcon } from "@/features/goals/GoalLineIcon";
+import {
+  macroChips,
+  markCaption,
+  markFraction,
+  needsMeasure,
+  overMaxBy,
+  todayDateKey,
+} from "@/features/goals/goalMeasure";
 import { useBloomoraToast } from "@/contexts/BloomoraToastContext";
 import { useUserPhone } from "@/contexts/UserPhoneContext";
 import { ShareAchievementModal } from "@/features/share-achievement/ShareAchievementModal";
@@ -56,7 +66,7 @@ function splitGoalEmoji(title: string): { emoji: string; name: string } {
   const match = title.match(
     /^((?:\p{Extended_Pictographic}|\p{Emoji_Presentation})\uFE0F?(?:\u200D(?:\p{Extended_Pictographic}|\p{Emoji_Presentation})\uFE0F?)*)\s+/u,
   );
-  if (!match) return { emoji: "🎯", name: title };
+  if (!match) return { emoji: "", name: title };
   return { emoji: match[1], name: title.slice(match[0].length).trim() || title };
 }
 
@@ -120,6 +130,7 @@ function GoalListRow({
   onEdit,
   onShare,
   onDoubleMarkToday,
+  onLogToday,
   marking,
 }: {
   goal: MockGoalRow;
@@ -130,12 +141,25 @@ function GoalListRow({
   onEdit: () => void;
   onShare: () => void;
   onDoubleMarkToday: () => void;
+  onLogToday: () => void;
   marking: boolean;
 }) {
-  const complete = isGoalComplete(goal);
   const { emoji, name } = splitGoalEmoji(goal.title);
-  const caption = goalProgressCaption(goal);
-  const pct = Math.min(100, Math.max(0, goal.percent));
+  const measured = needsMeasure(goal) && goal.measure != null;
+  const todayValue = goal.dayValues?.[todayDateKey()];
+  const overBy =
+    measured && goal.measure ? overMaxBy(goal.measure, todayValue) : 0;
+  const chips =
+    measured && goal.measure ? macroChips(goal.measure, todayValue) : [];
+  const complete = !measured && isGoalComplete(goal);
+  const caption =
+    measured && goal.measure
+      ? markCaption(goal.measure, todayValue)
+      : goalProgressCaption(goal);
+  const pct =
+    measured && goal.measure
+      ? Math.round(markFraction(goal.measure, todayValue) * 100)
+      : Math.min(100, Math.max(0, goal.percent));
   const clickTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const clearClickTimer = () => {
@@ -179,7 +203,12 @@ function GoalListRow({
           className="grid size-11 shrink-0 place-items-center rounded-[0.875rem] bg-bloomora-blush text-[1.375rem]"
           aria-hidden
         >
-          {emoji}
+          {emoji || (
+            <GoalLineIcon
+              name={CATEGORY_ICON[goal.categoria]}
+              className="size-[1.625rem] text-bloomora-violet"
+            />
+          )}
         </span>
         <div className="min-w-0 flex-1">
           <div className="flex min-w-0 items-baseline justify-between gap-2">
@@ -189,12 +218,34 @@ function GoalListRow({
             <span
               className={cn(
                 "shrink-0 text-[0.8125rem] font-semibold tabular-nums sm:text-[0.875rem]",
-                complete ? "text-emerald-700" : "text-bloomora-violet",
+                overBy > 0
+                  ? "text-[color:var(--bloomora-danger)]"
+                  : complete
+                    ? "text-emerald-700"
+                    : "text-bloomora-violet",
               )}
             >
               {caption}
             </span>
           </div>
+          {chips.length > 0 ? (
+            <div className="mt-1 flex flex-wrap gap-[0.5rem]">
+              {chips.map((chip) => (
+                <span
+                  key={chip.key}
+                  className="rounded-full bg-[color:var(--bloomora-surface-3)] px-2 py-0.5 text-[0.75rem] font-semibold tabular-nums text-[color:var(--bloomora-text-muted)] ring-1 ring-[color:var(--bloomora-border)]"
+                >
+                  {chip.text}
+                </span>
+              ))}
+            </div>
+          ) : null}
+          {overBy > 0 && goal.measure ? (
+            <p className="mt-1 text-[0.75rem] font-bold text-[color:var(--bloomora-danger)]">
+              Pasaste el máximo por {overBy.toLocaleString("es-CO")}{" "}
+              {goal.measure.unit ?? ""}
+            </p>
+          ) : null}
           {goal.reminder?.enabled && goal.reminder.timeMin != null ? (
             <p className="mt-1 text-[0.75rem] font-semibold text-bloomora-violet">
               ⏰ {formatMinutes12h(goal.reminder.timeMin)}
@@ -211,9 +262,11 @@ function GoalListRow({
             <div
               className={cn(
                 "h-full rounded-full transition-[width] duration-500",
-                complete
-                  ? "bg-emerald-400"
-                  : "bg-gradient-to-r from-bloomora-lilac to-bloomora-rose",
+                overBy > 0
+                  ? "bg-[color:var(--bloomora-danger)]"
+                  : complete
+                    ? "bg-emerald-400"
+                    : "bg-gradient-to-r from-bloomora-lilac to-bloomora-rose",
               )}
               style={{ width: `${pct}%` }}
             />
@@ -230,6 +283,7 @@ function GoalListRow({
           onEdit={onEdit}
           onDelete={onDelete}
           onShare={onShare}
+          onLogToday={onLogToday}
         />
       </div>
     </div>
@@ -244,6 +298,7 @@ export function GoalProgressCard({ className }: GoalProgressCardProps) {
   const navigate = useNavigate();
   const { cedula } = useUserPhone();
   const { confirm } = useBloomoraAlert();
+  const { askMeasure } = useGoalMeasure();
   const { showToast } = useBloomoraToast();
   const { data: goals = [], isLoading } = useBloomoraGoals(cedula);
   const deleteGoalMut = useDeleteGoalMutation(cedula);
@@ -324,19 +379,26 @@ export function GoalProgressCard({ className }: GoalProgressCardProps) {
 
     const today = new Date();
     const alreadyMarked = isGoalMarkedToday(goal, today);
+    const measured = needsMeasure(goal);
 
-    if (alreadyMarked) {
+    if (alreadyMarked && !measured) {
       showToast("Esta meta ya estaba marcada para hoy");
       void promptLinkedTaskIfAny(goal.id);
       return;
     }
 
-    const ok = await confirm({
-      title: "¿Quieres registrar esta actividad como hecha hoy?",
-      confirmLabel: "Sí",
-      cancelLabel: "No",
-    });
-    if (!ok) return;
+    let value = null;
+    if (measured) {
+      value = await askMeasure(goal);
+      if (!value) return;
+    } else {
+      const ok = await confirm({
+        title: "¿Quieres registrar esta actividad como hecha hoy?",
+        confirmLabel: "Sí",
+        cancelLabel: "No",
+      });
+      if (!ok) return;
+    }
 
     setMarkingGoalId(goal.id);
     setGoalDay.mutate(
@@ -346,8 +408,14 @@ export function GoalProgressCard({ className }: GoalProgressCardProps) {
         monthIndex0: today.getMonth(),
         day: today.getDate(),
         done: true,
+        value,
       },
-      { onSuccess: () => showToast("Meta marcada para hoy") },
+      {
+        onSuccess: () =>
+          showToast(
+            alreadyMarked ? "Registro de hoy actualizado" : "Meta marcada para hoy",
+          ),
+      },
     );
     try {
       await promptLinkedTaskIfAny(goal.id);
@@ -483,6 +551,7 @@ export function GoalProgressCard({ className }: GoalProgressCardProps) {
                 onEdit={() => handleEdit(g.id)}
                 onShare={() => setShareGoalId(g.id)}
                 onDoubleMarkToday={() => void handleDoubleMarkToday(g)}
+                onLogToday={() => void handleDoubleMarkToday(g)}
                 marking={markingGoalId === g.id}
               />
             ))}

@@ -32,13 +32,14 @@ self.addEventListener('push', (event) => {
         return
       }
 
+      const isSad = String(data.tag || '').startsWith('bloomora-goal-sad')
       await self.registration.showNotification(data.title || 'Bloomora', {
         body: data.body || '',
         tag: data.tag || 'bloomora',
         renotify: true,
         requireInteraction: data.requireInteraction !== false,
         vibrate: data.vibrate || [200, 100, 200, 100, 300],
-        icon: '/bloomora_favicon_192.png',
+        icon: isSad ? '/bloomy-triste-192.webp' : '/bloomora_favicon_192.png',
         badge: '/bloomora_favicon_192.png',
         silent: false,
         timestamp: Date.now(),

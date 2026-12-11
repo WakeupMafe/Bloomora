@@ -28,6 +28,11 @@ export type GoalDbRow = {
   tracker_color_id?: string | null
   sort_order?: number | null
   categoria?: string | null
+  measure_kind?: string | null
+  measure_unit?: string | null
+  daily_target?: number | string | null
+  macro_targets?: Record<string, number> | null
+  measure_direction?: string | null
   prioridad?: string | null
   reminder_enabled?: boolean
   reminder_time_min?: number | null
@@ -91,6 +96,12 @@ const GOAL_LIST_COLUMNS = [
   'progress_label',
   'percent_display',
   'prioridad',
+  'categoria',
+  'measure_kind',
+  'measure_unit',
+  'daily_target',
+  'macro_targets',
+  'measure_direction',
   'tracker_color_id',
   'sort_order',
   'reminder_enabled',
@@ -192,6 +203,12 @@ export async function insertGoal(
     reminder_time_min?: number | null
     reminder_days?: number[] | null
     reminder_sound?: string | null
+    categoria?: string
+    measure_kind?: 'check' | 'amount' | 'macros'
+    measure_unit?: string | null
+    daily_target?: number | null
+    macro_targets?: Record<string, number> | null
+    measure_direction?: 'min' | 'max'
   },
 ): Promise<number> {
   const accent = (fields.accent ?? 'lavender') as 'lavender' | 'green' | 'sky'
@@ -247,6 +264,12 @@ export async function insertGoal(
       reminder_time_min: fields.reminder_time_min ?? null,
       reminder_days: fields.reminder_days ?? null,
       reminder_sound: fields.reminder_sound ?? 'amanecer',
+      categoria: fields.categoria ?? 'Otra',
+      measure_kind: fields.measure_kind ?? 'check',
+      measure_unit: fields.measure_unit ?? null,
+      daily_target: fields.daily_target ?? null,
+      macro_targets: fields.macro_targets ?? null,
+      measure_direction: fields.measure_direction ?? 'min',
     })
     .select('id')
   if (error) throw error

@@ -10,6 +10,8 @@ import { MonthNavPill } from '@/features/goals/MonthNavPill'
 import { getCompletedDaysForMonth } from '@/features/goals/goalTrackerUtils'
 import { TrackerColorMenu } from '@/features/goals/TrackerColorMenu'
 import { useBloomoraAlert } from '@/contexts/BloomoraAlertContext'
+import { useGoalMeasure } from '@/contexts/GoalMeasureContext'
+import { goalDateKey, needsMeasure } from '@/features/goals/goalMeasure'
 import { useBloomoraToast } from '@/contexts/BloomoraToastContext'
 import { useUserPhone } from '@/contexts/UserPhoneContext'
 import {
@@ -42,6 +44,7 @@ export function GoalsOverviewPage() {
   const { data: goals = [], isLoading } = useBloomoraGoals(cedula)
   const clearGoalsMut = useClearGoalsMutation(cedula)
   const setGoalDay = useSetGoalDayMutation(cedula)
+  const { askMeasure } = useGoalMeasure()
   const pendingByGoal = usePendingGoalDays(cedula)
   const setTrackerMut = useUpdateGoalTrackerColorMutation(cedula)
   const updateGoalFieldsMut = useUpdateGoalFieldsMutation(cedula)
@@ -318,15 +321,23 @@ export function GoalsOverviewPage() {
                     minAllowedDate={goal.fecha_inicio}
                     completedDays={completedDays}
                     pendingDays={pendingByGoal.get(goal.id)}
-                    onToggleDay={(day, done) =>
+                    onToggleDay={async (day, done) => {
+                      let value = null
+                      if (done && needsMeasure(goal)) {
+                        value = await askMeasure(goal, {
+                          dateKey: goalDateKey(viewYear, viewMonthIndex0, day),
+                        })
+                        if (!value) return
+                      }
                       setGoalDay.mutate({
                         goalId: goal.id,
                         year: viewYear,
                         monthIndex0: viewMonthIndex0,
                         day,
                         done,
+                        value,
                       })
-                    }
+                    }}
                   />
                 </section>
               )
