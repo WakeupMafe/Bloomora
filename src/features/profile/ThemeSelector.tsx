@@ -1,4 +1,4 @@
-import type { CSSProperties } from 'react'
+import { useState, type CSSProperties } from 'react'
 import {
   DARK_THEME_IDS,
   LIGHT_THEME_IDS,
@@ -17,6 +17,42 @@ type ThemeSelectorProps = {
   saving?: boolean
   saved?: boolean
   onChange: (next: ThemePreference) => void
+  onSave?: () => void
+}
+
+type ThemeCategoryKey = 'light' | 'dark' | 'men'
+
+const THEME_CATEGORIES: readonly {
+  key: ThemeCategoryKey
+  label: string
+  hint: string
+  ids: readonly AppThemeId[]
+}[] = [
+  {
+    key: 'light',
+    label: 'Estética clara',
+    hint: 'Tonos suaves y luminosos',
+    ids: ['pink', 'lavender', 'violet', 'periwinkle', 'sky', 'mint'],
+  },
+  {
+    key: 'dark',
+    label: 'Estética oscura',
+    hint: 'Descanso visual y ahorro OLED',
+    ids: ['noche', 'dark'],
+  },
+  {
+    key: 'men',
+    label: 'Estética para hombres',
+    hint: 'Paletas sobrias y neutras',
+    ids: ['andrew', 'pizarra', 'bosque'],
+  },
+]
+
+function categoryForTheme(id: AppThemeId): ThemeCategoryKey {
+  for (const cat of THEME_CATEGORIES) {
+    if (cat.ids.includes(id)) return cat.key
+  }
+  return 'light'
 }
 
 function themePreviewStyle(id: AppThemeId): CSSProperties {
@@ -232,10 +268,17 @@ export function ThemeSelector({
   saving,
   saved,
   onChange,
+  onSave,
 }: ThemeSelectorProps) {
   const isAuto = preference.kind === 'auto'
   const lightFav = isAuto ? preference.lightId : 'pink'
   const darkFav = isAuto ? preference.darkId : 'noche'
+  const [openCategory, setOpenCategory] = useState<ThemeCategoryKey | null>(
+    () =>
+      categoryForTheme(
+        preference.kind === 'fixed' ? preference.themeId : effectiveThemeId,
+      ),
+  )
 
   const selectFixed = (id: AppThemeId) => {
     onChange({ kind: 'fixed', themeId: id })
@@ -302,8 +345,8 @@ export function ThemeSelector({
             Tema de la app
           </h3>
           <p className="mt-1 text-[15px] font-medium text-bloomora-text-muted">
-            Toca un tema y míralo al instante en toda la app. Se guarda solo en
-            tu cuenta.
+            Toca un tema para probarlo al instante y guarda los cambios para
+            dejarlo aplicado en tu cuenta.
           </p>
         </div>
         {saved && !saving ? (
@@ -317,6 +360,28 @@ export function ThemeSelector({
           </span>
         ) : null}
       </div>
+
+      {!saved && !saving ? (
+        <div
+          role="status"
+          aria-live="polite"
+          className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[color:var(--bloomora-btn-from)]/35 bg-bloomora-lavender-50 px-4 py-3 text-sm text-bloomora-deep shadow-sm"
+        >
+          <p className="min-w-[14rem] flex-1 font-semibold leading-snug">
+            Recuerda guardar los cambios para que este tema quede aplicado cuando
+            vuelvas a entrar.
+          </p>
+          {onSave ? (
+            <button
+              type="button"
+              onClick={onSave}
+              className="inline-flex h-10 shrink-0 items-center justify-center rounded-full bg-[linear-gradient(135deg,var(--bloomora-btn-from),var(--bloomora-btn-to))] px-4 text-sm font-bold text-[color:var(--bloomora-on-accent)] shadow-sm transition hover:opacity-95"
+            >
+              Guardar cambios
+            </button>
+          ) : null}
+        </div>
+      ) : null}
 
       <button
         type="button"
@@ -389,54 +454,96 @@ export function ThemeSelector({
         </span>
       </button>
 
-      <div className="mt-6 mb-3 flex items-center gap-2.5 text-sm font-bold uppercase tracking-[0.05em] text-bloomora-text-muted">
-        <SunIcon />
-        Claros
-        <span className="h-px flex-1 bg-bloomora-line" />
-      </div>
-      <div
-        className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4"
-        role="radiogroup"
-        aria-label="Temas claros"
-      >
-        {LIGHT_THEME_IDS.map((id) => {
-          const selected = isAuto
-            ? preference.lightId === id
-            : selectedId === id
-          return (
-            <ThemeOptionCard
-              key={id}
-              id={id}
-              selected={selected}
-              disabled={saving}
-              onSelect={() => selectWhileAuto(id)}
-            />
+      <div className="mt-5 space-y-3">
+        {THEME_CATEGORIES.map((category) => {
+          const isOpen = openCategory === category.key
+          const activeInCategory = category.ids.find((id) =>
+            isAuto
+              ? preference.lightId === id || preference.darkId === id
+              : selectedId === id,
           )
-        })}
-      </div>
-
-      <div className="mt-6 mb-3 flex items-center gap-2.5 text-sm font-bold uppercase tracking-[0.05em] text-bloomora-text-muted">
-        <MoonIcon />
-        Oscuros
-        <span className="h-px flex-1 bg-bloomora-line" />
-      </div>
-      <div
-        className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4"
-        role="radiogroup"
-        aria-label="Temas oscuros"
-      >
-        {DARK_THEME_IDS.map((id) => {
-          const selected = isAuto
-            ? preference.darkId === id
-            : selectedId === id
           return (
-            <ThemeOptionCard
-              key={id}
-              id={id}
-              selected={selected}
-              disabled={saving}
-              onSelect={() => selectWhileAuto(id)}
-            />
+            <section
+              key={category.key}
+              className="overflow-hidden rounded-[22px] border border-bloomora-line bg-bloomora-white"
+            >
+              <button
+                type="button"
+                aria-expanded={isOpen}
+                onClick={() =>
+                  setOpenCategory((prev) =>
+                    prev === category.key ? null : category.key,
+                  )
+                }
+                className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left transition hover:bg-bloomora-lavender-50/70"
+              >
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <span className="text-bloomora-rose-deep" aria-hidden>
+                    {category.key === 'dark' ? <MoonIcon /> : <SunIcon />}
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-sm font-bold text-bloomora-deep">
+                      {category.label}
+                      <span className="ml-2 text-xs font-semibold text-bloomora-text-muted">
+                        ({category.ids.length})
+                      </span>
+                    </p>
+                    <p className="text-xs font-medium text-bloomora-text-muted">
+                      {category.hint}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex shrink-0 items-center gap-2">
+                  {activeInCategory ? (
+                    <span className="rounded-full bg-bloomora-lavender-50 px-2.5 py-1 text-xs font-bold text-bloomora-violet">
+                      {THEME_META[activeInCategory].label}
+                    </span>
+                  ) : null}
+                  <svg
+                    width="18"
+                    height="18"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden
+                    className={cn(
+                      'text-bloomora-text-muted transition-transform duration-200',
+                      isOpen && 'rotate-180',
+                    )}
+                  >
+                    <path d="M6 9l6 6 6-6" />
+                  </svg>
+                </div>
+              </button>
+
+              {isOpen ? (
+                <div
+                  className="grid grid-cols-[repeat(auto-fit,minmax(13rem,1fr))] gap-3.5 border-t border-bloomora-line/70 p-4"
+                  role="radiogroup"
+                  aria-label={category.label}
+                >
+                  {category.ids.map((id) => {
+                    const selected = isAuto
+                      ? isDarkThemeId(id)
+                        ? preference.darkId === id
+                        : preference.lightId === id
+                      : selectedId === id
+                    return (
+                      <ThemeOptionCard
+                        key={id}
+                        id={id}
+                        selected={selected}
+                        disabled={saving}
+                        onSelect={() => selectWhileAuto(id)}
+                      />
+                    )
+                  })}
+                </div>
+              ) : null}
+            </section>
           )
         })}
       </div>

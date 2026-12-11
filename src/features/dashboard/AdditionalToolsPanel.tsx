@@ -10,6 +10,8 @@ import {
 import { useUserPhone } from '@/contexts/UserPhoneContext'
 import { useBloomoraEnglishFlashcardsDashboard } from '@/hooks/useBloomoraEnglishFlashcards'
 import { useFlashcardsPip } from '@/features/flashcards/pip/FlashcardsPipContext'
+import { useProPaywall } from '@/features/pro/ProPaywallContext'
+import { useBloomoraPro } from '@/hooks/useBloomoraPro'
 import { useTabatas } from '@/hooks/useTabatas'
 import { cn } from '@/utils/cn'
 
@@ -154,6 +156,8 @@ function RoutinesCalendarIcon({ className }: { className?: string }) {
 export function AdditionalToolsPanel({ className }: AdditionalToolsPanelProps) {
   const { openTool } = useWorkspaceTools()
   const { cedula } = useUserPhone()
+  const { isPro } = useBloomoraPro()
+  const { openPaywall } = useProPaywall()
   const { data: flashcards, isLoading: isFlashcardsLoading } =
     useBloomoraEnglishFlashcardsDashboard(cedula)
   const { tabatas, isLoading: isTabatasLoading } = useTabatas()
@@ -202,16 +206,22 @@ export function AdditionalToolsPanel({ className }: AdditionalToolsPanelProps) {
               iconClassName="bg-bloomora-blush text-bloomora-rose-deep ring-bloomora-rose/40"
             />
             <DashboardQuickAction
-              onClick={() =>
-                pipSupported
-                  ? setFlashcardsChoiceOpen(true)
-                  : navigate('/app/flashcards')
-              }
+              locked={!isPro}
+              onClick={() => {
+                if (!isPro) {
+                  openPaywall('flashcards')
+                  return
+                }
+                if (pipSupported) setFlashcardsChoiceOpen(true)
+                else navigate('/app/flashcards')
+              }}
               label="Flashcards"
               description={
-                isFlashcardsLoading
-                  ? 'Cargando…'
-                  : `${flashcards?.count ?? 0} palabras · Inglés`
+                !isPro
+                  ? 'Módulo Pro · Inglés interactivo'
+                  : isFlashcardsLoading
+                    ? 'Cargando…'
+                    : `${flashcards?.count ?? 0} palabras · Inglés`
               }
               icon={<FlashcardsToolIcon className="size-6 text-amber-600" />}
               iconClassName="bg-amber-50 text-amber-600 ring-amber-200/50"
@@ -226,14 +236,23 @@ export function AdditionalToolsPanel({ className }: AdditionalToolsPanelProps) {
               iconClassName="bg-bloomora-mist text-bloomora-violet ring-[color:var(--bloomora-border)]"
             />
             <DashboardQuickAction
-              onClick={() => setToolChoice('tabata')}
+              locked={!isPro}
+              onClick={() => {
+                if (!isPro) {
+                  openPaywall('tabata')
+                  return
+                }
+                setToolChoice('tabata')
+              }}
               label="Tabata"
               description={
-                isTabatasLoading
-                  ? 'Cargando…'
-                  : tabatas.length === 0
-                    ? 'Intervalos · sin guardados'
-                    : `${tabatas.length} guardado${tabatas.length === 1 ? '' : 's'}`
+                !isPro
+                  ? 'Módulo Pro · Circuitos con voz'
+                  : isTabatasLoading
+                    ? 'Cargando…'
+                    : tabatas.length === 0
+                      ? 'Intervalos · sin guardados'
+                      : `${tabatas.length} guardado${tabatas.length === 1 ? '' : 's'}`
               }
               icon={<TabataDumbbellIcon className="size-6 text-bloomora-deep" />}
               iconClassName="bg-[color:var(--bloomora-surface-2)] text-bloomora-deep ring-[color:var(--bloomora-border)]"

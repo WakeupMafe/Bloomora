@@ -209,6 +209,39 @@ export function AgendaCard({ className }: AgendaCardProps) {
     setEditingId(null);
   }, [sortedTasks, nextBlockStartMin, orderedGoalOptions, isViewingToday]);
 
+  const suggestEndTimeAfterStart = (
+    nextStart: string,
+    prevStart: string,
+    prevEnd: string,
+  ): string => {
+    const nextStartMin = minutesFromTimeInput(nextStart);
+    if (nextStartMin === null) return prevEnd;
+    const prevStartMin = minutesFromTimeInput(prevStart);
+    const prevEndMin = minutesFromTimeInput(prevEnd);
+    const duration =
+      prevStartMin !== null && prevEndMin !== null && prevEndMin > prevStartMin
+        ? prevEndMin - prevStartMin
+        : defaultNewBlockDurationMin;
+    const suggestedEndMin = Math.min(23 * 60 + 59, nextStartMin + duration);
+    return toTimeInputValue(suggestedEndMin);
+  };
+
+  const handleDraftStartChange = (nextStart: string) => {
+    setDraftStartTime(nextStart);
+    setDraftEndTime((prevEnd) =>
+      suggestEndTimeAfterStart(nextStart, draftStartTime, prevEnd),
+    );
+    setCreateFormError(null);
+  };
+
+  const handleEditStartChange = (nextStart: string) => {
+    setEditStartTime(nextStart);
+    setEditEndTime((prevEnd) =>
+      suggestEndTimeAfterStart(nextStart, editStartTime, prevEnd),
+    );
+    setEditFormError(null);
+  };
+
   const shiftDay = (delta: number) => {
     setCursorDate((d) => addLocalDays(d, delta));
     setShowCreateForm(false);
@@ -610,7 +643,7 @@ export function AgendaCard({ className }: AgendaCardProps) {
                         <span className="block">Hora de inicio</span>
                         <Time12hPicker
                           value={editStartTime}
-                          onChange={setEditStartTime}
+                          onChange={handleEditStartChange}
                           minuteStep={5}
                           className="mt-1.5"
                         />
@@ -758,21 +791,6 @@ export function AgendaCard({ className }: AgendaCardProps) {
             onSubmit={handleSubmitCreate}
             className="mt-5 space-y-3 rounded-[18px] bg-bloomora-white/85 p-4 shadow-[0_6px_20px_rgba(91,74,140,0.06)] ring-1 ring-[color:var(--bloomora-border)]"
           >
-            <p className="text-xs font-semibold text-bloomora-deep">
-              {sortedTasks.length > 0 ? (
-                <>
-                  Nueva tarea · ajusta{" "}
-                  <span className="text-bloomora-violet">inicio</span> y{" "}
-                  <span className="text-bloomora-violet">fin</span> (por defecto
-                  continúa después de la última).
-                </>
-              ) : (
-                <>
-                  Nueva tarea · elige a qué hora empiezas (por ejemplo 7:00 si
-                  te levantas a esa hora) y cuándo termina.
-                </>
-              )}
-            </p>
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
@@ -836,7 +854,7 @@ export function AgendaCard({ className }: AgendaCardProps) {
               <span className="block">Hora de inicio</span>
               <Time12hPicker
                 value={draftStartTime}
-                onChange={setDraftStartTime}
+                onChange={handleDraftStartChange}
                 minuteStep={5}
                 className="mt-1.5"
               />

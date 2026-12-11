@@ -54,7 +54,9 @@ import {
   type WorkspaceToolId,
 } from "@/contexts/WorkspaceToolsContext";
 import { useUserPhone } from "@/contexts/UserPhoneContext";
+import { useProPaywall } from "@/features/pro/ProPaywallContext";
 import { useBloomoraEnglishFlashcardsDashboard } from "@/hooks/useBloomoraEnglishFlashcards";
+import { useBloomoraPro } from "@/hooks/useBloomoraPro";
 import { useTabatas } from "@/hooks/useTabatas";
 import { useRutinas } from "@/hooks/useRutinas";
 import { formatMmSs, totalSeconds } from "@/features/tabata/tabataPlan";
@@ -62,6 +64,8 @@ import { formatMmSs, totalSeconds } from "@/features/tabata/tabataPlan";
 export function StudyToolsPage() {
   const { openTool } = useWorkspaceTools();
   const { cedula } = useUserPhone();
+  const { isPro } = useBloomoraPro();
+  const { openPaywall } = useProPaywall();
   const { data: flashcards, isLoading } =
     useBloomoraEnglishFlashcardsDashboard(cedula);
   const { tabatas, isLoading: tabatasLoading } = useTabatas();
@@ -109,11 +113,16 @@ export function StudyToolsPage() {
           onClick={() => setToolChoice("pomodoro")}
         />
         <StudyToolCard
+          locked={!isPro}
           title="🗂️ Flashcards"
           description="Repasa palabras con tarjetas que se voltean."
           to="/app/flashcards"
-          ctaLabel="Repasar ahora"
-          chips={[isLoading ? "…" : `${wordCount} palabras`, "Inglés"]}
+          ctaLabel={isPro ? "Repasar ahora" : "Desbloquear con Pro"}
+          chips={
+            isPro
+              ? [isLoading ? "…" : `${wordCount} palabras`, "Inglés"]
+              : ["Bloomora Pro", "Inglés"]
+          }
           visualClassName="bg-[#FFF3DD]"
           visual={
             <StudyToolBloomy
@@ -124,6 +133,7 @@ export function StudyToolsPage() {
               webp2x={bunnyThink2xWebp}
             />
           }
+          onClick={!isPro ? () => openPaywall("flashcards") : undefined}
         />
         <StudyToolCard
           title="📒 Apuntes"
@@ -145,11 +155,12 @@ export function StudyToolsPage() {
           onClick={() => setToolChoice("english-notes")}
         />
         <StudyToolCard
+          locked={!isPro}
           title="Tabata"
           description="Arma tus circuitos de entrenamiento. Guarda tus favoritos."
           to="/app/study-tools"
-          ctaLabel="Abrir Tabata"
-          chips={[tabataChip, firstTabataChip]}
+          ctaLabel={isPro ? "Abrir Tabata" : "Desbloquear con Pro"}
+          chips={isPro ? [tabataChip, firstTabataChip] : ["Bloomora Pro", "Intervalos"]}
           visualClassName="bg-emerald-50"
           visual={
             <StudyToolBloomy
@@ -160,7 +171,9 @@ export function StudyToolsPage() {
               webp2x={bunnyHandsUp2xWebp}
             />
           }
-          onClick={() => setToolChoice("tabata")}
+          onClick={() =>
+            isPro ? setToolChoice("tabata") : openPaywall("tabata")
+          }
         />
 
         <StudyToolCard

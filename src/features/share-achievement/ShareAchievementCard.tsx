@@ -1,5 +1,6 @@
 import { forwardRef } from 'react'
 import bunnyCelebrate from '@/assets/bloomy/bunny_celebrate_512.png'
+import bunnyGlasses from '@/assets/bloomy/bunny_glasses_512.png'
 import logoTulip from '@/assets/bloomy/logo_tulip.png'
 import type {
   ShareAchievementStats,
@@ -9,10 +10,13 @@ import type {
 import { SHARE_EXPORT_SIZE } from '@/features/share-achievement/shareAchievementTypes'
 import { cn } from '@/utils/cn'
 
+export type ShareMascot = 'classic' | 'glasses' | 'none'
+
 type ShareAchievementCardProps = {
   stats: ShareAchievementStats
   format: ShareFormat
   style: ShareStyle
+  mascot?: ShareMascot
   /** Data URL o URL de foto de fondo (estilo foto). */
   photoUrl?: string | null
   className?: string
@@ -24,7 +28,15 @@ export const ShareAchievementCard = forwardRef<
   HTMLDivElement,
   ShareAchievementCardProps
 >(function ShareAchievementCard(
-  { stats, format, style, photoUrl, className, previewScale = 1 },
+  {
+    stats,
+    format,
+    style,
+    mascot = 'classic',
+    photoUrl,
+    className,
+    previewScale = 1,
+  },
   ref,
 ) {
   const { width, height } = SHARE_EXPORT_SIZE[format]
@@ -159,17 +171,19 @@ export const ShareAchievementCard = forwardRef<
               días logrados
             </p>
           </div>
-          <img
-            src={bunnyCelebrate}
-            alt=""
-            width={280}
-            height={280}
-            className={cn(
-              'object-contain',
-              format === 'story' ? 'h-[248px] w-[248px]' : 'h-[208px] w-[208px]',
-            )}
-            draggable={false}
-          />
+          {mascot !== 'none' ? (
+            <img
+              src={mascot === 'glasses' ? bunnyGlasses : bunnyCelebrate}
+              alt=""
+              width={280}
+              height={280}
+              className={cn(
+                'object-contain',
+                format === 'story' ? 'h-[248px] w-[248px]' : 'h-[208px] w-[208px]',
+              )}
+              draggable={false}
+            />
+          ) : null}
         </div>
 
         {/* Stats */}

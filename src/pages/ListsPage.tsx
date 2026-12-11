@@ -16,6 +16,8 @@ import { Button } from '@/components/ui/Button'
 import { useBloomoraAlert } from '@/contexts/BloomoraAlertContext'
 import { useListGadgets } from '@/contexts/ListGadgetsContext'
 import { useUserPhone } from '@/contexts/UserPhoneContext'
+import { useProPaywall } from '@/features/pro/ProPaywallContext'
+import { FREE_LIMITS, useBloomoraPro } from '@/hooks/useBloomoraPro'
 import {
   ListActionsSheet,
   type ListActionId,
@@ -75,6 +77,8 @@ type PendingUndo = {
 
 export function ListsPage() {
   const { cedula } = useUserPhone()
+  const { isPro } = useBloomoraPro()
+  const { openPaywall } = useProPaywall()
   const { confirm } = useBloomoraAlert()
   const { showToast } = useBloomoraToast()
   const { openListGadget, closeListGadget, isListGadgetOpen } = useListGadgets()
@@ -290,13 +294,23 @@ export function ListsPage() {
     setOpenSwipeId(id)
   }, [])
 
+  const isAtFreeListLimit = !isPro && lists.length >= FREE_LIMITS.lists
+
   const openCreate = () => {
+    if (isAtFreeListLimit) {
+      openPaywall('lists')
+      return
+    }
     setCreatingOpen(true)
     requestAnimationFrame(() => newListInputRef.current?.focus())
   }
 
   const handleCreateList = (e: FormEvent) => {
     e.preventDefault()
+    if (isAtFreeListLimit) {
+      openPaywall('lists')
+      return
+    }
     const t = newListTitle.trim()
     if (!t) return
     addListMut.mutate(t, {
@@ -309,6 +323,10 @@ export function ListsPage() {
   }
 
   const createFromIdea = (title: string, emoji: string) => {
+    if (isAtFreeListLimit) {
+      openPaywall('lists')
+      return
+    }
     addListMut.mutate(title, {
       onSuccess: (newId) => {
         if (newId != null) {
@@ -458,6 +476,10 @@ export function ListsPage() {
       return
     }
     if (id === 'duplicate') {
+      if (isAtFreeListLimit) {
+        openPaywall('lists')
+        return
+      }
       dupListMut.mutate({
         listId: selected.id,
         title: `${selected.title} (copia)`,

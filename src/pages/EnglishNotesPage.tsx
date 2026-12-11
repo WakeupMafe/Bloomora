@@ -12,6 +12,8 @@ import { Card } from '@/components/ui/Card'
 import { useBloomoraAlert } from '@/contexts/BloomoraAlertContext'
 import { useBloomoraToast } from '@/contexts/BloomoraToastContext'
 import { useUserPhone } from '@/contexts/UserPhoneContext'
+import { useProPaywall } from '@/features/pro/ProPaywallContext'
+import { FREE_LIMITS, useBloomoraPro } from '@/hooks/useBloomoraPro'
 import { NoteEditor } from '@/features/notes/NoteEditor'
 import { NoteOverflowMenu } from '@/features/notes/NoteOverflowMenu'
 import { NoteShortcutHelpDialog } from '@/features/notes/NoteToolbar'
@@ -46,6 +48,8 @@ const folderColors = ['#e8a0b0', '#c3a8e0', '#a8c3a0', '#f5b89a', '#f5d98a', '#9
 
 export function EnglishNotesPage({ embedded = false }: { embedded?: boolean }) {
   const { cedula } = useUserPhone()
+  const { isPro } = useBloomoraPro()
+  const { openPaywall } = useProPaywall()
   const { showToast } = useBloomoraToast()
   const { confirm } = useBloomoraAlert()
   const supabaseReady = !!getSupabaseBrowserClient()
@@ -55,6 +59,7 @@ export function EnglishNotesPage({ embedded = false }: { embedded?: boolean }) {
     cedula,
     notesScope,
   )
+  const { data: activeNotes = [] } = useBloomoraEnglishNotes(cedula, 'active')
   const { insertMut, updateMut, softDeleteMut, restoreMut, deleteMut } =
     useEnglishNoteMutations(cedula)
   const [draftNote, setDraftNote] = useState<EnglishNote | null>(null)
@@ -286,6 +291,10 @@ export function EnglishNotesPage({ embedded = false }: { embedded?: boolean }) {
 
   const createNote = async (folder?: string | null) => {
     if (!cedula || listFilter === 'trash') return
+    if (!isPro && activeNotes.length >= FREE_LIMITS.notes) {
+      openPaywall('notes')
+      return
+    }
     await flushActiveEditor()
     if (listFilter !== 'all') setListFilter('all')
     const draft = createDraftEnglishNote(cedula)
@@ -372,6 +381,10 @@ export function EnglishNotesPage({ embedded = false }: { embedded?: boolean }) {
 
   const duplicateNote = async (note: EnglishNote) => {
     if (!cedula) return
+    if (!isPro && activeNotes.length >= FREE_LIMITS.notes) {
+      openPaywall('notes')
+      return
+    }
     try {
       let source = note
       if (!isDraftNoteId(note.id)) {

@@ -10,7 +10,12 @@ import {
   getTrackerSwatch,
   TRACKER_SWATCHES,
 } from "@/features/goals/trackerColorPalette";
-import { useInsertGoalMutation } from "@/hooks/useBloomoraGoals";
+import { useProPaywall } from "@/features/pro/ProPaywallContext";
+import {
+  useBloomoraGoals,
+  useInsertGoalMutation,
+} from "@/hooks/useBloomoraGoals";
+import { FREE_LIMITS, useBloomoraPro } from "@/hooks/useBloomoraPro";
 import { minutesFromTimeInput } from "@/utils/agendaTime";
 import { cn } from "@/utils/cn";
 
@@ -272,6 +277,9 @@ export function NewGoalPage() {
   const [searchParams] = useSearchParams();
   const { showToast } = useBloomoraToast();
   const { cedula } = useUserPhone();
+  const { isPro } = useBloomoraPro();
+  const { openPaywall } = useProPaywall();
+  const { data: existingGoals = [] } = useBloomoraGoals(cedula);
   const insertMut = useInsertGoalMutation(cedula);
 
   const prefill = useMemo(() => {
@@ -394,6 +402,10 @@ export function NewGoalPage() {
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
+    if (!isPro && existingGoals.length >= FREE_LIMITS.goals) {
+      openPaywall("goals");
+      return;
+    }
     setSubmitted(true);
     if (errors.start) setDetailsOpen(true);
     if (hasErrors || insertMut.isPending) return;

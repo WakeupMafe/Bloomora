@@ -129,33 +129,29 @@ export function EditProfilePage() {
   const handleThemePreference = (next: ThemePreference) => {
     setThemePref(next)
     applyThemePreference(next)
-    if (!phone) return
-    const raw = serializeThemePreference(next)
-    if (raw === serializeThemePreference(savedThemeRef.current)) return
+  }
 
+  const handleSaveThemeOnly = async () => {
+    if (!phone) return
+    const raw = serializeThemePreference(themePref)
+    if (raw === serializeThemePreference(savedThemeRef.current)) return
     const gen = ++themeSaveGen.current
     setThemeSaving(true)
-    updateMut.mutate(
-      { preferred_theme: raw },
-      {
-        onSuccess: () => {
-          if (gen !== themeSaveGen.current) return
-          savedThemeRef.current = next
-          showToast('Tema actualizado')
-        },
-        onError: (err) => {
-          if (gen !== themeSaveGen.current) return
-          applyThemePreference(savedThemeRef.current)
-          setThemePref(savedThemeRef.current)
-          showToast(
-            err instanceof Error ? err.message : 'No se pudo guardar el tema.',
-          )
-        },
-        onSettled: () => {
-          if (gen === themeSaveGen.current) setThemeSaving(false)
-        },
-      },
-    )
+    try {
+      await updateMut.mutateAsync({ preferred_theme: raw })
+      if (gen !== themeSaveGen.current) return
+      savedThemeRef.current = themePref
+      showToast('Tema guardado')
+    } catch (err) {
+      if (gen !== themeSaveGen.current) return
+      applyThemePreference(savedThemeRef.current)
+      setThemePref(savedThemeRef.current)
+      showToast(
+        err instanceof Error ? err.message : 'No se pudo guardar el tema.',
+      )
+    } finally {
+      if (gen === themeSaveGen.current) setThemeSaving(false)
+    }
   }
 
   const handleSave = async (e: React.FormEvent<HTMLFormElement>) => {
@@ -172,6 +168,7 @@ export function EditProfilePage() {
       cedula: cedulaDigits,
       email: email.trim() || null,
       avatar_preset: avatarId,
+      preferred_theme: serializeThemePreference(themePref),
     }
 
     const previousPreset = avatarIdFromProfile(profile.avatar_preset)
@@ -184,6 +181,7 @@ export function EditProfilePage() {
 
     try {
       await updateMut.mutateAsync(patch)
+      savedThemeRef.current = themePref
       showToast('¡Cambios enviados!')
     } catch (err) {
       setSaveError(
@@ -371,6 +369,7 @@ export function EditProfilePage() {
                       serializeThemePreference(savedThemeRef.current)
                     }
                     onChange={handleThemePreference}
+                    onSave={() => void handleSaveThemeOnly()}
                   />
                 </div>
 

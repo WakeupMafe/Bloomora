@@ -9,7 +9,10 @@ import { Button } from '@/components/ui/Button'
 import { useBloomoraToast } from '@/contexts/BloomoraToastContext'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import type { MockGoalRow } from '@/data/dashboardMock'
-import { ShareAchievementCard } from '@/features/share-achievement/ShareAchievementCard'
+import {
+  ShareAchievementCard,
+  type ShareMascot,
+} from '@/features/share-achievement/ShareAchievementCard'
 import {
   cardElementToPngBlob,
   downloadBlob,
@@ -65,6 +68,7 @@ export function ShareAchievementModal({
   const [kind, setKind] = useState<ShareMilestoneKind | null>(null)
   const [format, setFormat] = useState<ShareFormat>('story')
   const [style, setStyle] = useState<ShareStyle>('fondo')
+  const [mascot, setMascot] = useState<ShareMascot>('classic')
   const [customPhoto, setCustomPhoto] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const blobCacheRef = useRef<{ key: string; blob: Blob } | null>(null)
@@ -75,6 +79,10 @@ export function ShareAchievementModal({
     setKind(defaultMilestone(goal, year, monthIndex0, initialKind))
     setFormat('story')
     setStyle('fondo')
+    const activeTheme = document.documentElement.getAttribute('data-bloomora-theme')
+    const soberTheme =
+      activeTheme === 'andrew' || activeTheme === 'pizarra' || activeTheme === 'bosque'
+    setMascot(soberTheme ? 'glasses' : 'classic')
   }, [open, goal, year, monthIndex0, initialKind])
 
   useEffect(() => {
@@ -116,7 +124,7 @@ export function ShareAchievementModal({
     format === 'story' ? EXAMPLE_PHOTO_STORY : EXAMPLE_PHOTO_POST
   const photoUrl =
     style === 'foto' ? customPhoto ?? examplePhoto : null
-  const exportKey = `${kind}|${format}|${style}|${photoUrl ?? ''}`
+  const exportKey = `${kind}|${format}|${style}|${mascot}|${photoUrl ?? ''}`
 
   useEffect(() => {
     if (!open || !stats) return
@@ -276,6 +284,27 @@ export function ShareAchievementModal({
         />
       </div>
 
+      <div>
+        <p className="mb-2 text-sm font-bold text-bloomora-deep">Bloomy</p>
+        <div className="grid grid-cols-3 gap-2">
+          <FormatBtn
+            active={mascot === 'classic'}
+            label="Clásico"
+            onClick={() => setMascot('classic')}
+          />
+          <FormatBtn
+            active={mascot === 'glasses'}
+            label="Con gafas"
+            onClick={() => setMascot('glasses')}
+          />
+          <FormatBtn
+            active={mascot === 'none'}
+            label="Sin Bloomy"
+            onClick={() => setMascot('none')}
+          />
+        </div>
+      </div>
+
       <p className="rounded-2xl bg-emerald-50 px-3 py-2.5 text-xs font-semibold text-emerald-800 ring-1 ring-emerald-100">
         ✨ Lista para subir tal cual a tu historia o a tu feed.
       </p>
@@ -317,6 +346,7 @@ export function ShareAchievementModal({
             stats={stats}
             format={format}
             style={style}
+            mascot={mascot}
             photoUrl={photoUrl}
             previewScale={scale}
           />
@@ -351,6 +381,7 @@ export function ShareAchievementModal({
             stats={stats}
             format={format}
             style={style}
+            mascot={mascot}
             photoUrl={photoUrl}
           />
         </div>

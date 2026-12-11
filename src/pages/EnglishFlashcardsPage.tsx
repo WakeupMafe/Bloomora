@@ -14,10 +14,12 @@ import {
   type FlashcardCreateMode,
 } from "@/features/flashcards/flashcardQuickMode";
 import { useBloomoraAlert } from "@/contexts/BloomoraAlertContext";
+import { useProPaywall } from "@/features/pro/ProPaywallContext";
 import {
   useBloomoraEnglishFlashcards,
   useEnglishFlashcardMutations,
 } from "@/hooks/useBloomoraEnglishFlashcards";
+import { useBloomoraPro } from "@/hooks/useBloomoraPro";
 import { messageFromSupabaseError } from "@/lib/supabaseError";
 import type {
   EnglishFlashcard,
@@ -33,6 +35,8 @@ function wordCountLabel(n: number): string {
 
 export function EnglishFlashcardsPage() {
   const { cedula } = useUserPhone();
+  const { isPro, isLoading: proLoading } = useBloomoraPro();
+  const { openPaywall } = useProPaywall();
   const { showToast } = useBloomoraToast();
   const { alert: showAlert } = useBloomoraAlert();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -185,6 +189,31 @@ export function EnglishFlashcardsPage() {
     : createMode === "quick"
       ? "Solo palabra y significado por ahora."
       : "Completa palabra y significado. La imagen es opcional.";
+
+  if (!proLoading && !isPro) {
+    return (
+      <div className="mx-auto max-w-lg px-4 py-12 text-center">
+        <div className="rounded-[1.75rem] border border-bloomora-line bg-bloomora-white p-6 shadow-sm">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-bloomora-lavender-50 px-3 py-1 text-xs font-bold text-bloomora-violet">
+            Bloomora Pro
+          </span>
+          <h1 className="mt-3 text-xl font-bold text-bloomora-deep">
+            Flashcards de Inglés
+          </h1>
+          <p className="mt-2 text-sm text-bloomora-text-muted">
+            Repasa vocabulario con tarjetas interactivas, pronunciación y exportación a PDF.
+          </p>
+          <button
+            type="button"
+            onClick={() => openPaywall("flashcards")}
+            className="mt-5 inline-flex h-12 w-full items-center justify-center rounded-full bg-[linear-gradient(135deg,var(--bloomora-btn-from),var(--bloomora-btn-to))] px-5 text-sm font-bold text-[color:var(--bloomora-on-accent)] shadow-md"
+          >
+            Desbloquear con Bloomora Pro
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div

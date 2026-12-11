@@ -10,6 +10,7 @@ import { DashboardShellNav } from '@/features/dashboard/DashboardShellNav'
 import { FlashcardsPipProvider } from '@/features/flashcards/pip/FlashcardsPipContext'
 import { FlashcardsPipHost } from '@/features/flashcards/pip/FlashcardsPipHost'
 import { ListGadgetsHost } from '@/features/lists/ListGadgetsHost'
+import { ProPaywallProvider } from '@/features/pro/ProPaywallContext'
 import { WorkspaceToolsHost } from '@/features/workspace/WorkspaceToolsHost'
 import { RequirePhone } from '@/layouts/RequirePhone'
 
@@ -24,19 +25,21 @@ export function AppLayout() {
         <WorkspaceToolsProvider>
           <ListGadgetsProvider>
             <FlashcardsPipProvider>
-              <RequirePhone>
-                <DashboardShellNav />
-                <div className="app-shell-content">
-                  <Outlet />
-                </div>
-                <WorkspaceToolsHost />
-                <ListGadgetsHost />
-                <FlashcardsPipHost />
-                <AgendaStartSoonHost />
-                <GoalAlarmHost />
-                <AppUpdateBanner />
-                <InstallBloomoraPrompt />
-              </RequirePhone>
+              <ProPaywallProvider>
+                <RequirePhone>
+                  <DashboardShellNav />
+                  <div className="app-shell-content">
+                    <Outlet />
+                  </div>
+                  <WorkspaceToolsHost />
+                  <ListGadgetsHost />
+                  <FlashcardsPipHost />
+                  <AgendaStartSoonHost />
+                  <GoalAlarmHost />
+                  <AppUpdateBanner />
+                  <InstallBloomoraPrompt />
+                </RequirePhone>
+              </ProPaywallProvider>
             </FlashcardsPipProvider>
           </ListGadgetsProvider>
         </WorkspaceToolsProvider>
