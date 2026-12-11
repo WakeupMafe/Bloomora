@@ -193,7 +193,7 @@ export function EnglishFlashcardsPage() {
     >
       <div className="mx-auto w-[max(88%,min(92%,60rem))] max-w-full pb-16 pt-5">
       <header className="flex flex-wrap items-center justify-between gap-3">
-        <div className="min-w-0 flex-1">
+        <div className="min-w-[14rem] flex-1">
           <h1
             className="text-[clamp(1.35rem,1.1rem+1.1vw,1.85rem)] font-bold leading-tight tracking-tight text-[color:var(--bloomora-text)]"
             style={{ fontFamily: "Poppins, sans-serif" }}
