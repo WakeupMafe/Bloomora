@@ -28,23 +28,9 @@ function isGoalComplete(goal: MockGoalRow): boolean {
   return goal.estado === "Completada" || goal.percent >= 100;
 }
 
-function averageGoalsCompletionPercent(
-  goals: MockGoalRow[],
-  now: Date,
-): number {
+function averageGoalsCompletionPercent(goals: MockGoalRow[]): number {
   if (goals.length === 0) return 0;
-  const sum = goals.reduce((acc, goal) => {
-    const completed = getCompletedDaysForMonth(
-      goal,
-      now.getFullYear(),
-      now.getMonth(),
-    ).length;
-    const ratio =
-      goal.objetivo > 0
-        ? (completed / goal.objetivo) * 100
-        : goal.percent;
-    return acc + Math.min(100, Math.max(0, ratio));
-  }, 0);
+  const sum = goals.reduce((acc, goal) => acc + Math.min(100, Math.max(0, goal.percent)), 0);
   return Math.min(100, Math.round(sum / goals.length));
 }
 
@@ -277,7 +263,7 @@ export function GoalProgressCard({ className }: GoalProgressCardProps) {
 
   const total = goals.length;
   const completed = goals.filter(isGoalComplete).length;
-  const monthPercent = averageGoalsCompletionPercent(goals, now);
+  const monthPercent = averageGoalsCompletionPercent(goals);
   const motivation = motivationalCopy(completed, total);
   const ringAria = `${completed} de ${total} metas cumplidas este mes`;
 
@@ -478,7 +464,7 @@ export function GoalProgressCard({ className }: GoalProgressCardProps) {
                 {motivation.detail}
               </p>
               <span className="mt-3 inline-flex min-h-8 items-center rounded-pill border border-[color:var(--bloomora-border)] bg-bloomora-white px-3 text-sm font-bold tabular-nums text-bloomora-violet">
-                {monthPercent}% del mes
+                {monthPercent}% de avance
               </span>
             </div>
           </div>
