@@ -79,6 +79,17 @@ const FEATURE_COPY: Record<
       'Duplicado rápido y papelera de recuperación',
     ],
   },
+  routines: {
+    title: 'Rutinas y Calendario Ilimitados',
+    headline: 'Ya tienes 2 rutinas activas. Organiza toda tu semana sin límites',
+    description:
+      'Programa todas tus clases, pagos, entrenamientos y recordatorios recurrentes con avisos automáticos.',
+    bullets: [
+      'Rutinas y eventos recurrentes ilimitados',
+      'Vista mensual de calendario con seguimiento diario',
+      'Recordatorios el día antes, el mismo día y el día después',
+    ],
+  },
 }
 
 type ProPaywallContextValue = {

@@ -4,10 +4,13 @@ import { BackButton } from '@/components/navigation/BackButton'
 import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
 import { PageSpinner } from '@/components/ui/PageSpinner'
+import { useBloomoraToast } from '@/contexts/BloomoraToastContext'
 import {
   useAdminSummary,
+  useAdminUserPlans,
   useAdminUsers,
   useIsAdmin,
+  useSetAdminUserPro,
 } from '@/hooks/useAdmin'
 
 const PAGE_SIZE = 20
@@ -56,6 +59,7 @@ function errorText(err: unknown): string {
 
 export function AdminPage() {
   const { data: isAdmin, isLoading: checking } = useIsAdmin()
+  const { showToast } = useBloomoraToast()
   const [page, setPage] = useState(0)
   const [searchInput, setSearchInput] = useState('')
   const [search, setSearch] = useState('')
@@ -65,6 +69,15 @@ export function AdminPage() {
   const users = useAdminUsers(
     { limit: PAGE_SIZE, offset: page * PAGE_SIZE, search },
     allowed,
+  )
+  const plans = useAdminUserPlans(allowed)
+  const setProMut = useSetAdminUserPro()
+
+  const planByKey = new Map(
+    (plans.data ?? []).map((p) => [
+      `${p.display_name}|${p.cedula_masked}|${p.phone_masked}`,
+      p,
+    ]),
   )
 
   if (checking) return <PageSpinner label="Verificando acceso…" />
@@ -89,8 +102,8 @@ export function AdminPage() {
         </h1>
       </div>
       <p className="mt-2 text-sm text-bloomora-text-muted">
-        Solo lectura. Datos enmascarados: no se muestra el contenido de tareas ni
-        notas.
+        Datos enmascarados: no se muestra el contenido de tareas ni notas.
+        Puedes activar o desactivar el nivel Pro (30 días) de cada usuario.
       </p>
 
       {summary.isError ? (
@@ -143,49 +156,107 @@ export function AdminPage() {
           aria-label="Usuarios"
           className="mt-4 grid grid-cols-[repeat(auto-fit,minmax(min(100%,19rem),1fr))] gap-[clamp(0.5rem,2vw,1rem)]"
         >
-          {rows.map((u, i) => (
-            <Card key={`${u.cedula_masked}-${u.created_at}-${i}`} className="p-[clamp(0.875rem,3vw,1.25rem)]">
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <h2 className="text-base font-bold text-bloomora-deep">
-                  {u.display_name}
-                </h2>
-                <span
-                  className={
-                    u.has_password
-                      ? 'text-xs font-semibold text-bloomora-violet'
-                      : 'text-xs font-semibold text-bloomora-rose-deep'
-                  }
-                >
-                  {u.has_password ? 'Con contraseña' : 'Sin contraseña'}
-                </span>
-              </div>
-              <p className="mt-1 text-sm tabular-nums text-bloomora-text-muted">
-                Cédula {u.cedula_masked} · Cel. {u.phone_masked}
-              </p>
-              <dl className="mt-3 grid gap-1 text-sm text-bloomora-deep">
-                <div className="flex justify-between gap-3">
-                  <dt className="text-bloomora-text-muted">Registro</dt>
-                  <dd>{formatBogota(u.created_at)}</dd>
+          {rows.map((u, i) => {
+            const planInfo = planByKey.get(
+              `${u.display_name}|${u.cedula_masked}|${u.phone_masked}`,
+            )
+            const isUserPro = planInfo?.is_pro === true
+            const togglingThis =
+              setProMut.isPending &&
+              setProMut.variables?.userId === planInfo?.user_id
+            return (
+              <Card key={`${u.cedula_masked}-${u.created_at}-${i}`} className="p-[clamp(0.875rem,3vw,1.25rem)]">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="text-base font-bold text-bloomora-deep">
+                    {u.display_name}
+                  </h2>
+                  <span
+                    className={
+                      isUserPro
+                        ? 'inline-flex items-center rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-bold text-emerald-800'
+                        : 'inline-flex items-center rounded-full bg-bloomora-mist px-2.5 py-0.5 text-xs font-bold text-bloomora-text-muted'
+                    }
+                  >
+                    {isUserPro ? 'Plan Pro' : 'Plan básico'}
+                  </span>
                 </div>
-                <div className="flex justify-between gap-3">
-                  <dt className="text-bloomora-text-muted">Último ingreso</dt>
-                  <dd>{formatBogota(u.last_sign_in_at)}</dd>
+                <p className="mt-1 text-sm tabular-nums text-bloomora-text-muted">
+                  Cédula {u.cedula_masked} · Cel. {u.phone_masked} ·{' '}
+                  <span
+                    className={
+                      u.has_password
+                        ? 'font-semibold text-bloomora-violet'
+                        : 'font-semibold text-bloomora-rose-deep'
+                    }
+                  >
+                    {u.has_password ? 'Con clave' : 'Sin clave'}
+                  </span>
+                </p>
+                {isUserPro && planInfo?.pro_until ? (
+                  <p className="mt-1 text-xs font-semibold text-emerald-700">
+                    Pro activo hasta: {formatBogota(planInfo.pro_until)}
+                  </p>
+                ) : null}
+                <dl className="mt-3 grid gap-1 text-sm text-bloomora-deep">
+                  <div className="flex justify-between gap-3">
+                    <dt className="text-bloomora-text-muted">Registro</dt>
+                    <dd>{formatBogota(u.created_at)}</dd>
+                  </div>
+                  <div className="flex justify-between gap-3">
+                    <dt className="text-bloomora-text-muted">Último ingreso</dt>
+                    <dd>{formatBogota(u.last_sign_in_at)}</dd>
+                  </div>
+                  <div className="flex justify-between gap-3">
+                    <dt className="text-bloomora-text-muted">Última actividad</dt>
+                    <dd>{formatBogota(u.last_activity_at)}</dd>
+                  </div>
+                </dl>
+                <div className="mt-3 grid grid-cols-[repeat(auto-fit,minmax(4.5rem,1fr))] gap-2">
+                  <Count label="Tareas" value={u.tasks_count} />
+                  <Count label="Metas" value={u.goals_count} />
+                  <Count label="Listas" value={u.lists_count} />
+                  <Count label="Apuntes" value={u.notes_count} />
+                  <Count label="Flashcards" value={u.flashcards_count} />
+                  <Count label="Tabatas" value={u.tabatas_count} />
                 </div>
-                <div className="flex justify-between gap-3">
-                  <dt className="text-bloomora-text-muted">Última actividad</dt>
-                  <dd>{formatBogota(u.last_activity_at)}</dd>
-                </div>
-              </dl>
-              <div className="mt-3 grid grid-cols-[repeat(auto-fit,minmax(4.5rem,1fr))] gap-2">
-                <Count label="Tareas" value={u.tasks_count} />
-                <Count label="Metas" value={u.goals_count} />
-                <Count label="Listas" value={u.lists_count} />
-                <Count label="Apuntes" value={u.notes_count} />
-                <Count label="Flashcards" value={u.flashcards_count} />
-                <Count label="Tabatas" value={u.tabatas_count} />
-              </div>
-            </Card>
-          ))}
+                {planInfo ? (
+                  <div className="mt-4 pt-3 border-t border-bloomora-line/60">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant={isUserPro ? 'outline' : 'primary'}
+                      className="w-full"
+                      disabled={togglingThis}
+                      onClick={() => {
+                        setProMut.mutate(
+                          {
+                            userId: planInfo.user_id,
+                            enable: !isUserPro,
+                            days: 30,
+                          },
+                          {
+                            onSuccess: () =>
+                              showToast(
+                                !isUserPro
+                                  ? `Pro activado 30 días para ${u.display_name}`
+                                  : `${u.display_name} volvió a plan básico`,
+                              ),
+                            onError: (err) => showToast(errorText(err)),
+                          },
+                        )
+                      }}
+                    >
+                      {togglingThis
+                        ? 'Guardando…'
+                        : isUserPro
+                          ? 'Volver a plan básico'
+                          : 'Activar Pro (30 días)'}
+                    </Button>
+                  </div>
+                ) : null}
+              </Card>
+            )
+          })}
         </section>
       )}
 

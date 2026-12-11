@@ -1,9 +1,11 @@
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useUserPhone } from '@/contexts/UserPhoneContext'
 import {
   fetchAdminSummary,
+  fetchAdminUserPlans,
   fetchAdminUsers,
   fetchIsAdmin,
+  setAdminUserPro,
 } from '@/services/supabase/adminRepo'
 
 export function useIsAdmin() {
@@ -37,5 +39,25 @@ export function useAdminUsers(
     enabled,
     staleTime: 30 * 1000,
     retry: false,
+  })
+}
+
+export function useAdminUserPlans(enabled: boolean) {
+  return useQuery({
+    queryKey: ['admin', 'user-plans'],
+    queryFn: fetchAdminUserPlans,
+    enabled,
+    staleTime: 30 * 1000,
+    retry: false,
+  })
+}
+
+export function useSetAdminUserPro() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: setAdminUserPro,
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['admin', 'user-plans'] })
+    },
   })
 }

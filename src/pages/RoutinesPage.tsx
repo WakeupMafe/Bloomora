@@ -17,6 +17,8 @@ import {
   isoWeekday,
   itemsForDay,
 } from '@/features/rutinas/rutinaRecurrence'
+import { useProPaywall } from '@/features/pro/ProPaywallContext'
+import { FREE_LIMITS, useBloomoraPro } from '@/hooks/useBloomoraPro'
 import { useRutinaMutations, useRutinaOccurrences, useRutinas } from '@/hooks/useRutinas'
 import { messageFromSupabaseError } from '@/lib/supabaseError'
 import type { RutinaInput, RutinaRow } from '@/types/rutinas'
@@ -53,6 +55,8 @@ function remindersLabel(r: RutinaRow): string {
 
 export function RoutinesPage() {
   const { cedula } = useUserPhone()
+  const { isPro } = useBloomoraPro()
+  const { openPaywall } = useProPaywall()
   const { showToast } = useBloomoraToast()
   const [searchParams, setSearchParams] = useSearchParams()
   const { data: rutinas = [], isLoading } = useRutinas(cedula)
@@ -88,6 +92,10 @@ export function RoutinesPage() {
   const onError = (err: unknown) => showToast(messageFromSupabaseError(err))
 
   const openNew = () => {
+    if (!isPro && rutinas.length >= FREE_LIMITS.routines) {
+      openPaywall('routines')
+      return
+    }
     setEditing(null)
     setFormOpen(true)
   }
@@ -121,6 +129,11 @@ export function RoutinesPage() {
         },
       )
     } else {
+      if (!isPro && rutinas.length >= FREE_LIMITS.routines) {
+        closeForm()
+        openPaywall('routines')
+        return
+      }
       createRutina.mutate(input, {
         onSuccess: () => {
           showToast(isAndrew ? 'Rutina creada' : 'Rutina creada 🌸')

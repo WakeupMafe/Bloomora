@@ -53,3 +53,31 @@ export async function fetchAdminUsers(args: {
   if (error) throw new Error(error.message)
   return (data ?? []) as AdminUserRow[]
 }
+
+export type AdminUserPlanRow = {
+  user_id: string
+  display_name: string
+  cedula_masked: string
+  phone_masked: string
+  is_pro: boolean
+  pro_until: string | null
+}
+
+export async function fetchAdminUserPlans(): Promise<AdminUserPlanRow[]> {
+  const { data, error } = await requireSupabase().rpc('admin_list_user_plans')
+  if (error) throw new Error(error.message)
+  return (data ?? []) as AdminUserPlanRow[]
+}
+
+export async function setAdminUserPro(args: {
+  userId: string
+  enable: boolean
+  days?: number
+}): Promise<void> {
+  const { error } = await requireSupabase().rpc('admin_set_user_pro', {
+    p_user_id: args.userId,
+    p_enable: args.enable,
+    p_days: args.days ?? 30,
+  })
+  if (error) throw new Error(error.message)
+}

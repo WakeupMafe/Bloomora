@@ -10,11 +10,13 @@ export type ProFeatureKey =
   | 'goals'
   | 'lists'
   | 'notes'
+  | 'routines'
 
 export const FREE_LIMITS = {
   goals: 2,
   lists: 3,
   notes: 1,
+  routines: 2,
 } as const
 
 const PREVIEW_FREE_KEY = 'bloomora_admin_preview_free'
