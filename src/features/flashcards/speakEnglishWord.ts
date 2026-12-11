@@ -47,14 +47,78 @@ function startUtterance(text: string): void {
   if (synth.paused) synth.resume();
 }
 
+type NativeCapacitor = {
+  isNativePlatform?: () => boolean;
+  nativePromise?: (
+    plugin: string,
+    method: string,
+    options?: Record<string, unknown>,
+  ) => Promise<unknown>;
+};
+
+/** Capacitor global (solo existe dentro de la app Android nativa). */
+function nativeCapacitor(): NativeCapacitor | null {
+  if (typeof window === "undefined") return null;
+  const cap = (window as unknown as { Capacitor?: NativeCapacitor }).Capacitor;
+  if (!cap || typeof cap.nativePromise !== "function") return null;
+  if (typeof cap.isNativePlatform === "function" && !cap.isNativePlatform()) {
+    return null;
+  }
+  return cap;
+}
+
+/** Voz nativa de Android (plugin BloomoraTts). Devuelve false si no pudo sonar. */
+function speakNative(text: string): Promise<boolean> {
+  const cap = nativeCapacitor();
+  if (!cap?.nativePromise) return Promise.resolve(false);
+  return cap
+    .nativePromise("BloomoraTts", "speak", {
+      text,
+      lang: "en-US",
+      rate: 0.95,
+    })
+    .then(
+      () => true,
+      () => false,
+    );
+}
+
+/** Detiene cualquier pronunciación en curso (nativa o web). */
+export function stopSpeaking(): void {
+  if (typeof window === "undefined") return;
+  if (retryTimer != null) {
+    clearTimeout(retryTimer);
+    retryTimer = null;
+  }
+  const cap = nativeCapacitor();
+  if (cap?.nativePromise) {
+    void cap.nativePromise("BloomoraTts", "stop", {}).catch(() => undefined);
+  }
+  if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+}
+
+/** Las cartas son de inglés: se reproduce salvo que el texto sea claramente español. */
+export function shouldAutoSpeak(text: string): boolean {
+  const t = text.trim();
+  if (!t || !/[a-z]/i.test(t)) return false;
+  return !/[áéíóúñ¿¡]/i.test(t);
+}
+
 /** Pronuncia `text` en inglés. Seguro de llamar desde un click del usuario. */
 export function speakEnglishWord(text: string): void {
   const trimmed = text.trim();
-  if (
-    !trimmed ||
-    typeof window === "undefined" ||
-    !("speechSynthesis" in window)
-  ) {
+  if (!trimmed) return;
+  if (nativeCapacitor()) {
+    void speakNative(trimmed).then((ok) => {
+      if (!ok) speakWeb(trimmed);
+    });
+    return;
+  }
+  speakWeb(trimmed);
+}
+
+function speakWeb(trimmed: string): void {
+  if (typeof window === "undefined" || !("speechSynthesis" in window)) {
     return;
   }
 

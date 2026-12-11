@@ -101,6 +101,7 @@ export function dbGoalToUi(
   return {
     id: String(row.id),
     title: row.title,
+    icon: row.icon || undefined,
     description: row.description ?? null,
     percent,
     variant: uiVariant(row),

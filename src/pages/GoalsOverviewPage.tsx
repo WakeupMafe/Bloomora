@@ -111,9 +111,6 @@ export function GoalsOverviewPage() {
       <div className="flex items-start justify-between gap-3">
         <div>
           <h1 className="app-fluid-title font-bold text-bloomora-deep">Metas</h1>
-          <p className="mt-1 text-sm text-bloomora-text-muted">
-            Organiza y haz seguimiento a tu progreso.
-          </p>
         </div>
 
         {goals.length > 0 ? (

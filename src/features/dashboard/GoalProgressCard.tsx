@@ -7,7 +7,7 @@ import { ProgressRing } from "@/components/ui/ProgressRing";
 import { buttonClassName } from "@/components/ui/buttonRecipe";
 import { useBloomoraAlert } from "@/contexts/BloomoraAlertContext";
 import { useGoalMeasure } from "@/contexts/GoalMeasureContext";
-import { CATEGORY_ICON, GoalLineIcon } from "@/features/goals/GoalLineIcon";
+import { goalEmojiFor } from "@/features/goals/GoalLineIcon";
 import {
   macroChips,
   markCaption,
@@ -203,12 +203,7 @@ function GoalListRow({
           className="grid size-11 shrink-0 place-items-center rounded-[0.875rem] bg-bloomora-blush text-[1.375rem]"
           aria-hidden
         >
-          {emoji || (
-            <GoalLineIcon
-              name={CATEGORY_ICON[goal.categoria]}
-              className="size-[1.625rem] text-bloomora-violet"
-            />
-          )}
+          {emoji || goal.icon || goalEmojiFor(goal.categoria)}
         </span>
         <div className="min-w-0 flex-1">
           <div className="flex min-w-0 items-baseline justify-between gap-2">

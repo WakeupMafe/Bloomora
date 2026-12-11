@@ -1,9 +1,19 @@
-import { type FormEvent, type ReactNode, useEffect, useId, useState } from 'react'
+import { type FormEvent, useEffect, useId, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Button } from '@/components/ui/Button'
 import { Time12hPicker } from '@/components/ui/Time12hPicker'
 import { bloomoraInputClass } from '@/components/ui/formControls'
-import { WEEKDAY_SHORT } from '@/features/rutinas/rutinaRecurrence'
+import { RutinaCreateTour, isRutinaCreateTourSeen } from '@/features/rutinas/RutinaCreateTour'
+import {
+  ALL_WEEKDAYS,
+  FormCard,
+  FrequencySelect,
+  RangeModePicker,
+  TimeModeSwitch,
+  WeekdayPicker,
+  modeFromRutina,
+  type FrequencyMode,
+} from '@/features/rutinas/RutinaFormFields'
 import { useBodyScrollLock } from '@/hooks/useBodyScrollLock'
 import type { RutinaFrequency, RutinaInput, RutinaRow } from '@/types/rutinas'
 import { minutesFromTimeInput, toDateKeyLocal, toTimeInputValue } from '@/utils/agendaTime'
@@ -17,45 +27,9 @@ type RutinaFormModalProps = {
   onSubmit: (input: RutinaInput) => void
 }
 
-const FREQUENCIES: { id: RutinaFrequency; label: string }[] = [
-  { id: 'weekly', label: 'Semanal' },
-  { id: 'biweekly', label: 'Cada 15 días' },
-  { id: 'monthly', label: 'Mensual' },
-]
-
-const chipBase =
-  'inline-flex min-h-10 items-center justify-center rounded-pill border px-3.5 text-sm font-bold transition'
-const chipOn =
-  'border-transparent bg-[linear-gradient(135deg,var(--bloomora-btn-from),var(--bloomora-btn-to))] text-[color:var(--bloomora-on-accent)] shadow-sm'
-const chipOff =
-  'border-bloomora-line bg-bloomora-white text-bloomora-violet hover:bg-bloomora-lavender-50'
 const inputClass = cn(bloomoraInputClass, 'bg-bloomora-white')
 const labelClass = 'text-xs font-bold uppercase tracking-wide text-bloomora-text-muted'
 const autoGrid = 'grid grid-cols-[repeat(auto-fit,minmax(min(100%,9.5rem),1fr))] gap-3'
-
-function Chip({
-  active,
-  onClick,
-  children,
-  ariaLabel,
-}: {
-  active: boolean
-  onClick: () => void
-  children: ReactNode
-  ariaLabel?: string
-}) {
-  return (
-    <button
-      type="button"
-      aria-pressed={active}
-      aria-label={ariaLabel}
-      onClick={onClick}
-      className={cn(chipBase, active ? chipOn : chipOff)}
-    >
-      {children}
-    </button>
-  )
-}
 
 function CheckRow({
   checked,
@@ -98,9 +72,12 @@ export function RutinaFormModal({
   const [emoji, setEmoji] = useState(initial?.emoji ?? '')
   const [title, setTitle] = useState(initial?.title ?? '')
   const [notes, setNotes] = useState(initial?.notes ?? '')
-  const [frequency, setFrequency] = useState<RutinaFrequency>(initial?.frequency ?? 'weekly')
+  const [mode, setMode] = useState<FrequencyMode>(() => modeFromRutina(initial))
   const [flexible, setFlexible] = useState(initial?.is_flexible ?? false)
-  const [weekdays, setWeekdays] = useState<number[]>(initial?.weekdays ?? [])
+  const [weekdays, setWeekdays] = useState<number[]>(
+    initial && initial.weekdays.length > 0 ? initial.weekdays : ALL_WEEKDAYS,
+  )
+  const [showTour, setShowTour] = useState(() => initial === null && !isRutinaCreateTourSeen())
   const [monthDay, setMonthDay] = useState(String(initial?.month_day ?? new Date().getDate()))
   const [hasTime, setHasTime] = useState(initial?.start_min != null)
   const [startTime, setStartTime] = useState(
@@ -118,21 +95,37 @@ export function RutinaFormModal({
   const [autoToHoy, setAutoToHoy] = useState(initial?.auto_to_hoy ?? false)
   const [error, setError] = useState<string | null>(null)
 
-  const isFlex = frequency !== 'biweekly' && flexible
-  const needsDays = frequency === 'biweekly' || (frequency === 'weekly' && !isFlex)
+  const frequency: RutinaFrequency =
+    mode === 'biweekly' ? 'biweekly' : mode === 'monthly' ? 'monthly' : 'weekly'
+  const isFlex = (mode === 'days' || mode === 'monthly') && flexible
+  const needsDays = mode === 'daily' || mode === 'biweekly' || (mode === 'days' && !isFlex)
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose()
+      if (e.key === 'Escape' && !e.defaultPrevented && !showTour) onClose()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [onClose])
+  }, [onClose, showTour])
 
-  const toggleDay = (d: number) =>
+  const toggleDay = (d: number) => {
+    if (mode === 'daily') {
+      setMode('days')
+      setWeekdays(ALL_WEEKDAYS.filter((x) => x !== d))
+      return
+    }
     setWeekdays((prev) =>
       prev.includes(d) ? prev.filter((x) => x !== d) : [...prev, d].sort((a, b) => a - b),
     )
+  }
+
+  const changeMode = (next: FrequencyMode) => {
+    setMode(next)
+    setFlexible(false)
+    setError(null)
+    if (next === 'daily') setWeekdays(ALL_WEEKDAYS)
+    else if ((next === 'days' || next === 'biweekly') && weekdays.length === 7) setWeekdays([])
+  }
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault()
@@ -203,7 +196,7 @@ export function RutinaFormModal({
           </p>
         </header>
 
-        <section className="grid gap-2">
+        <section className="grid gap-2" data-tour="activity">
           <span className={labelClass}>¿Qué actividad?</span>
           <div className="grid grid-cols-[4.5rem_minmax(0,1fr)] gap-2">
             <input
@@ -234,49 +227,47 @@ export function RutinaFormModal({
           />
         </section>
 
-        <section className="grid gap-3">
+        <section className="grid gap-[13px]" data-tour="frequency">
           <span className={labelClass}>¿Cada cuánto?</span>
-          <div className="flex flex-wrap gap-2">
-            {FREQUENCIES.map((f) => (
-              <Chip key={f.id} active={frequency === f.id} onClick={() => setFrequency(f.id)}>
-                {f.label}
-              </Chip>
-            ))}
-          </div>
+          <FrequencySelect value={mode} onChange={changeMode} />
 
-          {frequency !== 'biweekly' ? (
-            <div className="flex flex-wrap gap-2">
-              <Chip active={!flexible} onClick={() => setFlexible(false)}>
-                Día fijo
-              </Chip>
-              <Chip active={flexible} onClick={() => setFlexible(true)}>
-                {frequency === 'monthly' ? 'Cualquier día del mes' : 'Cualquier día de la semana'}
-              </Chip>
-            </div>
+          {mode === 'days' ? (
+            <CheckRow
+              checked={flexible}
+              onChange={setFlexible}
+              label="Cualquier día de la semana"
+              hint="Una vez por semana, el día que te quede mejor."
+            />
           ) : null}
 
           {needsDays ? (
-            <div className="grid grid-cols-[repeat(auto-fit,minmax(3.25rem,1fr))] gap-2">
-              {WEEKDAY_SHORT.map((label, i) => (
-                <Chip
-                  key={label}
-                  active={weekdays.includes(i + 1)}
-                  onClick={() => toggleDay(i + 1)}
-                  ariaLabel={`Día ${label}`}
-                >
-                  {label}
-                </Chip>
-              ))}
-            </div>
+            <WeekdayPicker
+              value={weekdays}
+              onToggle={toggleDay}
+              hint={
+                mode === 'daily'
+                  ? 'Todos seleccionados. Si quitas uno, pasa a «Elegir días de la semana».'
+                  : 'Toca los días para marcarlos o quitarlos.'
+              }
+            />
           ) : null}
 
-          {frequency === 'biweekly' ? (
+          {mode === 'biweekly' ? (
             <p className="text-xs text-bloomora-text-muted">
               Se repite cada 2 semanas desde la fecha de inicio.
             </p>
           ) : null}
 
-          {frequency === 'monthly' && !isFlex ? (
+          {mode === 'monthly' ? (
+            <CheckRow
+              checked={flexible}
+              onChange={setFlexible}
+              label="Cualquier día del mes"
+              hint="Una vez al mes, sin día fijo."
+            />
+          ) : null}
+
+          {mode === 'monthly' && !isFlex ? (
             <label className="grid max-w-[12rem] gap-1">
               <span className="text-sm font-semibold text-bloomora-deep">Día del mes</span>
               <input
@@ -295,9 +286,27 @@ export function RutinaFormModal({
           ) : null}
         </section>
 
-        <section className="grid gap-3">
-          <span className={labelClass}>Horario (opcional)</span>
-          <CheckRow checked={hasTime} onChange={setHasTime} label="Tiene horario" />
+        <FormCard icon="range" title="Recordarme en este rango" dataTour="range">
+          <RangeModePicker
+            hasEnd={hasEnd}
+            onHasEndChange={(v) => {
+              setHasEnd(v)
+              if (v && !endsOn) setEndsOn(startsOn)
+            }}
+            startsOn={startsOn}
+            endsOn={endsOn}
+            onStartsOnChange={setStartsOn}
+            onEndsOnChange={setEndsOn}
+          />
+          <p className="text-xs font-semibold text-[color:var(--bloomora-text-muted)]">
+            {hasEnd
+              ? 'Después de la fecha de fin deja de mostrarse y de avisarte.'
+              : 'Se repite hasta que tú lo desactives.'}
+          </p>
+        </FormCard>
+
+        <FormCard icon="clock" title="Horario" dataTour="time">
+          <TimeModeSwitch hasTime={hasTime} onChange={setHasTime} />
           {hasTime ? (
             <div className={autoGrid}>
               <div className="grid gap-1">
@@ -309,30 +318,12 @@ export function RutinaFormModal({
                 <Time12hPicker value={endTime} onChange={setEndTime} minuteStep={5} />
               </div>
             </div>
-          ) : null}
-        </section>
-
-        <section className="grid gap-3">
-          <span className={labelClass}>¿De cuándo a cuándo?</span>
-          <div className={autoGrid}>
-            <label className="grid gap-1">
-              <span className="text-sm font-semibold text-bloomora-deep">Empieza</span>
-              <input type="date" className={inputClass} value={startsOn} onChange={(e) => setStartsOn(e.target.value)} />
-            </label>
-            {hasEnd ? (
-              <label className="grid gap-1">
-                <span className="text-sm font-semibold text-bloomora-deep">Termina</span>
-                <input type="date" className={inputClass} value={endsOn} min={startsOn} onChange={(e) => setEndsOn(e.target.value)} />
-              </label>
-            ) : null}
-          </div>
-          <CheckRow
-            checked={hasEnd}
-            onChange={setHasEnd}
-            label="Tiene fecha de fin"
-            hint="Después de esa fecha deja de mostrarse y de avisarte."
-          />
-        </section>
+          ) : (
+            <p className="text-xs font-semibold text-[color:var(--bloomora-text-muted)]">
+              Solo te recuerdo ese día, sin hora.
+            </p>
+          )}
+        </FormCard>
 
         <section className="grid gap-2">
           <span className={labelClass}>Avisos</span>
@@ -378,6 +369,7 @@ export function RutinaFormModal({
           </Button>
         </footer>
       </form>
+      {showTour ? <RutinaCreateTour onClose={() => setShowTour(false)} /> : null}
     </div>,
     document.body,
   )

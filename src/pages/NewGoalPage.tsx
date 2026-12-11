@@ -1,11 +1,17 @@
 import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
+import bunnyThink1xWebp from "@/assets/bloomy/bunny_think_1x.webp";
+import bunnyThink2xWebp from "@/assets/bloomy/bunny_think_2x.webp";
 import { Button } from "@/components/ui/Button";
 import { useBloomoraToast } from "@/contexts/BloomoraToastContext";
 import { useUserPhone } from "@/contexts/UserPhoneContext";
 import { addDaysYmd, bogotaYmd } from "@/features/goals/goalProgress";
 import { GoalReminderEditor } from "@/features/goals/GoalReminderEditor";
-import { CATEGORY_ICON, GoalLineIcon } from "@/features/goals/GoalLineIcon";
+import {
+  CATEGORY_ICON,
+  GoalLineIcon,
+  goalIconFor,
+} from "@/features/goals/GoalLineIcon";
 import {
   CATEGORY_MEASURE_OPTIONS,
   DEFAULT_DAILY_TARGET,
@@ -63,6 +69,38 @@ const STEP_TITLES = [
   "Meta diaria",
   "Resumen",
 ];
+
+const STEP_KICKERS = [
+  "Tu meta",
+  "Categoría",
+  "Medición",
+  "Tu ritmo",
+  "Casi lista",
+];
+
+const STEP_HELPERS = [
+  "Escribe tu meta con tus palabras o elige una idea rápida.",
+  "Elige el grupo que mejor describe tu meta.",
+  "Elige cómo vas a registrar tu avance.",
+  "Define cuánto vas a hacer y por cuánto tiempo.",
+  "Revisa tu meta y créala.",
+];
+
+const titleInputClassName =
+  "bloomora-form-input bloomora-new-goal-input w-full min-h-[3.4375rem] rounded-pill border border-bloomora-line/50 py-2.5 pl-[3.5rem] pr-[1.3125rem] text-base font-semibold text-bloomora-deep outline-none ring-bloomora-lilac/25 focus:ring-2";
+
+const ctaRowClassName = "flex justify-end";
+
+const ctaClassName = "w-full max-w-[21.625rem]";
+
+function ideaChipClassName(active: boolean) {
+  return cn(
+    "inline-flex min-h-11 items-center gap-2 rounded-full py-[0.3125rem] pl-[0.375rem] pr-[1.125rem] text-sm font-bold ring-1 transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bloomora-violet",
+    active
+      ? "bg-[color:var(--bloomora-surface-3)] text-bloomora-deep ring-[color:var(--bloomora-accent)]"
+      : "bg-[color:var(--bloomora-surface-1)] text-bloomora-deep ring-[color:var(--bloomora-border)] hover:bg-[color:var(--bloomora-surface-3)]",
+  );
+}
 
 const inputClassName =
   "bloomora-form-input bloomora-new-goal-input mt-2 w-full min-h-11 rounded-pill border border-bloomora-line/50 px-4 py-2.5 text-sm font-semibold text-bloomora-deep outline-none ring-bloomora-lilac/25 focus:ring-2";
@@ -262,6 +300,17 @@ export function NewGoalPage() {
   const [detailsOpen, setDetailsOpen] = useState(false);
   const advanceTimer = useRef<number | null>(null);
   const panelRefs = useRef<(HTMLElement | null)[]>([]);
+  const [viewportHeight, setViewportHeight] = useState<number>();
+
+  useEffect(() => {
+    const panel = panelRefs.current[step - 1];
+    if (!panel) return;
+    const update = () => setViewportHeight(panel.offsetHeight);
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(panel);
+    return () => observer.disconnect();
+  }, [step]);
 
   useEffect(
     () => () => {
@@ -284,6 +333,7 @@ export function NewGoalPage() {
     ? CATEGORY_MEASURE_OPTIONS[shownCategoria]
     : [];
   const option = options.find((o) => o.id === optionId) ?? null;
+  const goalIcon = goalIconFor(shownCategoria, option?.id);
   const unitLabel = unit.trim();
   const activeMacros = MACRO_KEYS.filter((k) => macroOn[k]);
 
@@ -517,16 +567,28 @@ export function NewGoalPage() {
     "aria-hidden": step !== n ? true : undefined,
     inert: step !== n ? true : undefined,
     className:
-      "flex w-full shrink-0 flex-col gap-[1.3125rem] px-[0.125rem] pb-[0.125rem]",
+      "flex w-full shrink-0 flex-col gap-[clamp(1.3125rem,1rem+0.8vw,2.125rem)] px-[0.125rem] pb-[0.125rem]",
   });
 
   const stepHeading = (n: number) => (
-    <h2
-      id={`new-goal-step-${n}`}
-      className="text-[1.3125rem] font-bold leading-tight text-bloomora-deep"
-    >
-      {STEP_TITLES[n - 1]}
-    </h2>
+    <div className="flex flex-col gap-2">
+      <span className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.08em] text-[color:var(--bloomora-accent)]">
+        <span
+          aria-hidden
+          className="h-[0.1875rem] w-[1.3125rem] rounded-full bg-[linear-gradient(90deg,var(--bloomora-progress-from),var(--bloomora-progress-to))]"
+        />
+        {STEP_KICKERS[n - 1]}
+      </span>
+      <h2
+        id={`new-goal-step-${n}`}
+        className="text-[clamp(1.375rem,1.05rem+1.1vw,2.125rem)] font-bold leading-[1.12] text-bloomora-deep"
+      >
+        {STEP_TITLES[n - 1]}
+      </h2>
+      <p className="text-[clamp(0.875rem,0.8rem+0.3vw,1rem)] font-semibold leading-[1.45] text-[color:var(--bloomora-text-muted)]">
+        {STEP_HELPERS[n - 1]}
+      </p>
+    </div>
   );
 
   const titlePill = cleanTitle ? (
@@ -537,25 +599,25 @@ export function NewGoalPage() {
   ) : null;
 
   return (
-    <div className="bloomora-new-goal-page app-shell-padding app-content-fluid mx-auto flex min-h-dvh flex-col gap-[1.3125rem] bg-transparent pb-16 min-[1024px]:w-full min-[1024px]:max-w-none min-[1024px]:px-0">
-      <header className="flex flex-col gap-[0.8125rem] min-[1024px]:px-[10%]">
+    <div className="bloomora-new-goal-page app-shell-padding app-content-fluid mx-auto flex min-h-dvh flex-col gap-[1.3125rem] bg-transparent pb-16">
+      <header className="flex flex-col gap-[0.8125rem]">
         <div className="flex items-center justify-between gap-[0.8125rem]">
           <h1 className="app-fluid-title font-bold text-bloomora-deep">
             Nueva meta
           </h1>
           <p
-            className="shrink-0 text-sm font-bold text-bloomora-violet"
+            className="shrink-0 rounded-full border border-[color:var(--bloomora-border)] bg-[color:var(--bloomora-surface-1)] px-[0.8125rem] py-[0.3125rem] text-sm font-bold text-bloomora-violet"
             aria-live="polite"
           >
             Paso {step} de {TOTAL_STEPS}
           </p>
         </div>
-        <div className="grid grid-cols-5 gap-2" aria-hidden>
+        <div className="grid grid-cols-[1.618fr_1fr_1fr_1fr_1fr] gap-2" aria-hidden>
           {Array.from({ length: TOTAL_STEPS }, (_, i) => (
             <span
               key={i}
               className={cn(
-                "h-[0.3125rem] rounded-full transition-colors duration-300",
+                "h-2 rounded-full transition-colors duration-300",
                 i < step
                   ? "bg-[color:var(--bloomora-accent)]"
                   : "bg-[color:var(--bloomora-surface-3)]",
@@ -575,12 +637,16 @@ export function NewGoalPage() {
         ) : null}
       </header>
 
+      <div className="flex flex-wrap items-start gap-[clamp(1.3125rem,1rem+1.4vw,2.125rem)]">
       <form
         noValidate
         onSubmit={handleSubmit}
-        className="bloomora-new-goal-card app-principal-card overflow-hidden bg-bloomora-white/95 shadow-bloomora-card ring-1 ring-bloomora-line/50 min-[1024px]:mx-auto min-[1024px]:w-[80%] min-[1024px]:min-w-[80%] min-[1024px]:max-w-none"
+        className="bloomora-new-goal-card app-principal-card min-w-0 overflow-hidden rounded-[clamp(1.3125rem,1rem+1.2vw,2.125rem)] bg-bloomora-white/95 p-[clamp(1.3125rem,0.9rem+1.8vw,3.4375rem)] shadow-bloomora-card ring-1 ring-bloomora-line/50 [flex:1.618_1_27.5rem]"
       >
-        <div className="w-full overflow-hidden">
+        <div
+          className="w-full overflow-hidden transition-[height] duration-300 ease-out motion-reduce:transition-none"
+          style={{ height: viewportHeight }}
+        >
         <div
           className="flex items-start transition-transform duration-300 ease-out motion-reduce:transition-none"
           style={{ transform: `translateX(-${(step - 1) * 100}%)` }}
@@ -592,12 +658,26 @@ export function NewGoalPage() {
               <label htmlFor="new-goal-title" className={labelClassName}>
                 Nombre de tu meta
               </label>
+              <div className="relative mt-2">
+              <svg
+                aria-hidden
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className="pointer-events-none absolute left-[1.3125rem] top-1/2 size-[1.3125rem] -translate-y-1/2 text-[color:var(--bloomora-accent)]"
+              >
+                <circle cx="12" cy="12" r="9" />
+                <circle cx="12" cy="12" r="5" />
+                <circle cx="12" cy="12" r="1.2" fill="currentColor" />
+              </svg>
               <input
                 id="new-goal-title"
                 data-autofocus
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                onBlur={() => setTitleTouched(true)}
                 onKeyDown={(e) => {
                   if (e.key === "Enter") {
                     e.preventDefault();
@@ -609,9 +689,10 @@ export function NewGoalPage() {
                 aria-describedby={
                   titleTouched && titleError ? "new-goal-title-error" : undefined
                 }
-                className={inputClassName}
+                className={titleInputClassName}
                 placeholder="Ej: Seguir mi dieta"
               />
+              </div>
               {titleTouched && titleError ? (
                 <p id="new-goal-title-error" className={errorClassName}>
                   {titleError}
@@ -630,16 +711,54 @@ export function NewGoalPage() {
                     key={s.title}
                     type="button"
                     onClick={() => applySuggestion(s)}
-                    className={chipClassName(cleanTitle === s.title)}
+                    className={ideaChipClassName(cleanTitle === s.title)}
                   >
+                    <span
+                      aria-hidden
+                      className="grid size-[1.875rem] shrink-0 place-items-center rounded-full bg-[color:var(--bloomora-surface-3)] text-[color:var(--bloomora-accent)]"
+                    >
+                      <GoalLineIcon
+                        name={goalIconFor(s.categoria, s.optionId)}
+                        className="size-[1.125rem]"
+                      />
+                    </span>
                     {s.title}
                   </button>
                 ))}
               </div>
             </div>
-            <Button size="lg" fullWidth onClick={nextFromTitle}>
-              Siguiente
-            </Button>
+            <div className="flex items-center gap-[0.8125rem] rounded-[1.3125rem] border border-[color:var(--bloomora-border)] bg-[linear-gradient(135deg,var(--bloomora-surface-1),var(--bloomora-surface-3))] px-[1.3125rem] py-[0.8125rem]">
+              <span
+                aria-hidden
+                className="grid size-[2.125rem] shrink-0 place-items-center rounded-[0.8125rem] bg-[color:var(--bloomora-surface-1)] text-[color:var(--bloomora-accent)] shadow-[var(--bloomora-card-shadow)]"
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  className="size-[1.125rem]"
+                >
+                  <path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z" />
+                </svg>
+              </span>
+              <div className="min-w-0">
+                <p className="text-sm font-bold text-bloomora-deep">
+                  Consejo de Bloomy
+                </p>
+                <p className="text-sm font-semibold leading-[1.4] text-[color:var(--bloomora-text-muted)]">
+                  Las metas cortas y concretas son más fáciles de cumplir.
+                </p>
+              </div>
+            </div>
+            <div className={ctaRowClassName}>
+              <Button size="lg" className={ctaClassName} onClick={nextFromTitle}>
+                Siguiente
+                <GoalLineIcon name="arrow" className="size-[1.3125rem]" />
+              </Button>
+            </div>
           </section>
 
           {/* Paso 2 · Categoría */}
@@ -687,13 +806,16 @@ export function NewGoalPage() {
               </p>
             ) : null}
             {!categoria && suggestion ? (
-              <Button
-                size="lg"
-                fullWidth
-                onClick={() => pickCategoria(suggestion.categoria)}
-              >
-                Siguiente
-              </Button>
+              <div className={ctaRowClassName}>
+                <Button
+                  size="lg"
+                  className={ctaClassName}
+                  onClick={() => pickCategoria(suggestion.categoria)}
+                >
+                  Siguiente
+                  <GoalLineIcon name="arrow" className="size-[1.3125rem]" />
+                </Button>
+              </div>
             ) : null}
           </section>
 
@@ -964,9 +1086,12 @@ export function NewGoalPage() {
               )}
             </fieldset>
 
-            <Button size="lg" fullWidth onClick={nextFromTargets}>
-              Siguiente
-            </Button>
+            <div className={ctaRowClassName}>
+              <Button size="lg" className={ctaClassName} onClick={nextFromTargets}>
+                Siguiente
+                <GoalLineIcon name="arrow" className="size-[1.3125rem]" />
+              </Button>
+            </div>
           </section>
 
           {/* Paso 5 · Resumen y crear */}
@@ -977,7 +1102,7 @@ export function NewGoalPage() {
                 {shownCategoria ? (
                   <IconTile>
                     <GoalLineIcon
-                      name={CATEGORY_ICON[shownCategoria]}
+                      name={goalIcon}
                       className="size-[1.625rem]"
                     />
                   </IconTile>
@@ -1120,19 +1245,120 @@ export function NewGoalPage() {
               </div>
             </details>
 
-            <Button
-              type="submit"
-              size="lg"
-              fullWidth
-              data-autofocus
-              disabled={insertMut.isPending}
-            >
-              {insertMut.isPending ? "Guardando…" : "Crear meta"}
-            </Button>
+            <div className={ctaRowClassName}>
+              <Button
+                type="submit"
+                size="lg"
+                className={ctaClassName}
+                data-autofocus
+                disabled={insertMut.isPending}
+              >
+                {insertMut.isPending ? "Guardando…" : "Crear meta"}
+              </Button>
+            </div>
           </section>
         </div>
         </div>
       </form>
+
+      <aside
+        aria-label="Bloomy te acompaña"
+        className="flex min-w-0 flex-col items-center justify-between gap-[clamp(0.8125rem,0.6rem+0.8vw,1.3125rem)] rounded-[clamp(1.3125rem,1rem+1.2vw,2.125rem)] border border-[color:var(--bloomora-border)] bg-[linear-gradient(160deg,var(--bloomora-surface-1),var(--bloomora-surface-3))] p-[clamp(1.3125rem,1rem+1.2vw,2.125rem)] shadow-[var(--bloomora-card-shadow)] [flex:1_1_17rem]"
+      >
+        <div className="flex w-full flex-wrap items-center justify-center gap-[0.8125rem]">
+          <span
+            aria-hidden
+            className="grid size-[clamp(5.5rem,14vw,11rem)] shrink-0 place-items-center rounded-full border border-dashed border-[color:var(--bloomora-border-strong)] bg-[radial-gradient(circle,var(--bloomora-surface-1),var(--bloomora-surface-3))]"
+          >
+            <img
+              src={bunnyThink1xWebp}
+              srcSet={`${bunnyThink1xWebp} 1x, ${bunnyThink2xWebp} 2x`}
+              alt=""
+              width={168}
+              height={168}
+              decoding="async"
+              className="size-[84%] object-contain"
+            />
+          </span>
+          <div className="text-center [flex:1_1_9rem]">
+            <p className="text-[1.3125rem] font-bold leading-tight text-bloomora-deep">
+              Bloomy te acompaña
+            </p>
+          </div>
+        </div>
+        <div className="flex w-full items-center gap-[0.8125rem] rounded-[1.3125rem] border border-[color:var(--bloomora-border)] bg-[color:var(--bloomora-surface-1)] p-[0.8125rem] shadow-[var(--bloomora-card-shadow)]">
+          <span
+            aria-hidden
+            className="grid size-11 shrink-0 place-items-center rounded-[0.8125rem] bg-[color:var(--bloomora-surface-3)] text-[color:var(--bloomora-accent)]"
+          >
+            <GoalLineIcon name={goalIcon} className="size-[1.625rem]" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <p
+              className={cn(
+                "truncate text-[0.9375rem] font-bold",
+                cleanTitle
+                  ? "text-bloomora-deep"
+                  : "text-[color:var(--bloomora-text-subtle)]",
+              )}
+            >
+              {cleanTitle || "Tu meta aparecerá aquí"}
+            </p>
+            <p className="text-xs font-semibold text-[color:var(--bloomora-text-muted)]">
+              {shownCategoria ?? "Vista previa"}
+            </p>
+            <div className="mt-[0.375rem] h-[0.375rem] overflow-hidden rounded-full bg-[color:var(--bloomora-surface-3)]">
+              <span className="block h-full w-[8%] rounded-full bg-[linear-gradient(90deg,var(--bloomora-progress-from),var(--bloomora-progress-to))]" />
+            </div>
+          </div>
+        </div>
+        <div className="w-full rounded-[1.3125rem] border border-[color:var(--bloomora-border)] bg-[color:var(--bloomora-surface-1)] px-[1.3125rem] py-[0.8125rem]">
+          <p className="text-xs font-bold uppercase tracking-[0.08em] text-[color:var(--bloomora-text-muted)]">
+            El camino
+          </p>
+          <ol className="mt-2 flex flex-col gap-2">
+            {STEP_TITLES.map((stepTitle, i) => {
+              const n = i + 1;
+              const current = step === n;
+              const done = step > n;
+              return (
+                <li
+                  key={stepTitle}
+                  aria-current={current ? "step" : undefined}
+                  className={cn(
+                    "flex items-center gap-[0.8125rem] text-sm font-bold",
+                    current
+                      ? "text-bloomora-deep"
+                      : done
+                        ? "text-[color:var(--bloomora-accent)]"
+                        : "text-[color:var(--bloomora-text-muted)]",
+                  )}
+                >
+                  <span
+                    aria-hidden
+                    className={cn(
+                      "grid size-7 shrink-0 place-items-center rounded-full border text-xs font-bold",
+                      current
+                        ? "border-transparent bg-[linear-gradient(135deg,var(--bloomora-btn-from),var(--bloomora-btn-to))] text-[color:var(--bloomora-on-accent)] shadow-[var(--bloomora-btn-shadow)]"
+                        : done
+                          ? "border-[color:var(--bloomora-accent)] text-[color:var(--bloomora-accent)]"
+                          : "border-[color:var(--bloomora-border)] bg-[color:var(--bloomora-surface-1)]",
+                    )}
+                  >
+                    {done ? (
+                      <GoalLineIcon name="check" className="size-[0.875rem]" />
+                    ) : (
+                      n
+                    )}
+                  </span>
+                  {stepTitle}
+                </li>
+              );
+            })}
+          </ol>
+        </div>
+      </aside>
+      </div>
     </div>
   );
 }

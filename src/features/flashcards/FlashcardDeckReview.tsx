@@ -7,6 +7,13 @@ import {
   ChevronRightIcon,
 } from "@/features/flashcards/FlashcardIcons";
 import { useFlashcardErrorMarks } from "@/features/flashcards/flashcardErrorMarks";
+import { FlashcardAnswerButtons } from "@/features/flashcards/FlashcardAnswerButtons";
+import {
+  shouldAutoSpeak,
+  speakEnglishWord,
+  stopSpeaking,
+} from "@/features/flashcards/speakEnglishWord";
+import { primaryEnglishDisplay } from "@/features/flashcards/verbFormsCodec";
 import type { EnglishFlashcard } from "@/types/englishFlashcard";
 import { cn } from "@/utils/cn";
 import { hasRealFlashcardImage } from "@/features/flashcards/flashcardQuickMode";
@@ -32,6 +39,7 @@ export function FlashcardDeckReview({
   const [index, setIndex] = useState(0);
   const [flipped, setFlipped] = useState(false);
   const [showSummary, setShowSummary] = useState(false);
+  const [rightIds, setRightIds] = useState<string[]>([]);
   const { isMarked, toggle, clear, ofCards } = useFlashcardErrorMarks();
 
   useEffect(() => {
@@ -40,6 +48,7 @@ export function FlashcardDeckReview({
     setIndex(0);
     setFlipped(false);
     setShowSummary(false);
+    setRightIds([]);
   }, [cards, packLabel]);
 
   const card = sessionCards[index];
@@ -79,6 +88,21 @@ export function FlashcardDeckReview({
     setIndex(0);
     setFlipped(false);
     setShowSummary(false);
+    setRightIds([]);
+  };
+
+  const answerWrong = () => {
+    if (!card) return;
+    if (!isMarked(card.id)) toggle(card.id);
+    setRightIds((ids) => ids.filter((id) => id !== card.id));
+    goNext();
+  };
+
+  const answerRight = () => {
+    if (!card) return;
+    if (isMarked(card.id)) toggle(card.id);
+    setRightIds((ids) => (ids.includes(card.id) ? ids : [...ids, card.id]));
+    goNext();
   };
 
   useEffect(() => {
@@ -131,6 +155,19 @@ export function FlashcardDeckReview({
     };
   }, [index, sessionCards, showSummary]);
 
+  const autoKey = !showSummary && card ? card.id : "";
+  const autoWord =
+    !showSummary && card
+      ? primaryEnglishDisplay(card.englishWord, card.category)
+      : "";
+
+  useEffect(() => {
+    if (!autoKey || !shouldAutoSpeak(autoWord)) return;
+    speakEnglishWord(autoWord);
+  }, [autoKey, autoWord]);
+
+  useEffect(() => stopSpeaking, []);
+
   if (!showSummary && !card) return null;
 
   const content = (
@@ -179,8 +216,8 @@ export function FlashcardDeckReview({
               {markedInSession.length === 0
                 ? "No marcaste ninguna carta como error. ¡Muy bien!"
                 : markedInSession.length === 1
-                  ? "Marcaste 1 carta como «Me equivoqué»."
-                  : `Marcaste ${markedInSession.length} cartas como «Me equivoqué».`}
+                  ? "Marcaste 1 carta como error."
+                  : `Marcaste ${markedInSession.length} cartas como error.`}
             </p>
             <div className="mt-6 flex flex-col items-center gap-2">
               {markedInSession.length > 0 ? (
@@ -281,36 +318,15 @@ export function FlashcardDeckReview({
             <p className="mt-5 text-sm font-semibold text-white/90">
               {index + 1} / {sessionCards.length}
             </p>
-            <button
-              type="button"
-              aria-pressed={card ? isMarked(card.id) : false}
-              onClick={() => {
-                if (card) toggle(card.id);
-              }}
-              className={cn(
-                "mt-3 inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-bold shadow-md transition",
-                card && isMarked(card.id)
-                  ? "bg-[#D67A93] text-white"
-                  : "bg-[color:var(--bloomora-surface-1)] text-[color:var(--bloomora-text)] ring-1 ring-[color:var(--bloomora-border)]",
-              )}
-            >
-              <span
-                aria-hidden
-                className={cn(
-                  "flex size-5 items-center justify-center rounded-md text-xs",
-                  card && isMarked(card.id)
-                    ? "bg-white/20"
-                    : "bg-[color:var(--bloomora-surface-3)] ring-1 ring-[color:var(--bloomora-border)]",
-                )}
-              >
-                {card && isMarked(card.id) ? "✓" : ""}
-              </span>
-              Me equivoqué
-            </button>
-            <p className="mt-2 text-xs text-white/70">
-              {card && isMarked(card.id)
-                ? "Marcada. Si ya la sabes, pulsa de nuevo para quitar la marca."
-                : "Chulea esta carta si te equivocaste. Flechas para avanzar · Espacio para voltear"}
+            <FlashcardAnswerButtons
+              wrong={card ? isMarked(card.id) : false}
+              right={card ? rightIds.includes(card.id) : false}
+              onWrong={answerWrong}
+              onRight={answerRight}
+            />
+            <p className="mt-3 text-xs text-white/70">
+              Check si la sabías · X si te equivocaste · Flechas para avanzar ·
+              Espacio para voltear
             </p>
           </>
         )}

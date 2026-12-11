@@ -123,32 +123,32 @@ export const EnglishFlashcardCard = memo(function EnglishFlashcardCard({
           {title}
         </h3>
 
-        {card.pronunciation ? (
-          <div
-            className={cn(
-              "mt-1.5 flex flex-wrap items-center gap-2",
-              !isGrammar && "justify-center",
-            )}
-          >
+        <div
+          className={cn(
+            "mt-1.5 flex flex-wrap items-center gap-2",
+            !isGrammar && "justify-center",
+          )}
+        >
+          {card.pronunciation ? (
             <span className="text-sm text-bloomora-text-muted">
               {card.pronunciation}
             </span>
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                speak();
-              }}
-              className={cn(
-                "inline-flex size-8 items-center justify-center rounded-full transition",
-                theme.speakerClass,
-              )}
-              aria-label="Escuchar pronunciación"
-            >
-              <SpeakerIcon />
-            </button>
-          </div>
-        ) : null}
+          ) : null}
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              speak();
+            }}
+            className={cn(
+              "inline-flex size-8 items-center justify-center rounded-full transition",
+              theme.speakerClass,
+            )}
+            aria-label="Escuchar pronunciación"
+          >
+            <SpeakerIcon />
+          </button>
+        </div>
 
         {!isGrammar && card.shortMeaning ? (
           <div className="mt-2 max-w-md">

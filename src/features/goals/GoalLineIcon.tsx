@@ -44,6 +44,39 @@ export const CATEGORY_ICON: Record<GoalCategoria, GoalLineIconName> = {
   Otra: 'spark',
 }
 
+/** Emoji propios de Bloomora (los de las metas antes de C11), por categoría. */
+export const CATEGORY_EMOJI: Record<GoalCategoria, string> = {
+  Ejercicio: '💪',
+  'Alimentación': '🥦',
+  Estudio: '📚',
+  'Salud y bienestar': '🧘',
+  Productividad: '🧠',
+  Finanzas: '💰',
+  Otra: '🌸',
+}
+
+/** Emoji más específico según cómo se mide la meta (id de MeasureOption). */
+export const OPTION_EMOJI: Record<string, string> = {
+  water: '💧',
+  pages: '📚',
+  macros: '🥦',
+  kcal: '🔥',
+  distance: '🏃',
+  reps: '🏋️',
+  minutes: '🧘',
+  money: '💰',
+}
+
+export function goalEmojiFor(
+  categoria: GoalCategoria | null,
+  optionId?: string | null,
+): string {
+  return (
+    (optionId ? OPTION_EMOJI[optionId] : undefined) ??
+    (categoria ? CATEGORY_EMOJI[categoria] : '🌸')
+  )
+}
+
 export function GoalLineIcon({
   name,
   className,

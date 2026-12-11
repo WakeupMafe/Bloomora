@@ -95,32 +95,33 @@ export function FlashcardDeckCard({
             >
               {title}
             </h3>
-            {card.pronunciation ? (
-              <div
-                className={cn(
-                  "mt-2 flex flex-wrap items-center gap-2",
-                  !isGrammar && "justify-center",
-                )}
-              >
+            <div
+              className={cn(
+                "mt-2 flex flex-wrap items-center gap-2",
+                !isGrammar && "justify-center",
+              )}
+            >
+              {card.pronunciation ? (
                 <span className="text-sm text-bloomora-text-muted">
                   {card.pronunciation}
                 </span>
-                <span
-                  role="presentation"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    speak();
-                  }}
-                  onKeyDown={(e) => e.stopPropagation()}
-                  className={cn(
-                    "inline-flex size-8 items-center justify-center rounded-full transition",
-                    theme.speakerClass,
-                  )}
-                >
-                  <SpeakerIcon />
-                </span>
-              </div>
-            ) : null}
+              ) : null}
+              <span
+                role="button"
+                aria-label="Escuchar pronunciación"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  speak();
+                }}
+                onKeyDown={(e) => e.stopPropagation()}
+                className={cn(
+                  "inline-flex size-8 items-center justify-center rounded-full transition",
+                  theme.speakerClass,
+                )}
+              >
+                <SpeakerIcon />
+              </span>
+            </div>
             {!isGrammar && card.shortMeaning ? (
               <div className="mt-3 w-full max-w-md">
                 <p className="text-[10px] font-bold uppercase tracking-wide text-bloomora-violet/80">
