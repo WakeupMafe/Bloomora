@@ -23,6 +23,8 @@ import {
   type ListActionId,
 } from '@/features/lists/ListActionsSheet'
 import { ListItemAgendaMenu } from '@/features/lists/ListItemAgendaMenu'
+import { AgendaTaskSubsteps } from '@/features/dashboard/AgendaTaskSubsteps'
+import type { AgendaSubtask } from '@/data/dashboardMock'
 import {
   clearListEmoji,
   getListEmoji,
@@ -242,6 +244,7 @@ export function ListsPage() {
     clearCompleted,
     markManyDone,
     removeMany,
+    setItemSubtasks,
   } = useListItemsMutations(cedula, selectedId)
 
   const pendingUndoRef = useRef<PendingUndo | null>(null)
@@ -1031,7 +1034,7 @@ export function ListsPage() {
                             swipeEnabled={!isDesktop && !multiSelectMode}
                             swipeOpen={openSwipeId === it.id}
                             onSwipeOpenChange={handleSwipeOpenChange}
-                            showAgenda={isWide && !multiSelectMode}
+                            showAgenda={!multiSelectMode}
                             showHoverActions={isDesktop && !multiSelectMode}
                             onSelectToggle={() => toggleSelectedItem(it.id)}
                             onActivateMultiSelect={() => {
@@ -1047,6 +1050,9 @@ export function ListsPage() {
                               renameItem.mutate({ id: it.id, title })
                             }
                             onDelete={() => scheduleUndoRemove(it)}
+                            onSubtasksChange={(subtasks) =>
+                              setItemSubtasks.mutate({ id: it.id, subtasks })
+                            }
                           />
                         ))}
                       </ItemSection>
@@ -1078,7 +1084,7 @@ export function ListsPage() {
                             swipeEnabled={!isDesktop && !multiSelectMode}
                             swipeOpen={openSwipeId === it.id}
                             onSwipeOpenChange={handleSwipeOpenChange}
-                            showAgenda={isWide && !multiSelectMode}
+                            showAgenda={!multiSelectMode}
                             showHoverActions={isDesktop && !multiSelectMode}
                             onSelectToggle={() => toggleSelectedItem(it.id)}
                             onActivateMultiSelect={() => {
@@ -1094,6 +1100,9 @@ export function ListsPage() {
                               renameItem.mutate({ id: it.id, title })
                             }
                             onDelete={() => scheduleUndoRemove(it)}
+                            onSubtasksChange={(subtasks) =>
+                              setItemSubtasks.mutate({ id: it.id, subtasks })
+                            }
                           />
                         ))}
                       </ItemSection>
@@ -1439,6 +1448,7 @@ function ListItemRow({
   onToggle,
   onRename,
   onDelete,
+  onSubtasksChange,
 }: {
   cedula: string | null
   item: UiListItem
@@ -1454,6 +1464,7 @@ function ListItemRow({
   onToggle: (done: boolean) => void
   onRename: (title: string) => void
   onDelete: () => void
+  onSubtasksChange: (subtasks: AgendaSubtask[]) => void
 }) {
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState(item.title)
@@ -1747,6 +1758,7 @@ function ListItemRow({
                   cedula={cedula}
                   itemTitle={item.title}
                   itemDone={item.done}
+                  itemSubtasks={item.subtasks}
                   onTransferred={markAsTransferred}
                 />
               ) : null}
@@ -1755,6 +1767,48 @@ function ListItemRow({
           </>
         )}
       </div>
+      {!multiSelectMode && !editing ? (
+        <div
+          className="relative z-10 bg-[color:var(--bloomora-surface-1)] pt-[8px]"
+          onTouchStart={(e) => e.stopPropagation()}
+          onDoubleClick={(e) => e.stopPropagation()}
+        >
+          <AgendaTaskSubsteps
+            taskId={`list-item-${item.id}`}
+            subtasks={item.subtasks}
+            onAdd={(title) =>
+              onSubtasksChange([
+                ...item.subtasks,
+                { id: newListSubtaskId(), title, completed: false },
+              ])
+            }
+            onToggle={(subId, completed) =>
+              onSubtasksChange(
+                item.subtasks.map((s) =>
+                  s.id === subId ? { ...s, completed } : s,
+                ),
+              )
+            }
+            onRemove={(subId) =>
+              onSubtasksChange(item.subtasks.filter((s) => s.id !== subId))
+            }
+            onRename={(subId, title) =>
+              onSubtasksChange(
+                item.subtasks.map((s) =>
+                  s.id === subId ? { ...s, title } : s,
+                ),
+              )
+            }
+          />
+        </div>
+      ) : null}
     </li>
   )
+}
+
+function newListSubtaskId(): string {
+  if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) {
+    return crypto.randomUUID()
+  }
+  return `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
 }

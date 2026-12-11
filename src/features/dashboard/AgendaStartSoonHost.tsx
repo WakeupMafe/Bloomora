@@ -1,9 +1,43 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import type { AgendaTask } from '@/data/dashboardMock'
 import { useUserPhone } from '@/contexts/UserPhoneContext'
 import { useAgendaStartSoonAlerts } from '@/hooks/useAgendaStartSoonAlerts'
 import { useBloomoraAgenda } from '@/hooks/useBloomoraAgenda'
 import { useBloomoraProfile } from '@/hooks/useBloomoraProfile'
-import { formatMinutes12h, toDateKeyLocal } from '@/utils/agendaTime'
+import {
+  cancelPushGroup,
+  schedulePushGroup,
+  type PushItem,
+} from '@/lib/push/bloomoraPush'
+import {
+  addDaysToDateKey,
+  formatMinutes12h,
+  toDateKeyLocal,
+} from '@/utils/agendaTime'
+
+/** Convierte las tareas de un día en avisos push: inicio −2 min y fin de bloque. */
+function buildAgendaPushItems(dayKey: string, tasks: AgendaTask[]): PushItem[] {
+  const [y, m, d] = dayKey.split('-').map(Number)
+  const midnight = new Date(y, m - 1, d).getTime()
+  return tasks
+    .filter((t) => !t.completed)
+    .flatMap((t) => [
+      {
+        sendAt: midnight + (t.startMin - 2) * 60_000,
+        title: 'Bloomora · Agenda',
+        body: `En 2 minutos empieza «${t.title}» · ${formatMinutes12h(t.startMin)}`,
+        tag: `bloomora-agenda-start-${dayKey}-${t.id}`,
+        url: '/app/agenda',
+      },
+      {
+        sendAt: midnight + t.endMin * 60_000,
+        title: 'Bloomora · Agenda',
+        body: `Terminó el bloque «${t.title}» · ${formatMinutes12h(t.endMin)}`,
+        tag: `bloomora-agenda-end-${dayKey}-${t.id}`,
+        url: '/app/agenda',
+      },
+    ])
+}
 
 const AUTO_DISMISS_MS = 11_000
 
@@ -27,10 +61,59 @@ export function AgendaStartSoonHost() {
     }
   }, [])
 
-  const { data: tasks = [] } = useBloomoraAgenda(cedula, todayKey)
+  const todayQuery = useBloomoraAgenda(cedula, todayKey)
+  const tasks = todayQuery.data ?? []
+  const tomorrowKey = addDaysToDateKey(todayKey, 1)
+  const tomorrowQuery = useBloomoraAgenda(cedula, tomorrowKey)
   const { prompt, dismiss } = useAgendaStartSoonAlerts(todayKey, tasks, {
     enabled: notifyOn && !!cedula,
   })
+
+  // Web Push: avisos de agenda de hoy y mañana (llegan aunque la app esté cerrada).
+  const lastPushSigRef = useRef<string | null>(null)
+  const todayLoaded = todayQuery.isSuccess
+  const tomorrowLoaded = tomorrowQuery.isSuccess
+  const tomorrowTasks = tomorrowQuery.data
+  useEffect(() => {
+    if (!cedula) return
+    if (!notifyOn) {
+      if (lastPushSigRef.current !== 'off') {
+        lastPushSigRef.current = 'off'
+        void cancelPushGroup('agenda')
+      }
+      return
+    }
+    // No reprogramar con datos a medio cargar (evita borrar avisos ya guardados).
+    if (!todayLoaded || !tomorrowLoaded) return
+    const items = [
+      ...buildAgendaPushItems(todayKey, tasks),
+      ...buildAgendaPushItems(tomorrowKey, tomorrowTasks ?? []),
+    ]
+    const sig = JSON.stringify(
+      items.map((i) => [i.sendAt, i.body, i.tag]).sort(),
+    )
+    if (sig === lastPushSigRef.current) return
+    lastPushSigRef.current = sig
+    void schedulePushGroup('agenda', items)
+  }, [
+    cedula,
+    notifyOn,
+    todayKey,
+    tomorrowKey,
+    tasks,
+    tomorrowTasks,
+    todayLoaded,
+    tomorrowLoaded,
+  ])
+
+  // Al volver a la app, reintentar la programación (p. ej. si se dio permiso después).
+  useEffect(() => {
+    const onVis = () => {
+      if (document.visibilityState === 'visible') lastPushSigRef.current = null
+    }
+    document.addEventListener('visibilitychange', onVis)
+    return () => document.removeEventListener('visibilitychange', onVis)
+  }, [])
 
   const [progressKey, setProgressKey] = useState(0)
   useEffect(() => {

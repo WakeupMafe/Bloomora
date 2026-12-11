@@ -9,19 +9,42 @@ import {
   markListItemsDone,
   reinsertListItem,
   updateListItem,
+  updateListItemSubtasks,
   updateListTitle,
   type ListItemRow,
 } from '@/services/supabase/listsRepo'
 import { requireSupabase } from '@/services/supabase/typedClient'
+import type { AgendaSubtask } from '@/data/dashboardMock'
 
 export type UiListItem = {
   id: string
   title: string
   done: boolean
+  subtasks: AgendaSubtask[]
+}
+
+function parseSubtasks(raw: unknown): AgendaSubtask[] {
+  if (!Array.isArray(raw)) return []
+  return raw
+    .filter(
+      (s): s is { id?: unknown; title?: unknown; completed?: unknown } =>
+        Boolean(s) && typeof s === 'object',
+    )
+    .map((s, i) => ({
+      id: typeof s.id === 'string' && s.id ? s.id : `s${i}`,
+      title: typeof s.title === 'string' ? s.title : '',
+      completed: Boolean(s.completed),
+    }))
+    .filter((s) => s.title.trim() !== '')
 }
 
 function rowToUi(r: ListItemRow): UiListItem {
-  return { id: String(r.id), title: r.title, done: r.done }
+  return {
+    id: String(r.id),
+    title: r.title,
+    done: r.done,
+    subtasks: parseSubtasks(r.subtasks),
+  }
 }
 
 export function useBloomoraListItems(cedula: string | null, listId: string | null) {
@@ -126,6 +149,30 @@ export function useListItemsMutations(cedula: string | null, listId: string | nu
     onSuccess: inv,
   })
 
+  const setItemSubtasks = useMutation({
+    mutationFn: async (vars: { id: string; subtasks: AgendaSubtask[] }) => {
+      await updateListItemSubtasks(
+        requireSupabase(),
+        Number(vars.id),
+        vars.subtasks,
+      )
+    },
+    onMutate: async (vars) => {
+      await qc.cancelQueries({ queryKey: key })
+      const prev = qc.getQueryData<UiListItem[]>(key)
+      qc.setQueryData<UiListItem[]>(key, (old) =>
+        (old ?? []).map((it) =>
+          it.id === vars.id ? { ...it, subtasks: vars.subtasks } : it,
+        ),
+      )
+      return { prev }
+    },
+    onError: (_err, _vars, ctx) => {
+      if (ctx?.prev) qc.setQueryData(key, ctx.prev)
+    },
+    onSettled: inv,
+  })
+
   return {
     addItem,
     toggleItem,
@@ -135,6 +182,7 @@ export function useListItemsMutations(cedula: string | null, listId: string | nu
     markManyDone,
     removeMany,
     restoreItem,
+    setItemSubtasks,
   }
 }
 

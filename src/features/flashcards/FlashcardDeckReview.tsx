@@ -164,14 +164,14 @@ export function FlashcardDeckReview({
           <button
             type="button"
             onClick={onClose}
-            className="shrink-0 rounded-full bg-white/95 px-4 py-2 text-sm font-bold text-bloomora-deep shadow-md transition hover:bg-white"
+            className="shrink-0 rounded-full bg-[color:var(--bloomora-surface-1)] px-4 py-2 text-sm font-bold text-[color:var(--bloomora-text)] shadow-md ring-1 ring-[color:var(--bloomora-border)] transition hover:bg-[color:var(--bloomora-surface-2)]"
           >
             Cerrar
           </button>
         </div>
 
         {showSummary ? (
-          <div className="w-full max-w-md rounded-[1.35rem] bg-white px-6 py-8 text-center shadow-[0_12px_40px_-8px_rgba(91,74,140,0.22)] ring-1 ring-[#F0E4E8]">
+          <div className="w-full max-w-md rounded-[1.35rem] bg-[color:var(--bloomora-surface-1)] px-6 py-8 text-center text-[color:var(--bloomora-text)] shadow-[0_12px_40px_-8px_rgba(91,74,140,0.22)] ring-1 ring-[color:var(--bloomora-border)]">
             <h3 className="text-xl font-bold text-bloomora-deep">
               Repaso terminado
             </h3>
@@ -196,7 +196,7 @@ export function FlashcardDeckReview({
                 <button
                   type="button"
                   onClick={clear}
-                  className="inline-flex w-full items-center justify-center rounded-full bg-white px-4 py-2.5 text-sm font-semibold text-bloomora-violet ring-1 ring-bloomora-violet/25 transition hover:bg-[#F7F2F4]"
+                  className="inline-flex w-full items-center justify-center rounded-full bg-[color:var(--bloomora-surface-1)] px-4 py-2.5 text-sm font-semibold text-[color:var(--bloomora-accent)] ring-1 ring-[color:var(--bloomora-border)] transition hover:bg-[color:var(--bloomora-surface-2)]"
                 >
                   Quitar todas las marcas
                 </button>
@@ -204,7 +204,7 @@ export function FlashcardDeckReview({
               <button
                 type="button"
                 onClick={onClose}
-                className="inline-flex w-full items-center justify-center rounded-full bg-[#F7F2F4] px-4 py-2.5 text-sm font-semibold text-bloomora-deep transition hover:bg-[#FBE3EA]"
+                className="inline-flex w-full items-center justify-center rounded-full bg-[color:var(--bloomora-surface-3)] px-4 py-2.5 text-sm font-semibold text-[color:var(--bloomora-text)] transition hover:bg-[color:var(--bloomora-surface-2)]"
               >
                 Cerrar
               </button>
@@ -218,7 +218,7 @@ export function FlashcardDeckReview({
                 onClick={goPrev}
                 disabled={index === 0}
                 className={cn(
-                  "flex size-11 shrink-0 items-center justify-center rounded-full bg-white/95 text-bloomora-violet shadow-lg transition",
+                  "flex size-11 shrink-0 items-center justify-center rounded-full bg-[color:var(--bloomora-surface-1)] text-[color:var(--bloomora-accent)] shadow-lg ring-1 ring-[color:var(--bloomora-border)] transition",
                   "hover:scale-105 disabled:pointer-events-none disabled:opacity-35",
                 )}
                 aria-label="Carta anterior"
@@ -233,7 +233,7 @@ export function FlashcardDeckReview({
                     <div
                       key={`stack-${layer}`}
                       aria-hidden
-                      className="pointer-events-none absolute inset-x-2 rounded-[1.35rem] bg-white ring-1 ring-bloomora-line/15"
+                      className="pointer-events-none absolute inset-x-2 rounded-[1.35rem] bg-[color:var(--bloomora-surface-1)] ring-1 ring-[color:var(--bloomora-border)]"
                       style={{
                         top: `${layer * 10}px`,
                         bottom: `${-layer * 6}px`,
@@ -265,7 +265,7 @@ export function FlashcardDeckReview({
                 type="button"
                 onClick={goNext}
                 className={cn(
-                  "flex size-11 shrink-0 items-center justify-center rounded-full bg-white/95 text-bloomora-violet shadow-lg transition",
+                  "flex size-11 shrink-0 items-center justify-center rounded-full bg-[color:var(--bloomora-surface-1)] text-[color:var(--bloomora-accent)] shadow-lg ring-1 ring-[color:var(--bloomora-border)] transition",
                   "hover:scale-105",
                 )}
                 aria-label={
@@ -291,7 +291,7 @@ export function FlashcardDeckReview({
                 "mt-3 inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-bold shadow-md transition",
                 card && isMarked(card.id)
                   ? "bg-[#D67A93] text-white"
-                  : "bg-white/95 text-bloomora-deep",
+                  : "bg-[color:var(--bloomora-surface-1)] text-[color:var(--bloomora-text)] ring-1 ring-[color:var(--bloomora-border)]",
               )}
             >
               <span
@@ -300,7 +300,7 @@ export function FlashcardDeckReview({
                   "flex size-5 items-center justify-center rounded-md text-xs",
                   card && isMarked(card.id)
                     ? "bg-white/20"
-                    : "bg-[#F7F2F4] ring-1 ring-[#F0E4E8]",
+                    : "bg-[color:var(--bloomora-surface-3)] ring-1 ring-[color:var(--bloomora-border)]",
                 )}
               >
                 {card && isMarked(card.id) ? "✓" : ""}

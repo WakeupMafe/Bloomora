@@ -12,6 +12,9 @@ type AgendaTaskRowProps = {
   onDelete?: () => void;
   /** Abre el modal de cuenta atrás del bloque (duración = fin − inicio). */
   onOpenBlockCountdown?: () => void;
+  /** Subtareas completadas / total (chip n/total junto al título). */
+  subtasksDone?: number;
+  subtasksTotal?: number;
 };
 
 export function AgendaTaskRow({
@@ -23,6 +26,8 @@ export function AgendaTaskRow({
   onEdit,
   onDelete,
   onOpenBlockCountdown,
+  subtasksDone,
+  subtasksTotal,
 }: AgendaTaskRowProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const hasActions = Boolean(onOpenBlockCountdown || onEdit || onDelete);
@@ -77,6 +82,14 @@ export function AgendaTaskRow({
             )}
           >
             {title}
+            {subtasksTotal ? (
+              <span
+                className="ml-[8px] inline-flex items-center rounded-full bg-[color:var(--bloomora-surface-3)] px-[8px] py-px align-middle text-[0.6875rem] font-bold tabular-nums text-[color:var(--bloomora-accent)]"
+                aria-label={`${subtasksDone ?? 0} de ${subtasksTotal} subtareas`}
+              >
+                {subtasksDone ?? 0}/{subtasksTotal}
+              </span>
+            ) : null}
           </p>
           <p
             className={cn(

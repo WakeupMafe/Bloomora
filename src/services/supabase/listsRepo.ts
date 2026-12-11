@@ -10,12 +10,20 @@ export type ListRow = {
   updated_at: string
 }
 
+export type ListItemSubtaskJson = {
+  id: string
+  title: string
+  completed: boolean
+}
+
 export type ListItemRow = {
   id: number
   list_id: number
   title: string
   done: boolean
   sort_order: number
+  /** Columna jsonb `list_items.subtasks` (array). */
+  subtasks?: ListItemSubtaskJson[] | null
 }
 
 export async function listLists(
@@ -121,6 +129,18 @@ export async function deleteListItem(sb: SupabaseClient, itemId: number) {
   if (error) throw error
 }
 
+export async function updateListItemSubtasks(
+  sb: SupabaseClient,
+  itemId: number,
+  subtasks: ListItemSubtaskJson[],
+) {
+  const { error } = await sb
+    .from('list_items')
+    .update({ subtasks })
+    .eq('id', itemId)
+  if (error) throw error
+}
+
 export type ListItemStats = { done: number; total: number }
 
 /** Conteos done/total por lista (sin cambiar schema). */
@@ -195,6 +215,7 @@ export async function duplicateList(
       title: it.title,
       done: it.done,
       sort_order: it.sort_order,
+      subtasks: it.subtasks ?? [],
     })),
   )
   if (error) throw error

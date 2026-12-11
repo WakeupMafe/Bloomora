@@ -41,20 +41,20 @@ export function VerbFormsDisplay({
         className,
       )}
     >
-      <div className="flex flex-col divide-y divide-white/50">
+      <div className="flex flex-col divide-y divide-[color:var(--bloomora-border)]">
         {items.map(({ label, value }) => (
           <div
             key={label}
             className="grid grid-cols-[4.75rem_minmax(0,auto)] items-baseline gap-x-2 py-2.5 sm:grid-cols-[5.25rem_minmax(0,auto)] sm:gap-x-2.5 sm:py-3"
           >
-            <span className="text-[10px] font-bold tracking-wider text-[#a78bfa]">
+            <span className="text-[10px] font-bold tracking-wider text-[color:var(--bloomora-accent)]">
               {label}
             </span>
             <span
               className={cn(
                 'text-left text-xs font-bold leading-snug sm:text-sm',
                 'hyphens-none [overflow-wrap:normal] [word-break:normal]',
-                valueClassName ?? 'text-[#5b21b6]',
+                valueClassName ?? 'text-[color:var(--bloomora-text)]',
               )}
             >
               {value ? capitalizeFirstLetter(value) : '—'}

@@ -125,7 +125,7 @@ export function EnglishFlashcardForm({
   return (
     <form
       onSubmit={handleSubmit}
-      className="rounded-[20px] bg-white/80 p-5 ring-1 ring-bloomora-line/35 shadow-[0_8px_28px_-10px_rgba(91,74,140,0.15)] sm:p-6"
+      className="rounded-[20px] bg-[color:var(--bloomora-surface-1)] p-5 ring-1 ring-[color:var(--bloomora-border)] shadow-[0_8px_28px_-10px_rgba(91,74,140,0.15)] sm:p-6"
     >
       <h2 className="text-lg font-bold text-bloomora-deep">
         {editing

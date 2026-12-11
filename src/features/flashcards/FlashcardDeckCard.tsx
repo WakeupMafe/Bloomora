@@ -63,7 +63,7 @@ export function FlashcardDeckCard({
       }
     >
       <div className="flashcard-deck-flip-inner h-full w-full">
-        <div className="flashcard-deck-face absolute inset-0 flex flex-col overflow-hidden rounded-[1.35rem] bg-white shadow-[0_12px_40px_-8px_rgba(91,74,140,0.22)] ring-1 ring-bloomora-line/20">
+        <div className="flashcard-deck-face absolute inset-0 flex flex-col overflow-hidden rounded-[1.35rem] bg-[color:var(--bloomora-surface-1)] text-[color:var(--bloomora-text)] shadow-[0_12px_40px_-8px_rgba(91,74,140,0.22)] ring-1 ring-[color:var(--bloomora-border)]">
           <FlashcardImageFrame
             src={card.imageUrl}
             size="deck"
@@ -137,7 +137,7 @@ export function FlashcardDeckCard({
           </div>
         </div>
 
-        <div className="flashcard-deck-face flashcard-deck-face--back absolute inset-0 flex flex-col overflow-hidden rounded-[1.35rem] bg-white shadow-[0_12px_40px_-8px_rgba(91,74,140,0.22)] ring-1 ring-bloomora-line/20">
+        <div className="flashcard-deck-face flashcard-deck-face--back absolute inset-0 flex flex-col overflow-hidden rounded-[1.35rem] bg-[color:var(--bloomora-surface-1)] text-[color:var(--bloomora-text)] shadow-[0_12px_40px_-8px_rgba(91,74,140,0.22)] ring-1 ring-[color:var(--bloomora-border)]">
           <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-5 py-5">
             <div
               className={cn(
@@ -173,7 +173,7 @@ export function FlashcardDeckCard({
                     theme.verbBoxClass,
                   )}
                 >
-                  <p className="text-[10px] font-bold uppercase tracking-wide text-[#c2410c]/90">
+                  <p className="text-[10px] font-bold uppercase tracking-wide text-[color:var(--bloomora-accent)]">
                     Explicación
                   </p>
                   <FlashcardRichTextContent

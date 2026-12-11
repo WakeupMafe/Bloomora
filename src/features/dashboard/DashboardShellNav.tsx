@@ -288,17 +288,29 @@ export function DashboardShellNav() {
                 to={item.to}
                 end={item.match === 'hoy'}
                 className={cn(
-                  'flex min-h-12 min-w-[4rem] flex-1 flex-col items-center justify-center gap-0.5 text-[0.75rem] font-bold transition',
+                  'group flex min-h-12 min-w-[4rem] flex-1 flex-col items-center justify-center px-0.5 text-[0.75rem] font-bold outline-none',
                   isOn
-                    ? 'text-bloomora-rose-deep'
+                    ? 'text-bloomora-deep'
                     : 'text-bloomora-text-muted',
                 )}
                 aria-current={isOn ? 'page' : undefined}
               >
-                <span className="text-[1.375rem] leading-none" aria-hidden>
-                  {TAB_ICONS[item.match]}
+                <span
+                  className={cn(
+                    'flex max-w-full flex-col items-center justify-center gap-0.5 rounded-pill px-2.5 py-1.5 origin-center transition-[transform,background-color,color,box-shadow] duration-200 ease-out',
+                    'group-hover:scale-[1.06] group-active:scale-[0.94]',
+                    'motion-reduce:transition-none motion-reduce:group-hover:scale-100 motion-reduce:group-active:scale-100',
+                    'group-focus-visible:outline group-focus-visible:outline-2 group-focus-visible:outline-offset-2 group-focus-visible:outline-bloomora-lilac',
+                    isOn
+                      ? 'bg-bloomora-lavender-100 text-bloomora-deep shadow-[inset_0_0_0_1px_var(--color-bloomora-line)]'
+                      : 'bg-transparent group-hover:bg-bloomora-lavender-50 group-hover:text-bloomora-deep group-active:bg-bloomora-lavender-100 group-active:text-bloomora-deep',
+                  )}
+                >
+                  <span className="text-[1.375rem] leading-none" aria-hidden>
+                    {TAB_ICONS[item.match]}
+                  </span>
+                  {item.label}
                 </span>
-                {item.label}
               </NavLink>
             )
           })}

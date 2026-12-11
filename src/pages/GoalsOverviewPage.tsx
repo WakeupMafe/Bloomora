@@ -21,7 +21,7 @@ import {
   useUpdateGoalTrackerColorMutation,
 } from '@/hooks/useBloomoraGoals'
 
-type GoalsViewMode = 'lista' | 'tablero' | 'calendario'
+type GoalsViewMode = 'tablero' | 'calendario'
 
 function statusClasses(status: MockGoalRow['estado']) {
   if (status === 'Completada')
@@ -145,9 +145,9 @@ export function GoalsOverviewPage() {
 
       <nav
         aria-label="Vista de metas"
-        className="grid grid-cols-3 gap-1 rounded-full bg-[color:var(--bloomora-surface-2)] p-1 ring-1 ring-[color:var(--bloomora-border)]"
+        className="grid grid-cols-2 gap-1 rounded-full bg-[color:var(--bloomora-surface-2)] p-1 ring-1 ring-[color:var(--bloomora-border)]"
       >
-        {(['lista', 'tablero', 'calendario'] as const).map((mode) => (
+        {(['tablero', 'calendario'] as const).map((mode) => (
           <button
             key={mode}
             type="button"
@@ -199,49 +199,6 @@ export function GoalsOverviewPage() {
             </div>
           </section>
         ) : null}
-        {!isLoading && viewMode === 'lista' ? (
-          <div className="space-y-3">
-            {goals.map((goal) => (
-              <article
-                key={goal.id}
-                className="rounded-[18px] bg-[color:var(--bloomora-surface-1)] p-4 shadow-bloomora-card ring-1 ring-[color:var(--bloomora-border)]"
-              >
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div>
-                    <h2 className="text-lg font-bold text-[color:var(--bloomora-text)]">{goal.title}</h2>
-                    <p className="mt-1 text-sm text-[color:var(--bloomora-text-muted)]">{goal.categoria}</p>
-                    <p className="mt-1 text-sm font-semibold text-[color:var(--bloomora-text)]">
-                      {(daysByGoalId.get(goal.id) ?? []).length} / {goal.objetivo} días
-                    </p>
-                    <p className="mt-1 text-xs font-medium text-[color:var(--bloomora-accent)]">
-                      🔥 {goal.streak} {goal.streak === 1 ? 'dia seguido' : 'dias seguidos'}
-                    </p>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <GoalPriorityPicker
-                      value={goal.prioridad}
-                      onChange={(p) => handlePriorityChange(goal.id, p)}
-                      disabled={
-                        updateGoalFieldsMut.isPending &&
-                        updateGoalFieldsMut.variables?.goalId === goal.id
-                      }
-                    />
-                    <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ${statusClasses(goal.estado)}`}>
-                      {goal.estado}
-                    </span>
-                    <Link
-                      to={`/app/goals/${goal.id}/tracker`}
-                      className={openMetaPill}
-                    >
-                      Ver detalle →
-                    </Link>
-                  </div>
-                </div>
-              </article>
-            ))}
-          </div>
-        ) : null}
-
         {!isLoading && viewMode === 'tablero' ? (
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
             {goals.map((goal) => (

@@ -68,7 +68,7 @@ export const EnglishFlashcardCard = memo(function EnglishFlashcardCard({
   const exampleBlock = card.exampleEnglish || card.exampleSpanish;
 
   return (
-    <article className="flex flex-col rounded-[1.35rem] bg-white shadow-[0_4px_24px_-4px_rgba(91,74,140,0.12)] ring-1 ring-bloomora-line/15 transition hover:shadow-[0_8px_32px_-6px_rgba(91,74,140,0.16)]">
+    <article className="flex flex-col rounded-[1.35rem] bg-[color:var(--bloomora-surface-1)] text-[color:var(--bloomora-text)] shadow-[0_4px_24px_-4px_rgba(91,74,140,0.12)] ring-1 ring-[color:var(--bloomora-border)] transition hover:shadow-[0_8px_32px_-6px_rgba(91,74,140,0.16)]">
       <FlashcardImageFrame
         src={card.imageUrl}
         size="list"
@@ -82,7 +82,7 @@ export const EnglishFlashcardCard = memo(function EnglishFlashcardCard({
               onToggleFavorite();
             }}
             className={cn(
-              "absolute right-3 top-3 flex size-9 items-center justify-center rounded-full bg-white/95 shadow-md ring-1 ring-black/5 transition hover:scale-105",
+              "absolute right-3 top-3 flex size-9 items-center justify-center rounded-full bg-[color:var(--bloomora-surface-1)] shadow-md ring-1 ring-[color:var(--bloomora-border)] transition hover:scale-105",
               isFavorite ? "text-red-500" : "text-red-400",
             )}
             aria-label={isFavorite ? "Quitar de favoritos" : "Marcar favorito"}
@@ -182,7 +182,7 @@ export const EnglishFlashcardCard = memo(function EnglishFlashcardCard({
               theme.verbBoxClass,
             )}
           >
-            <p className="text-[10px] font-bold uppercase tracking-wide text-[#c2410c]/90">
+            <p className="text-[10px] font-bold uppercase tracking-wide text-[color:var(--bloomora-accent)]">
               Explicación
             </p>
             <FlashcardRichTextContent
@@ -273,7 +273,7 @@ export const EnglishFlashcardCard = memo(function EnglishFlashcardCard({
                 e.stopPropagation();
                 onDelete();
               }}
-              className="flex size-9 items-center justify-center rounded-full bg-[#fce7f3] text-red-500 transition hover:scale-105 hover:bg-[#fbcfe8]/90"
+              className="flex size-9 items-center justify-center rounded-full bg-[color:var(--bloomora-surface-3)] text-red-500 transition hover:scale-105 hover:bg-[color:var(--bloomora-surface-2)]"
               aria-label="Eliminar"
             >
               <TrashIcon />

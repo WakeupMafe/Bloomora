@@ -4,6 +4,7 @@ import {
   insertAgendaSubtask,
   insertAgendaTask,
   listAgendaTasks,
+  setAgendaSubtaskCompleted,
 } from '@/services/supabase/agendaRepo'
 import { requireExistingProfileByCedula } from '@/services/supabase/profilesRepo'
 import { requireSupabase } from '@/services/supabase/typedClient'
@@ -41,7 +42,11 @@ export function useListItemAgendaMutations(cedula: string | null) {
   }
 
   const createTaskFromListItem = useMutation({
-    mutationFn: async (vars: { dayKey: string; title: string }) => {
+    mutationFn: async (vars: {
+      dayKey: string
+      title: string
+      subtasks?: { title: string; completed: boolean }[]
+    }) => {
       if (!cedula) throw new Error('Sin sesión')
       const sb = requireSupabase()
       await requireExistingProfileByCedula(sb, cedula)
@@ -54,6 +59,14 @@ export function useListItemAgendaMutations(cedula: string | null) {
         start_min: startMin,
         end_min: endMin,
       })
+      for (const sub of vars.subtasks ?? []) {
+        const subTitle = sub.title.trim()
+        if (!subTitle) continue
+        const subId = await insertAgendaSubtask(sb, cedula, id, subTitle)
+        if (sub.completed) {
+          await setAgendaSubtaskCompleted(sb, cedula, subId, true)
+        }
+      }
       return { id, dayKey: vars.dayKey }
     },
     onSuccess: () => {

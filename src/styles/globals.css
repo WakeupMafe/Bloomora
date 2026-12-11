@@ -542,15 +542,15 @@
   }
 
   .bloomora-substeps-ratio--pending {
-    color: #fda4af;
+    color: var(--bloomora-text-muted);
   }
 
   .bloomora-substeps-ratio--progress {
-    color: #93c5fd;
+    color: var(--bloomora-accent);
   }
 
   .bloomora-substeps-ratio--done {
-    color: #9ca3af;
+    color: var(--bloomora-success);
   }
 
   /* Chip minimizado del contador (móvil): más grande y con estilo por tema */
@@ -698,18 +698,7 @@
     color: var(--bloomora-text);
   }
 
-  html[data-bloomora-mode='dark'] .bloomora-substeps-ratio--pending {
-    color: var(--bloomora-text);
-    font-weight: 800;
-  }
-
-  html[data-bloomora-mode='dark'] .bloomora-substeps-ratio--progress {
-    color: #fb923c;
-  }
-
-  html[data-bloomora-mode='dark'] .bloomora-substeps-ratio--done {
-    color: var(--bloomora-accent);
-  }
+  /* Ratio de subtareas: usa tokens del tema (ver .bloomora-substeps-ratio--*). */
 
   html[data-bloomora-mode='dark'] .bloomora-mobile-countdown-chip {
     background-color: var(--bloomora-surface-3);

@@ -32,6 +32,8 @@ type ListItemAgendaMenuProps = {
   cedula: string | null
   itemTitle: string
   itemDone: boolean
+  /** Subtareas del ítem: se copian a la tarea nueva al "Crear como tarea". */
+  itemSubtasks?: { title: string; completed: boolean }[]
   onTransferred: () => void
 }
 
@@ -39,6 +41,7 @@ export function ListItemAgendaMenu({
   cedula,
   itemTitle,
   itemDone,
+  itemSubtasks,
   onTransferred,
 }: ListItemAgendaMenuProps) {
   const uid = useId().replace(/:/g, '')
@@ -131,7 +134,7 @@ export function ListItemAgendaMenu({
 
   const handleCreateTask = (dayKey: string, label: string) => {
     createTaskFromListItem.mutate(
-      { dayKey, title: trimmed },
+      { dayKey, title: trimmed, subtasks: itemSubtasks ?? [] },
       {
         onSuccess: () => {
           if (!itemDone) onTransferred()
@@ -155,11 +158,11 @@ export function ListItemAgendaMenu({
       {
         onSuccess: () => {
           if (!itemDone) onTransferred()
-          showToast('Genial! Agregaste este item como paso.')
+          showToast('¡Genial! Agregaste este ítem como subtarea.')
           closeSubtaskModal()
         },
         onError: (e) => {
-          showToast(e instanceof Error ? e.message : 'No se pudo agregar el paso.')
+          showToast(e instanceof Error ? e.message : 'No se pudo agregar la subtarea.')
         },
       },
     )
@@ -233,7 +236,7 @@ export function ListItemAgendaMenu({
             className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm font-semibold text-bloomora-deep transition hover:bg-[color:var(--bloomora-surface-3)]"
             onClick={openSubtaskModal}
           >
-            Crear como paso
+            Crear como subtarea
           </button>
         </div>
       </>,
@@ -366,7 +369,7 @@ export function ListItemAgendaMenu({
             </h2>
             <p className="mt-1 text-sm text-bloomora-text-muted">
               Elige una tarea de hoy o de los dos días siguientes. El texto del
-              ítem se añadirá como paso.
+              ítem se añadirá como subtarea.
             </p>
           </div>
           <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain pr-1">

@@ -15,6 +15,7 @@ import {
   useUpdateProfileMutation,
 } from '@/hooks/useBloomoraProfile'
 import { isValidCedula, normalizeCedula } from '@/lib/cedula'
+import { enableBloomoraPush } from '@/lib/push/bloomoraPush'
 import {
   FONT_SCALE_OPTIONS,
   applyFontScale,
@@ -526,7 +527,7 @@ export function EditProfilePage() {
                   <button
                     type="button"
                     className="mt-3 text-left text-xs font-semibold text-bloomora-violet underline-offset-2 hover:underline"
-                    onClick={() => void Notification.requestPermission()}
+                    onClick={() => void enableBloomoraPush()}
                   >
                     Permitir notificaciones del navegador en este dispositivo
                   </button>

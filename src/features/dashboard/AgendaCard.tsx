@@ -599,6 +599,8 @@ export function AgendaCard({ className }: AgendaCardProps) {
                     startLabel={formatMinutes12h(task.startMin)}
                     endLabel={formatMinutes12h(task.endMin)}
                     completed={task.completed}
+                    subtasksDone={task.subtasks.filter((s) => s.completed).length}
+                    subtasksTotal={task.subtasks.length}
                     onToggle={() =>
                       toggle.mutate({
                         id: task.id,
@@ -729,12 +731,12 @@ export function AgendaCard({ className }: AgendaCardProps) {
                       addSubtask.mutate(
                         { taskId: task.id, title },
                         {
-                          onSuccess: () => showToast("Paso añadido"),
+                          onSuccess: () => showToast("Subtarea añadida"),
                           onError: (err) =>
                             showToast(
                               err instanceof Error
                                 ? err.message
-                                : "No se pudo añadir el paso.",
+                                : "No se pudo añadir la subtarea.",
                             ),
                         },
                       )
@@ -746,12 +748,12 @@ export function AgendaCard({ className }: AgendaCardProps) {
                       removeSubtask.mutate(
                         { subtaskId },
                         {
-                          onSuccess: () => showToast("Paso quitado"),
+                          onSuccess: () => showToast("Subtarea quitada"),
                           onError: (err) =>
                             showToast(
                               err instanceof Error
                                 ? err.message
-                                : "No se pudo quitar el paso.",
+                                : "No se pudo quitar la subtarea.",
                             ),
                         },
                       )
@@ -759,12 +761,12 @@ export function AgendaCard({ className }: AgendaCardProps) {
                     onRename={async (subtaskId, title) => {
                       try {
                         await renameSubtask.mutateAsync({ subtaskId, title });
-                        showToast("Paso actualizado");
+                        showToast("Subtarea actualizada");
                       } catch (err) {
                         showToast(
                           err instanceof Error
                             ? err.message
-                            : "No se pudo guardar el paso.",
+                            : "No se pudo guardar la subtarea.",
                         );
                         throw err;
                       }

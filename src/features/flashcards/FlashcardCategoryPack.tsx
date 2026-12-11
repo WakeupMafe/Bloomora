@@ -3,7 +3,6 @@ import { BloomoraImage } from "@/components/ui/BloomoraImage";
 import { EnglishFlashcardCard } from "@/features/flashcards/EnglishFlashcardCard";
 import { getCategoryTheme } from "@/features/flashcards/flashcardCategoryTheme";
 import { ChevronDownIcon } from "@/features/flashcards/FlashcardIcons";
-import { FLASHCARD_NO_IMAGE_SURFACE } from "@/features/flashcards/FlashcardImageFrame";
 import { hasRealFlashcardImage } from "@/features/flashcards/flashcardQuickMode";
 import type { CategoryPack } from "@/features/flashcards/groupFlashcardsByCategory";
 import { primaryEnglishDisplay } from "@/features/flashcards/verbFormsCodec";
@@ -59,7 +58,7 @@ export const FlashcardCategoryPack = memo(function FlashcardCategoryPack({
     <li className="min-w-0 list-none">
       <article
         className={cn(
-          "overflow-hidden rounded-[1.35rem] bg-white shadow-[0_4px_24px_-4px_rgba(91,74,140,0.12)] ring-1 ring-bloomora-line/15 transition-shadow",
+          "overflow-hidden rounded-[1.35rem] bg-[color:var(--bloomora-surface-1)] text-[color:var(--bloomora-text)] shadow-[0_4px_24px_-4px_rgba(91,74,140,0.12)] ring-1 ring-[color:var(--bloomora-border)] transition-shadow",
           expanded && "shadow-[0_8px_32px_-6px_rgba(91,74,140,0.16)]",
         )}
       >
@@ -67,7 +66,7 @@ export const FlashcardCategoryPack = memo(function FlashcardCategoryPack({
           type="button"
           onClick={onToggle}
           aria-expanded={expanded}
-          className="flex w-full items-center gap-4 p-4 text-left transition hover:bg-bloomora-lavender-50/30 sm:gap-5 sm:p-5"
+          className="flex w-full items-center gap-4 p-4 text-left transition hover:bg-[color:var(--bloomora-surface-2)] sm:gap-5 sm:p-5"
         >
           <div className="flex shrink-0 items-center">
             <div className="flex -space-x-3">
@@ -75,10 +74,10 @@ export const FlashcardCategoryPack = memo(function FlashcardCategoryPack({
                 <div
                   key={card.id}
                   className={cn(
-                    "relative flex size-14 items-center justify-center overflow-hidden rounded-xl ring-2 ring-white sm:size-16",
+                    "relative flex size-14 items-center justify-center overflow-hidden rounded-xl ring-2 ring-[color:var(--bloomora-surface-1)] sm:size-16",
                     hasRealFlashcardImage(card.imageUrl)
-                      ? "bg-bloomora-lavender-50/90"
-                      : FLASHCARD_NO_IMAGE_SURFACE,
+                      ? "bg-[color:var(--bloomora-surface-3)]"
+                      : "bg-[color:var(--bloomora-surface-3)] ring-[color:var(--bloomora-border)]",
                   )}
                   style={{ zIndex: PREVIEW_IMAGES_MAX - i }}
                 >
@@ -112,7 +111,7 @@ export const FlashcardCategoryPack = memo(function FlashcardCategoryPack({
             >
               {pack.label}
             </h2>
-            <p className="mt-0.5 text-sm font-semibold text-bloomora-text-muted">
+            <p className="mt-0.5 text-sm font-semibold text-[color:var(--bloomora-text-muted)]">
               {wordCountLabel(pack.cards.length)}
             </p>
             <button
@@ -129,7 +128,7 @@ export const FlashcardCategoryPack = memo(function FlashcardCategoryPack({
               Modo mazo de cartas
             </button>
             {!expanded && previewWords ? (
-              <p className="mt-1.5 line-clamp-1 text-xs text-bloomora-text-muted/90">
+              <p className="mt-1.5 line-clamp-1 text-xs text-[color:var(--bloomora-text-muted)]">
                 {previewWords}
                 {pack.cards.length > 4 ? "…" : ""}
               </p>
@@ -145,7 +144,7 @@ export const FlashcardCategoryPack = memo(function FlashcardCategoryPack({
         </button>
 
         {expanded ? (
-          <div className="border-t border-bloomora-line/25 bg-[#faf8ff]/50 px-4 pb-5 pt-4 sm:px-5">
+          <div className="border-t border-[color:var(--bloomora-border)] bg-[color:var(--bloomora-surface-2)] px-4 pb-5 pt-4 sm:px-5">
             <ul className="flashcard-pack-grid grid list-none items-start gap-6 p-0 lg:grid-cols-2">
               {visibleCards.map((card) => (
                 <li

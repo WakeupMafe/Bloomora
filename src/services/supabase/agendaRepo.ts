@@ -320,7 +320,7 @@ export async function insertAgendaSubtask(
   title: string,
 ): Promise<number> {
   const trimmed = title.trim()
-  if (!trimmed) throw new Error('El paso no puede estar vacío.')
+  if (!trimmed) throw new Error('La subtarea no puede estar vacía.')
 
   const { data: maxRow, error: maxErr } = await sb
     .from('subtasks')
@@ -388,7 +388,7 @@ export async function updateAgendaSubtaskTitle(
   title: string,
 ) {
   const trimmed = title.trim()
-  if (!trimmed) throw new Error('El paso no puede estar vacío.')
+  if (!trimmed) throw new Error('La subtarea no puede estar vacía.')
 
   const { error } = await sb
     .from('subtasks')

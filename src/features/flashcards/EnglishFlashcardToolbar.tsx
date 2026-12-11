@@ -14,7 +14,7 @@ type EnglishFlashcardToolbarProps = {
 };
 
 const fieldClass =
-  "bloomora-form-input h-12 min-h-12 w-full max-w-full rounded-full border-0 bg-white pl-12 pr-4 text-sm font-medium text-[#3E2C41] shadow-[0_4px_18px_-10px_rgba(62,44,65,0.12)] ring-1 ring-[#F0E4E8] outline-none placeholder:text-[#8A7A8C]/80 focus:ring-2 focus:ring-[#FBE3EA]";
+  "bloomora-form-input h-12 min-h-12 w-full max-w-full rounded-full border-0 bg-[color:var(--bloomora-surface-1)] pl-12 pr-4 text-sm font-medium text-[color:var(--bloomora-text)] shadow-[0_4px_18px_-10px_rgba(62,44,65,0.12)] ring-1 ring-[color:var(--bloomora-border)] outline-none placeholder:text-[color:var(--bloomora-text-muted)] focus:ring-2 focus:ring-[color:var(--bloomora-focus)] [&>option]:bg-[color:var(--bloomora-surface-1)] [&>option]:text-[color:var(--bloomora-text)]";
 
 export function EnglishFlashcardToolbar({
   search,
@@ -25,7 +25,7 @@ export function EnglishFlashcardToolbar({
   return (
     <div className="grid w-full min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,16rem),1fr))] items-center gap-2">
       <div className="relative min-w-0">
-        <SearchIcon className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-[#8A7A8C]" />
+        <SearchIcon className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-[color:var(--bloomora-text-muted)]" />
         <input
           type="search"
           value={search}
@@ -37,7 +37,7 @@ export function EnglishFlashcardToolbar({
       </div>
 
       <div className="relative min-w-0">
-        <FilterIcon className="pointer-events-none absolute left-4 top-1/2 z-10 -translate-y-1/2 text-[#8A7A8C]" />
+        <FilterIcon className="pointer-events-none absolute left-4 top-1/2 z-10 -translate-y-1/2 text-[color:var(--bloomora-text-muted)]" />
         <select
           value={categoryFilter}
           onChange={(e) => onCategoryFilterChange(e.target.value)}
@@ -54,7 +54,7 @@ export function EnglishFlashcardToolbar({
             </option>
           ))}
         </select>
-        <ChevronDownIcon className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-[#8A7A8C]" />
+        <ChevronDownIcon className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-[color:var(--bloomora-text-muted)]" />
       </div>
     </div>
   );
