@@ -1,4 +1,8 @@
-import type { GoalCategoria, MeasureIconName } from '@/features/goals/goalMeasure'
+import {
+  CATEGORY_MEASURE_OPTIONS,
+  type GoalCategoria,
+  type MeasureIconName,
+} from '@/features/goals/goalMeasure'
 
 /** C11: íconos de línea (sin emoji) para categorías y medidas. */
 export type GoalLineIconName =
@@ -75,6 +79,18 @@ export function goalEmojiFor(
     (optionId ? OPTION_EMOJI[optionId] : undefined) ??
     (categoria ? CATEGORY_EMOJI[categoria] : '🌸')
   )
+}
+
+/** Ícono de línea según medida (si hay) o categoría. */
+export function goalIconFor(
+  categoria: GoalCategoria | null,
+  optionId?: string | null,
+): GoalLineIconName {
+  if (categoria && optionId) {
+    const option = CATEGORY_MEASURE_OPTIONS[categoria].find((o) => o.id === optionId)
+    if (option) return option.icon
+  }
+  return categoria ? CATEGORY_ICON[categoria] : 'spark'
 }
 
 export function GoalLineIcon({
