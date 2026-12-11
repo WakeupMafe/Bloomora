@@ -1,6 +1,6 @@
 import { Button } from '@/components/ui/Button'
 import { useBloomoraToast } from '@/contexts/BloomoraToastContext'
-import { formatTimeRange } from '@/features/rutinas/rutinaRecurrence'
+import { describeInterval, formatTimeRange } from '@/features/rutinas/rutinaRecurrence'
 import { useRutinaMutations } from '@/hooks/useRutinas'
 import { messageFromSupabaseError } from '@/lib/supabaseError'
 import type { RutinaDayItem } from '@/types/rutinas'
@@ -26,7 +26,11 @@ export function RutinaDayItemRow({ item, dayKey, cedula }: RutinaDayItemRowProps
     ? rutina.frequency === 'monthly'
       ? 'Cualquier día de este mes'
       : 'Cualquier día de esta semana'
-    : (time ?? 'Sin hora fija')
+    : rutina.frequency === 'intraday'
+      ? time
+        ? `${describeInterval(rutina.interval_min)} · ${time}`
+        : describeInterval(rutina.interval_min)
+      : (time ?? 'Sin hora fija')
   const onError = (err: unknown) => showToast(messageFromSupabaseError(err))
 
   return (

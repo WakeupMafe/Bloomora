@@ -46,6 +46,7 @@ export function isInRange(r: RutinaRow, key: string): boolean {
 /** Misma regla que `public.rutinas_occurs_on` (solo rutinas con día fijo). */
 export function occursOn(r: RutinaRow, key: string): boolean {
   if (r.is_flexible || !isInRange(r, key)) return false
+  if (r.frequency === 'intraday') return true
   const wd = isoWeekday(key)
   if (r.frequency === 'weekly') return r.weekdays.includes(wd)
   if (r.frequency === 'biweekly') {
@@ -116,13 +117,30 @@ export function formatTimeRange(r: RutinaRow): string | null {
   return `${formatMinutes12h(r.start_min)} – ${formatMinutes12h(r.end_min)}`
 }
 
+export function describeInterval(intervalMin: number | null): string {
+  switch (intervalMin) {
+    case 30:
+      return 'Cada 30 minutos'
+    case 120:
+      return 'Cada 2 horas'
+    case 240:
+      return 'Cada 4 horas'
+    case 480:
+      return 'Cada 8 horas'
+    default:
+      return 'Varias veces al día'
+  }
+}
+
 export function describeRutina(r: RutinaRow): string {
   const days = [...r.weekdays]
     .sort((a, b) => a - b)
     .map((d) => WEEKDAY_SHORT[d - 1])
     .join(', ')
   let base: string
-  if (r.frequency === 'weekly') {
+  if (r.frequency === 'intraday') {
+    base = describeInterval(r.interval_min)
+  } else if (r.frequency === 'weekly') {
     base = r.is_flexible
       ? 'Una vez por semana · cualquier día'
       : r.weekdays.length === 7

@@ -8,11 +8,13 @@ import {
   ALL_WEEKDAYS,
   FormCard,
   FrequencySelect,
+  IntervalPicker,
   RangeModePicker,
   TimeModeSwitch,
   WeekdayPicker,
   modeFromRutina,
   type FrequencyMode,
+  type IntervalMinOption,
 } from '@/features/rutinas/RutinaFormFields'
 import { useBodyScrollLock } from '@/hooks/useBodyScrollLock'
 import type { RutinaFrequency, RutinaInput, RutinaRow } from '@/types/rutinas'
@@ -77,6 +79,9 @@ export function RutinaFormModal({
   const [weekdays, setWeekdays] = useState<number[]>(
     initial && initial.weekdays.length > 0 ? initial.weekdays : ALL_WEEKDAYS,
   )
+  const [intervalMin, setIntervalMin] = useState<IntervalMinOption>(
+    () => (initial?.interval_min as IntervalMinOption | null) ?? 240,
+  )
   const [showTour, setShowTour] = useState(() => initial === null && !isRutinaCreateTourSeen())
   const [monthDay, setMonthDay] = useState(String(initial?.month_day ?? new Date().getDate()))
   const [hasTime, setHasTime] = useState(initial?.start_min != null)
@@ -96,7 +101,13 @@ export function RutinaFormModal({
   const [error, setError] = useState<string | null>(null)
 
   const frequency: RutinaFrequency =
-    mode === 'biweekly' ? 'biweekly' : mode === 'monthly' ? 'monthly' : 'weekly'
+    mode === 'intraday'
+      ? 'intraday'
+      : mode === 'biweekly'
+        ? 'biweekly'
+        : mode === 'monthly'
+          ? 'monthly'
+          : 'weekly'
   const isFlex = (mode === 'days' || mode === 'monthly') && flexible
   const needsDays = mode === 'daily' || mode === 'biweekly' || (mode === 'days' && !isFlex)
 
@@ -132,6 +143,9 @@ export function RutinaFormModal({
     const cleanTitle = title.trim()
     if (!cleanTitle) return setError('Escribe el nombre de la rutina.')
     if (needsDays && weekdays.length === 0) return setError('Elige al menos un día de la semana.')
+    if (mode === 'intraday' && ![30, 120, 240, 480].includes(intervalMin)) {
+      return setError('Elige cada cuánto quieres el aviso en el día.')
+    }
     const md = Number(monthDay)
     if (frequency === 'monthly' && !isFlex && (!Number.isInteger(md) || md < 1 || md > 31)) {
       return setError('El día del mes debe estar entre 1 y 31.')
@@ -159,13 +173,14 @@ export function RutinaFormModal({
       weekdays: needsDays ? weekdays : [],
       is_flexible: isFlex,
       month_day: frequency === 'monthly' && !isFlex ? md : null,
+      interval_min: frequency === 'intraday' ? intervalMin : null,
       start_min: startMin,
       end_min: endMin,
       starts_on: startsOn,
       ends_on: hasEnd ? endsOn : null,
-      remind_before: remindBefore,
+      remind_before: frequency === 'intraday' ? false : remindBefore,
       remind_same_day: remindSameDay,
-      remind_after: remindAfter,
+      remind_after: frequency === 'intraday' ? false : remindAfter,
       auto_to_hoy: isFlex ? false : autoToHoy,
       is_active: initial?.is_active ?? true,
     })
@@ -192,7 +207,7 @@ export function RutinaFormModal({
             {initial ? 'Editar rutina' : 'Nueva rutina'}
           </h2>
           <p className="mt-1 text-sm text-bloomora-text-muted">
-            Algo que repites cada semana, cada 15 días o cada mes.
+            Algo que repites varias veces al día, cada semana, cada 15 días o cada mes.
           </p>
         </header>
 
@@ -230,6 +245,18 @@ export function RutinaFormModal({
         <section className="grid gap-[13px]" data-tour="frequency">
           <span className={labelClass}>¿Cada cuánto?</span>
           <FrequencySelect value={mode} onChange={changeMode} />
+
+          {mode === 'intraday' ? (
+            <div className="grid gap-2">
+              <span className="text-sm font-bold text-[color:var(--bloomora-text)]">
+                ¿Con qué intervalo?
+              </span>
+              <IntervalPicker value={intervalMin} onChange={setIntervalMin} />
+              <p className="text-xs font-semibold text-[color:var(--bloomora-text-muted)]">
+                Solo puedes elegir una opción. El rango de fechas lo defines más abajo.
+              </p>
+            </div>
+          ) : null}
 
           {mode === 'days' ? (
             <CheckRow
@@ -320,21 +347,39 @@ export function RutinaFormModal({
             </div>
           ) : (
             <p className="text-xs font-semibold text-[color:var(--bloomora-text-muted)]">
-              Solo te recuerdo ese día, sin hora.
+              {mode === 'intraday'
+                ? 'Sin horario: los avisos van de 7:00 am a 10:00 pm.'
+                : 'Solo te recuerdo ese día, sin hora.'}
             </p>
           )}
+          {mode === 'intraday' && hasTime ? (
+            <p className="text-xs font-semibold text-[color:var(--bloomora-text-muted)]">
+              En intradía, este horario es la ventana donde se repiten los avisos.
+            </p>
+          ) : null}
         </FormCard>
 
         <section className="grid gap-2">
           <span className={labelClass}>Avisos</span>
-          <CheckRow checked={remindBefore} onChange={setRemindBefore} label="Un día antes" hint="Resumen a las 7:00 pm" />
-          <CheckRow
-            checked={remindSameDay}
-            onChange={setRemindSameDay}
-            label="El mismo día"
-            hint={hasTime ? '30 min antes de empezar' : 'Resumen a las 7:00 am'}
-          />
-          <CheckRow checked={remindAfter} onChange={setRemindAfter} label="Un día después" hint="9:00 am, solo si no la marcaste como hecha" />
+          {mode === 'intraday' ? (
+            <CheckRow
+              checked={remindSameDay}
+              onChange={setRemindSameDay}
+              label="Avisos en el intervalo"
+              hint="Push cada vez que toque el intervalo elegido, dentro del rango de fechas."
+            />
+          ) : (
+            <>
+              <CheckRow checked={remindBefore} onChange={setRemindBefore} label="Un día antes" hint="Resumen a las 7:00 pm" />
+              <CheckRow
+                checked={remindSameDay}
+                onChange={setRemindSameDay}
+                label="El mismo día"
+                hint={hasTime ? '30 min antes de empezar' : 'Resumen a las 7:00 am'}
+              />
+              <CheckRow checked={remindAfter} onChange={setRemindAfter} label="Un día después" hint="9:00 am, solo si no la marcaste como hecha" />
+            </>
+          )}
           {isFlex ? (
             <p className="text-xs text-bloomora-text-muted">
               Las rutinas de cualquier día aparecen en Hoy hasta que las marques, sin push.

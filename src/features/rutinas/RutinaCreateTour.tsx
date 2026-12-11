@@ -49,7 +49,7 @@ const STEPS: TourStep[] = [
   {
     target: 'frequency',
     title: 'Elige cada cuánto te lo recuerdo',
-    body: 'Diariamente, cada 15 días, cada mes, o los días que tú elijas (por ejemplo, solo lunes, miércoles y viernes).',
+    body: 'Diariamente, varias veces en el día, cada 15 días, cada mes, o los días que tú elijas.',
     exampleTitle: 'Cada mes',
     exampleHint: 'El día 15 de cada mes',
   },

@@ -1,4 +1,5 @@
-import { Link } from 'react-router-dom'
+import { useEffect, useMemo } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
 import { BloomoraLogo } from '@/components/brand/BloomoraLogo'
 import { BloomyPose } from '@/components/brand/BloomyPose'
 import iconCheck from '@/assets/svg/icon_check.svg'
@@ -6,7 +7,11 @@ import iconHabit from '@/assets/svg/icon_habit.svg'
 import iconProgress from '@/assets/svg/icon_progress.svg'
 import iconTask from '@/assets/svg/icon_task.svg'
 import tulip from '@/assets/svg/tulip.svg'
+import { isBloomoraNativeApp } from '@/lib/nativePlatform'
+import { getStoredCedula, getStoredPhone } from '@/lib/userPhone'
 import '@/styles/welcome-hero.css'
+
+const NATIVE_SPLASH_MS = 1300
 
 const dayItems = [
   {
@@ -26,7 +31,34 @@ const dayItems = [
   },
 ]
 
+/** Splash mínimo en APK: Bloomy centrado + carga corta → inicio o entrar. */
+function NativeSplash() {
+  const navigate = useNavigate()
+
+  useEffect(() => {
+    const hasSessionHints = !!getStoredPhone() && !!getStoredCedula()
+    const timer = window.setTimeout(() => {
+      navigate(hasSessionHints ? '/app' : '/entrar', { replace: true })
+    }, NATIVE_SPLASH_MS)
+    return () => window.clearTimeout(timer)
+  }, [navigate])
+
+  return (
+    <div className="native-splash" role="status" aria-label="Cargando Bloomora">
+      <div className="native-splash__stage">
+        <BloomyPose pose="hero" sizePx={248} priority className="native-splash__bloomy" />
+      </div>
+    </div>
+  )
+}
+
 export function WelcomePage() {
+  const isNative = useMemo(() => isBloomoraNativeApp(), [])
+
+  if (isNative) {
+    return <NativeSplash />
+  }
+
   return (
     <div className="welcome-site">
       <section className="welcome-screen" aria-labelledby="welcome-title">

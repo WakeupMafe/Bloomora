@@ -604,4 +604,47 @@
   .welcome-scroll {
     transition: none !important;
   }
+
+  .native-splash__bloomy {
+    animation: none !important;
+  }
+}
+
+/* APK splash: solo Bloomy centrado, sin landing */
+.native-splash {
+  display: grid;
+  place-items: center;
+  min-height: 100svh;
+  min-height: 100dvh;
+  padding: 1.5rem;
+  background:
+    radial-gradient(
+      ellipse at 50% 42%,
+      color-mix(in srgb, var(--color-bloomora-mist) 70%, transparent) 0%,
+      transparent 52%
+    ),
+    var(--color-bloomora-snow);
+  color: var(--color-bloomora-deep);
+}
+
+.native-splash__stage {
+  display: grid;
+  place-items: center;
+}
+
+.native-splash__bloomy {
+  animation: native-splash-breathe 1.25s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+@keyframes native-splash-breathe {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(1.045);
+    opacity: 0.9;
+  }
 }

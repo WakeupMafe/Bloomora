@@ -641,7 +641,7 @@ export function NewGoalPage() {
       <form
         noValidate
         onSubmit={handleSubmit}
-        className="bloomora-new-goal-card app-principal-card min-w-0 overflow-hidden rounded-[clamp(1.3125rem,1rem+1.2vw,2.125rem)] bg-bloomora-white/95 p-[clamp(1.3125rem,0.9rem+1.8vw,3.4375rem)] shadow-bloomora-card ring-1 ring-bloomora-line/50 [flex:1.618_1_27.5rem]"
+        className="bloomora-new-goal-card app-principal-card order-2 min-w-0 overflow-hidden rounded-[clamp(1.3125rem,1rem+1.2vw,2.125rem)] bg-bloomora-white/95 p-[clamp(1.3125rem,0.9rem+1.8vw,3.4375rem)] shadow-bloomora-card ring-1 ring-bloomora-line/50 [flex:1.618_1_27.5rem]"
       >
         <div
           className="w-full overflow-hidden transition-[height] duration-300 ease-out motion-reduce:transition-none"
@@ -1263,7 +1263,7 @@ export function NewGoalPage() {
 
       <aside
         aria-label="Bloomy te acompaña"
-        className="flex min-w-0 flex-col items-center justify-between gap-[clamp(0.8125rem,0.6rem+0.8vw,1.3125rem)] rounded-[clamp(1.3125rem,1rem+1.2vw,2.125rem)] border border-[color:var(--bloomora-border)] bg-[linear-gradient(160deg,var(--bloomora-surface-1),var(--bloomora-surface-3))] p-[clamp(1.3125rem,1rem+1.2vw,2.125rem)] shadow-[var(--bloomora-card-shadow)] [flex:1_1_17rem]"
+        className="order-1 flex min-w-0 flex-col items-center justify-between gap-[clamp(0.8125rem,0.6rem+0.8vw,1.3125rem)] rounded-[clamp(1.3125rem,1rem+1.2vw,2.125rem)] border border-[color:var(--bloomora-border)] bg-[linear-gradient(160deg,var(--bloomora-surface-1),var(--bloomora-surface-3))] p-[clamp(1.3125rem,1rem+1.2vw,2.125rem)] shadow-[var(--bloomora-card-shadow)] [flex:1_1_17rem]"
       >
         <div className="flex w-full flex-wrap items-center justify-center gap-[0.8125rem]">
           <span

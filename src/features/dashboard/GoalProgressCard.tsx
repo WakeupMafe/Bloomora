@@ -7,7 +7,10 @@ import { ProgressRing } from "@/components/ui/ProgressRing";
 import { buttonClassName } from "@/components/ui/buttonRecipe";
 import { useBloomoraAlert } from "@/contexts/BloomoraAlertContext";
 import { useGoalMeasure } from "@/contexts/GoalMeasureContext";
-import { goalEmojiFor } from "@/features/goals/GoalLineIcon";
+import {
+  GoalLineIcon,
+  goalIconFor,
+} from "@/features/goals/GoalLineIcon";
 import {
   macroChips,
   markCaption,
@@ -62,12 +65,30 @@ function goalProgressCaption(goal: MockGoalRow): string {
   return `${Math.round(goal.percent)}%`;
 }
 
-function splitGoalEmoji(title: string): { emoji: string; name: string } {
-  const match = title.match(
+/** Quita un emoji inicial del título (metas antiguas) para mostrar solo el nombre. */
+function goalDisplayName(goal: MockGoalRow): string {
+  const named = goal.name?.trim();
+  if (named) return named;
+  const match = goal.title.match(
     /^((?:\p{Extended_Pictographic}|\p{Emoji_Presentation})\uFE0F?(?:\u200D(?:\p{Extended_Pictographic}|\p{Emoji_Presentation})\uFE0F?)*)\s+/u,
   );
-  if (!match) return { emoji: "", name: title };
-  return { emoji: match[1], name: title.slice(match[0].length).trim() || title };
+  if (!match) return goal.title;
+  return goal.title.slice(match[0].length).trim() || goal.title;
+}
+
+/** Ícono de línea Bloomora: medida (kcal, macros…) o categoría. */
+function goalListIconName(goal: MockGoalRow) {
+  const unit = goal.measure?.unit?.toLowerCase() ?? "";
+  if (goal.measure?.kind === "macros") {
+    return goalIconFor(goal.categoria, "macros");
+  }
+  if (unit === "kcal") return goalIconFor(goal.categoria, "kcal");
+  if (unit === "vasos" || unit === "litros") {
+    return goalIconFor(goal.categoria, "water");
+  }
+  if (unit === "páginas") return goalIconFor(goal.categoria, "pages");
+  if (unit === "$") return goalIconFor(goal.categoria, "money");
+  return goalIconFor(goal.categoria);
 }
 
 function motivationalCopy(completed: number, total: number): {
@@ -144,7 +165,8 @@ function GoalListRow({
   onLogToday: () => void;
   marking: boolean;
 }) {
-  const { emoji, name } = splitGoalEmoji(goal.title);
+  const name = goalDisplayName(goal);
+  const iconName = goalListIconName(goal);
   const measured = needsMeasure(goal) && goal.measure != null;
   const todayValue = goal.dayValues?.[todayDateKey()];
   const overBy =
@@ -200,10 +222,10 @@ function GoalListRow({
         className="flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-xl px-1 py-1 text-left outline-none transition hover:bg-[color:var(--bloomora-surface-3)] focus-visible:ring-2 focus-visible:ring-bloomora-lilac/60 focus-visible:ring-offset-1 disabled:opacity-60"
       >
         <span
-          className="grid size-11 shrink-0 place-items-center rounded-[0.875rem] bg-bloomora-blush text-[1.375rem]"
+          className="grid size-11 shrink-0 place-items-center rounded-[0.875rem] bg-bloomora-blush text-bloomora-violet"
           aria-hidden
         >
-          {emoji || goal.icon || goalEmojiFor(goal.categoria)}
+          <GoalLineIcon name={iconName} className="size-[1.375rem]" />
         </span>
         <div className="min-w-0 flex-1">
           <div className="flex min-w-0 items-baseline justify-between gap-2">

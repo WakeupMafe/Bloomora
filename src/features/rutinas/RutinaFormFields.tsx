@@ -5,9 +5,22 @@ import type { RutinaRow } from '@/types/rutinas'
 import { cn } from '@/utils/cn'
 
 /** Opciones del menú "¿Cada cuánto?". Se traducen a frequency / weekdays / is_flexible al guardar. */
-export type FrequencyMode = 'daily' | 'days' | 'biweekly' | 'monthly'
+export type FrequencyMode = 'daily' | 'days' | 'biweekly' | 'monthly' | 'intraday'
+
+export type IntervalMinOption = 30 | 120 | 240 | 480
 
 export const ALL_WEEKDAYS: number[] = [1, 2, 3, 4, 5, 6, 7]
+
+export const INTERVAL_OPTIONS: {
+  value: IntervalMinOption
+  label: string
+  hint: string
+}[] = [
+  { value: 30, label: 'Cada 30 minutos', hint: 'Avisos frecuentes a lo largo del día' },
+  { value: 120, label: 'Cada 2 horas', hint: 'Un recordatorio cada dos horas' },
+  { value: 240, label: 'Cada 4 horas', hint: 'Un recordatorio cada cuatro horas' },
+  { value: 480, label: 'Cada 8 horas', hint: 'Tres avisos al día, más espaciados' },
+]
 
 const WEEKDAY_LETTER = ['L', 'M', 'X', 'J', 'V', 'S', 'D'] as const
 const WEEKDAY_FULL = [
@@ -23,6 +36,7 @@ const WEEKDAY_FULL = [
 /** Rutina existente -> opción del menú. Nueva rutina = Diariamente. */
 export function modeFromRutina(r: RutinaRow | null): FrequencyMode {
   if (!r) return 'daily'
+  if (r.frequency === 'intraday') return 'intraday'
   if (r.frequency === 'biweekly') return 'biweekly'
   if (r.frequency === 'monthly') return 'monthly'
   return !r.is_flexible && r.weekdays.length === 7 ? 'daily' : 'days'
@@ -33,6 +47,7 @@ export type FieldIconName =
   | 'cal15'
   | 'month'
   | 'days'
+  | 'intraday'
   | 'check'
   | 'chevron'
   | 'chevronUp'
@@ -70,6 +85,13 @@ const ICON_PATHS: Record<FieldIconName, ReactNode> = {
       <circle cx="12" cy="13.5" r=".9" fill="currentColor" />
       <circle cx="16" cy="13.5" r=".9" fill="currentColor" />
       <circle cx="8" cy="17" r=".9" fill="currentColor" />
+    </>
+  ),
+  intraday: (
+    <>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M12 7.5V12l3.2 1.9" />
+      <path d="M16.8 5.2a8.5 8.5 0 0 1 0 13.6M7.2 5.2a8.5 8.5 0 0 0 0 13.6" />
     </>
   ),
   check: <path d="m5 12.5 4.5 4.5L19 7.5" />,
@@ -138,6 +160,12 @@ const FREQUENCY_OPTIONS: {
   icon: FieldIconName
 }[] = [
   { id: 'daily', label: 'Diariamente', hint: 'Todos los días, de lunes a domingo', icon: 'sun' },
+  {
+    id: 'intraday',
+    label: 'Varias veces en el día',
+    hint: 'Cada 30 min, 2 h, 4 h u 8 h, en el rango que elijas',
+    icon: 'intraday',
+  },
   { id: 'biweekly', label: 'Cada 15 días', hint: 'Cada 2 semanas, en los días que elijas', icon: 'cal15' },
   { id: 'monthly', label: 'Cada mes', hint: 'Una vez al mes, el día que elijas', icon: 'month' },
   { id: 'days', label: 'Elegir días de la semana', hint: 'Por ejemplo, solo lunes, miércoles y viernes', icon: 'days' },
@@ -226,6 +254,53 @@ export function FrequencySelect({
           })}
         </div>
       ) : null}
+    </div>
+  )
+}
+
+/** Lista de una sola opción: intervalo intradía. */
+export function IntervalPicker({
+  value,
+  onChange,
+}: {
+  value: IntervalMinOption
+  onChange: (value: IntervalMinOption) => void
+}) {
+  return (
+    <div
+      role="radiogroup"
+      aria-label="Cada cuánto en el día"
+      className="grid gap-0.5 rounded-2xl border border-[color:var(--bloomora-border-strong)] bg-[color:var(--bloomora-surface-1)] p-1.5"
+    >
+      {INTERVAL_OPTIONS.map((o) => {
+        const selected = o.value === value
+        return (
+          <button
+            key={o.value}
+            type="button"
+            role="radio"
+            aria-checked={selected}
+            onClick={() => onChange(o.value)}
+            className={cn(
+              'flex min-h-11 w-full items-center gap-[13px] rounded-xl px-[13px] py-2 text-left transition hover:bg-[color:var(--bloomora-surface-3)]',
+              selected && 'bg-[color:var(--bloomora-surface-3)]',
+            )}
+          >
+            <FieldIcon name="intraday" className="text-[color:var(--bloomora-accent)]" />
+            <span className="min-w-0 flex-1">
+              <span className="block text-sm font-bold leading-tight text-[color:var(--bloomora-text)]">
+                {o.label}
+              </span>
+              <span className="block text-xs font-semibold text-[color:var(--bloomora-text-muted)]">
+                {o.hint}
+              </span>
+            </span>
+            {selected ? (
+              <FieldIcon name="check" className="size-4 text-[color:var(--bloomora-accent)]" />
+            ) : null}
+          </button>
+        )
+      })}
     </div>
   )
 }

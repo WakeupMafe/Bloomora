@@ -1,5 +1,7 @@
 /** Rutinas (actividades recurrentes) — alineado con `public.recurring_activities`. */
-export type RutinaFrequency = 'weekly' | 'biweekly' | 'monthly'
+export type RutinaFrequency = 'weekly' | 'biweekly' | 'monthly' | 'intraday'
+/** Minutos entre avisos cuando frequency = 'intraday'. */
+export type RutinaIntervalMin = 30 | 120 | 240 | 480
 export type RutinaOccurrenceStatus = 'pending' | 'done' | 'skipped'
 
 export type RutinaRow = {
@@ -14,6 +16,8 @@ export type RutinaRow = {
   weekdays: number[]
   is_flexible: boolean
   month_day: number | null
+  /** Solo con frequency = 'intraday': 30 | 120 | 240 | 480 */
+  interval_min: RutinaIntervalMin | null
   start_min: number | null
   end_min: number | null
   starts_on: string

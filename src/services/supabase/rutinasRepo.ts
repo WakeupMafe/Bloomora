@@ -9,7 +9,7 @@ import type {
 } from '@/types/rutinas'
 
 const RUTINA_COLUMNS =
-  'id, user_cedula, title, emoji, color, notes, frequency, weekdays, is_flexible, month_day, start_min, end_min, starts_on, ends_on, remind_before, remind_same_day, remind_after, auto_to_hoy, is_active, created_at, updated_at'
+  'id, user_cedula, title, emoji, color, notes, frequency, weekdays, is_flexible, month_day, interval_min, start_min, end_min, starts_on, ends_on, remind_before, remind_same_day, remind_after, auto_to_hoy, is_active, created_at, updated_at'
 const OCC_COLUMNS = 'id, activity_id, occurrence_date, status, task_id, done_at'
 const OCC_TABLE = 'recurring_activity_occurrences'
 
@@ -19,6 +19,8 @@ function normalizeRutina(row: unknown): RutinaRow {
     ...r,
     id: Number(r.id),
     weekdays: (r.weekdays ?? []).map(Number),
+    interval_min:
+      r.interval_min == null ? null : (Number(r.interval_min) as RutinaRow['interval_min']),
   }
 }
 
