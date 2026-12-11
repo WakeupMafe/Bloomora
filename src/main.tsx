@@ -4,8 +4,11 @@ import { RouterProvider } from 'react-router-dom'
 import { AppProviders } from '@/app/providers/AppProviders'
 import { appRouter } from '@/app/router'
 import { reloadOnceForStaleChunk } from '@/lib/chunkLoadRecovery'
+import { initFontScale } from '@/lib/fontScale'
 import { registerBloomoraServiceWorker } from '@/lib/push/bloomoraPush'
 import '@/styles/globals.css'
+
+initFontScale()
 
 // Tras deploy, Vite dispara esto cuando un preload de chunk falla.
 // No limpiar el flag aquí: si el boot falla otra vez, evita loop infinito.

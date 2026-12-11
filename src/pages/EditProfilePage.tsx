@@ -15,6 +15,12 @@ import {
   useUpdateProfileMutation,
 } from '@/hooks/useBloomoraProfile'
 import { isValidCedula, normalizeCedula } from '@/lib/cedula'
+import {
+  FONT_SCALE_OPTIONS,
+  applyFontScale,
+  readFontScale,
+  type FontScaleId,
+} from '@/lib/fontScale'
 import { ThemeSelector } from '@/features/profile/ThemeSelector'
 import {
   applyThemePreference,
@@ -84,6 +90,7 @@ export function EditProfilePage() {
   const [name, setName] = useState('')
   const [cedula, setCedula] = useState('')
   const [email, setEmail] = useState('')
+  const [fontScale, setFontScale] = useState<FontScaleId>(() => readFontScale())
   const [themePref, setThemePref] = useState<ThemePreference>({
     kind: 'fixed',
     themeId: 'pink',
@@ -366,6 +373,39 @@ export function EditProfilePage() {
                     onChange={handleThemePreference}
                   />
                 </div>
+
+                <fieldset className="mt-8">
+                  <legend className="text-xs font-semibold uppercase tracking-wide text-bloomora-text-muted">
+                    Tamaño de letra
+                  </legend>
+                  <p className="mt-1 text-xs text-bloomora-text-muted">
+                    Se guarda solo en este dispositivo (ideal para ajustar el celular sin cambiar tu PC).
+                  </p>
+                  <div className="mt-3 grid grid-cols-[repeat(auto-fit,minmax(6.5rem,1fr))] gap-2">
+                    {FONT_SCALE_OPTIONS.map((opt) => {
+                      const active = fontScale === opt.id
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          aria-pressed={active}
+                          onClick={() => {
+                            setFontScale(opt.id)
+                            applyFontScale(opt.id)
+                          }}
+                          className={cn(
+                            'rounded-xl border px-3 py-2 text-xs font-semibold transition',
+                            active
+                              ? 'border-transparent bg-[color:var(--bloomora-accent-bg)] text-[color:var(--bloomora-accent-on)] shadow-sm'
+                              : 'border-[color:var(--bloomora-border)] bg-bloomora-white text-bloomora-deep hover:border-bloomora-lilac/60',
+                          )}
+                        >
+                          {opt.label}
+                        </button>
+                      )
+                    })}
+                  </div>
+                </fieldset>
 
                 <fieldset className="mt-8">
                   <legend className="text-xs font-semibold uppercase tracking-wide text-bloomora-text-muted">

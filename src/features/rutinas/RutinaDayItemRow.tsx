@@ -90,7 +90,7 @@ export function RutinaDayItemRow({ item, dayKey, cedula }: RutinaDayItemRowProps
             )
           }
         >
-          {done ? 'Deshacer' : 'Hecha ✓'}
+          {done ? 'Deshacer' : 'Completar'}
         </Button>
         <Button
           size="sm"

@@ -5,14 +5,11 @@ import { useUserPhone } from "@/contexts/UserPhoneContext";
 import { EnglishFlashcardForm } from "@/features/flashcards/EnglishFlashcardForm";
 import { EnglishFlashcardList } from "@/features/flashcards/EnglishFlashcardList";
 import { EnglishFlashcardQuickForm } from "@/features/flashcards/EnglishFlashcardQuickForm";
-import { FlashcardCreateModeBar } from "@/features/flashcards/FlashcardCreateModeBar";
 import { DownloadIcon } from "@/features/flashcards/FlashcardIcons";
 import { useFlashcardErrorMarks } from "@/features/flashcards/flashcardErrorMarks";
 import { exportFlashcardsPdf } from "@/features/flashcards/flashcardPdfExport";
 import {
   evaluateQuickFlashcardQuota,
-  isQuickFlashcardComplete,
-  isQuickFlashcardDraft,
   quickQuotaMessage,
   type FlashcardCreateMode,
 } from "@/features/flashcards/flashcardQuickMode";
@@ -46,6 +43,8 @@ export function EnglishFlashcardsPage() {
 
   const [view, setView] = useState<ViewMode>("list");
   const [createMode, setCreateMode] = useState<FlashcardCreateMode>("full");
+  const [createModalOpen, setCreateModalOpen] = useState(false);
+  const [reviewModalOpen, setReviewModalOpen] = useState(false);
   const [editing, setEditing] = useState<EnglishFlashcard | null>(null);
   const [search, setSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("");
@@ -57,13 +56,6 @@ export function EnglishFlashcardsPage() {
   );
 
   const quickQuota = useMemo(() => evaluateQuickFlashcardQuota(cards), [cards]);
-  const pendingQuickCards = useMemo(
-    () =>
-      cards.filter(
-        (c) => isQuickFlashcardDraft(c) && !isQuickFlashcardComplete(c),
-      ),
-    [cards],
-  );
   const errorCount = ofCards(cards).length;
 
   useEffect(() => {
@@ -196,52 +188,59 @@ export function EnglishFlashcardsPage() {
 
   return (
     <div
-      className="flashcards-page min-h-dvh w-full max-w-none overflow-x-clip bg-[#F7F2F4] text-[#3E2C41]"
+      className="flashcards-page min-h-dvh w-full max-w-none overflow-x-clip bg-bloomora-snow text-[color:var(--bloomora-text)]"
       style={{ fontFamily: "Quicksand, Poppins, sans-serif" }}
     >
-      <div className="mx-auto w-[max(80%,min(90%,60rem))] max-w-full pb-16 pt-6 min-[600px]:w-[80%]">
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <div className="flex min-w-0 flex-1 items-start gap-3">
-          <div className="min-w-0 pt-0.5">
-            <h1
-              className="text-[clamp(1.45rem,1.15rem+1.2vw,1.9rem)] font-semibold leading-tight tracking-tight text-[#3E2C41]"
-              style={{ fontFamily: "Poppins, sans-serif" }}
-            >
-              {view === "list" ? "English Flashcards" : formTitle}
-            </h1>
-            <p className="mt-0.5 text-sm leading-snug text-[#8A7A8C]">
-              {view === "list" ? listSubtitle : formSubtitle}
-            </p>
-          </div>
+      <div className="mx-auto w-[max(88%,min(92%,60rem))] max-w-full pb-16 pt-5">
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0 flex-1">
+          <h1
+            className="text-[clamp(1.35rem,1.1rem+1.1vw,1.85rem)] font-bold leading-tight tracking-tight text-[color:var(--bloomora-text)]"
+            style={{ fontFamily: "Poppins, sans-serif" }}
+          >
+            {view === "list" ? "English Flashcards" : formTitle}
+          </h1>
+          <p className="mt-0.5 text-xs font-medium leading-snug text-[color:var(--bloomora-text-muted)] sm:text-sm">
+            {view === "list" ? listSubtitle : formSubtitle}
+          </p>
         </div>
 
         {view === "list" ? (
-          <button
-            type="button"
-            onClick={() => void handleExportPdf()}
-            disabled={isLoading || cards.length === 0}
-            aria-label="Descargar PDF"
-            title="Descargar PDF"
-            className="inline-flex min-h-12 shrink-0 items-center gap-2 rounded-full bg-white px-3.5 text-sm font-semibold text-[#8A7A8C] ring-1 ring-[#F0E4E8] transition hover:bg-[#FFF9F7] hover:text-[#3E2C41] disabled:cursor-not-allowed disabled:opacity-45"
-          >
-            <DownloadIcon className="size-4" />
-            PDF
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setCreateModalOpen(true)}
+              className="inline-flex min-h-10 shrink-0 items-center justify-center rounded-full bg-[color:var(--bloomora-accent-bg)] px-4 text-xs font-bold text-[color:var(--bloomora-accent-on)] shadow-sm transition hover:brightness-110 sm:text-sm"
+            >
+              + Nueva palabra
+            </button>
+            <button
+              type="button"
+              onClick={() => setReviewModalOpen(true)}
+              disabled={isLoading || cards.length === 0}
+              className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full bg-[color:var(--bloomora-surface-1)] px-4 text-xs font-bold text-[color:var(--bloomora-text)] ring-1 ring-[color:var(--bloomora-border)] transition hover:bg-[color:var(--bloomora-surface-2)] disabled:cursor-not-allowed disabled:opacity-45 sm:text-sm"
+            >
+              Repasar
+              {errorCount > 0 ? (
+                <span className="grid h-5 min-w-5 place-items-center rounded-full bg-[color:var(--bloomora-accent-bg)] px-1.5 text-[11px] font-extrabold text-[color:var(--bloomora-accent-on)]">
+                  {errorCount}
+                </span>
+              ) : null}
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleExportPdf()}
+              disabled={isLoading || cards.length === 0}
+              aria-label="Descargar PDF"
+              title="Descargar PDF"
+              className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full bg-[color:var(--bloomora-surface-1)] px-3.5 text-xs font-semibold text-[color:var(--bloomora-text)] ring-1 ring-[color:var(--bloomora-border)] transition hover:bg-[color:var(--bloomora-surface-2)] disabled:cursor-not-allowed disabled:opacity-45"
+            >
+              <DownloadIcon className="size-4" />
+              PDF
+            </button>
+          </div>
         ) : null}
       </header>
-
-      {view === "list" ? (
-        <div className="mt-5">
-          <FlashcardCreateModeBar
-            mode={createMode}
-            onModeChange={setCreateMode}
-            quickQuota={quickQuota}
-            onCreateFull={() => void tryOpenCreate("full")}
-            onCreateQuick={() => void tryOpenCreate("quick")}
-            layout="stack"
-          />
-        </div>
-      ) : null}
 
       {view === "form" && cedula ? (
         <div className="mt-6">
@@ -265,44 +264,9 @@ export function EnglishFlashcardsPage() {
       ) : null}
 
       {view === "list" ? (
-        <div className="mt-6 flex flex-col gap-4">
-          {pendingQuickCards.length > 0 ? (
-            <div className="rounded-[1.25rem] bg-[#FBE3EA] px-4 py-3 ring-1 ring-[#F0E4E8]">
-              <p className="text-sm font-semibold text-[#3E2C41]">
-                {pendingQuickCards.length} tarjeta(s) rápida(s) sin completar
-              </p>
-              <p className="mt-1 text-xs leading-relaxed text-[#8A7A8C]">
-                Puedes seguir añadiendo en modo rápido hasta {quickQuota.limit}{" "}
-                al día
-                {quickQuota.canCreate ? (
-                  <>
-                    {" "}
-                    ({quickQuota.remaining} restante
-                    {quickQuota.remaining === 1 ? "" : "s"}).
-                  </>
-                ) : (
-                  "."
-                )}{" "}
-                Edítalas cuando quieras para añadir ejemplos (y una imagen si
-                quieres).
-              </p>
-              <ul className="mt-2 flex flex-wrap gap-2">
-                {pendingQuickCards.slice(0, 6).map((card) => (
-                  <li key={card.id} className="min-w-0">
-                    <button
-                      type="button"
-                      onClick={() => openEdit(card)}
-                      className="inline-flex min-h-11 max-w-full items-center truncate rounded-full bg-white px-3 text-xs font-semibold text-[#3E2C41] ring-1 ring-[#F0E4E8] hover:bg-[#FFF9F7]"
-                    >
-                      {card.englishWord || "Sin título"} → completar
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ) : null}
+        <div className="mt-4 flex flex-col gap-4">
           {isLoading ? (
-            <p className="text-sm text-[#8A7A8C]">Cargando flashcards…</p>
+            <p className="text-sm text-[color:var(--bloomora-text-muted)]">Cargando flashcards…</p>
           ) : (
             <EnglishFlashcardList
               cards={cards}
@@ -310,6 +274,8 @@ export function EnglishFlashcardsPage() {
               categoryFilter={categoryFilter}
               autoReviewCategory={autoReviewCategory}
               onAutoReviewHandled={() => setAutoReviewCategory(null)}
+              reviewModalOpen={reviewModalOpen}
+              onCloseReviewModal={() => setReviewModalOpen(false)}
               onSearchChange={setSearch}
               onCategoryFilterChange={setCategoryFilter}
               onEdit={openEdit}
@@ -332,6 +298,84 @@ export function EnglishFlashcardsPage() {
         </div>
       ) : null}
       </div>
+      {createModalOpen ? (
+        <div
+          className="fixed inset-0 z-[10085] flex items-end justify-center bg-black/40 p-0 backdrop-blur-[2px] sm:items-center sm:p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="flashcard-create-modal-title"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setCreateModalOpen(false);
+          }}
+        >
+          <div className="w-full max-w-md rounded-t-[24px] bg-[color:var(--bloomora-surface-1)] p-5 text-[color:var(--bloomora-text)] shadow-2xl ring-1 ring-[color:var(--bloomora-border)] sm:rounded-[24px]">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h2
+                  id="flashcard-create-modal-title"
+                  className="text-lg font-bold tracking-tight"
+                  style={{ fontFamily: "Poppins, sans-serif" }}
+                >
+                  Nueva palabra
+                </h2>
+                <p className="mt-0.5 text-xs text-[color:var(--bloomora-text-muted)]">
+                  Elige cómo quieres guardarla hoy
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setCreateModalOpen(false)}
+                aria-label="Cerrar"
+                className="grid size-8 shrink-0 place-items-center rounded-full bg-[color:var(--bloomora-surface-2)] text-sm font-bold text-[color:var(--bloomora-text-muted)] transition hover:bg-[color:var(--bloomora-surface-3)]"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="mt-4 flex flex-col gap-2.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setCreateModalOpen(false);
+                  void tryOpenCreate("quick");
+                }}
+                className="flex w-full items-center justify-between gap-3 rounded-[18px] bg-[color:var(--bloomora-accent-bg)] p-4 text-left text-[color:var(--bloomora-accent-on)] shadow-sm transition hover:brightness-110"
+              >
+                <div className="min-w-0">
+                  <p className="text-sm font-bold">Modo rápido</p>
+                  <p className="mt-0.5 text-xs opacity-80">
+                    Solo palabra y significado en segundos
+                  </p>
+                </div>
+                <span className="shrink-0 rounded-full bg-white/15 px-2.5 py-1 text-[11px] font-bold">
+                  {quickQuota.canCreate
+                    ? `${quickQuota.remaining}/${quickQuota.limit} hoy →`
+                    : "Límite hoy"}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setCreateModalOpen(false);
+                  void tryOpenCreate("full");
+                }}
+                className="flex w-full items-center justify-between gap-3 rounded-[18px] bg-[color:var(--bloomora-surface-2)] p-4 text-left text-[color:var(--bloomora-text)] ring-1 ring-[color:var(--bloomora-border)] transition hover:bg-[color:var(--bloomora-surface-3)]"
+              >
+                <div className="min-w-0">
+                  <p className="text-sm font-bold">Modo completo</p>
+                  <p className="mt-0.5 text-xs text-[color:var(--bloomora-text-muted)]">
+                    Categoría, ejemplos, pronunciación e imagen
+                  </p>
+                </div>
+                <span className="shrink-0 rounded-full bg-[color:var(--bloomora-surface-1)] px-2.5 py-1 text-[11px] font-bold text-[color:var(--bloomora-text-muted)] ring-1 ring-[color:var(--bloomora-border)]">
+                  Abrir →
+                </span>
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }

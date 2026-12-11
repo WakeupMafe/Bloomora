@@ -29,6 +29,10 @@ export type GoalDbRow = {
   sort_order?: number | null
   categoria?: string | null
   prioridad?: string | null
+  reminder_enabled?: boolean
+  reminder_time_min?: number | null
+  reminder_days?: number[] | null
+  reminder_sound?: string | null
 }
 
 const SEED_GOALS = [
@@ -89,6 +93,10 @@ const GOAL_LIST_COLUMNS = [
   'prioridad',
   'tracker_color_id',
   'sort_order',
+  'reminder_enabled',
+  'reminder_time_min',
+  'reminder_days',
+  'reminder_sound',
 ].join(', ')
 
 export async function listGoals(
@@ -180,6 +188,10 @@ export async function insertGoal(
     icon?: string | null
     start_date?: string | null
     end_date?: string | null
+    reminder_enabled?: boolean
+    reminder_time_min?: number | null
+    reminder_days?: number[] | null
+    reminder_sound?: string | null
   },
 ): Promise<number> {
   const accent = (fields.accent ?? 'lavender') as 'lavender' | 'green' | 'sky'
@@ -231,6 +243,10 @@ export async function insertGoal(
       percent_display: pct,
       tracker_color_id: trackerId,
       auto_match_enabled: true,
+      reminder_enabled: fields.reminder_enabled ?? false,
+      reminder_time_min: fields.reminder_time_min ?? null,
+      reminder_days: fields.reminder_days ?? null,
+      reminder_sound: fields.reminder_sound ?? 'amanecer',
     })
     .select('id')
   if (error) throw error
@@ -255,6 +271,10 @@ export async function updateGoalFields(
       | 'percent_display'
       | 'tracker_color_id'
       | 'prioridad'
+      | 'reminder_enabled'
+      | 'reminder_time_min'
+      | 'reminder_days'
+      | 'reminder_sound'
     >
   >,
   userCedula: string,

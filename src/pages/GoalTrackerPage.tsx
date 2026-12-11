@@ -1,8 +1,10 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useParams, useSearchParams } from 'react-router-dom'
 import { BackButton } from '@/components/navigation/BackButton'
 import { Button } from '@/components/ui/Button'
+import { GoalReminderEditor } from '@/features/goals/GoalReminderEditor'
 import { GoalTrackerPanel } from '@/features/goals/GoalTrackerPanel'
+import { TrackerColorMenu } from '@/features/goals/TrackerColorMenu'
 import { getCompletedDaysForMonth } from '@/features/goals/goalTrackerUtils'
 import { ShareAchievementCelebrate } from '@/features/share-achievement/ShareAchievementCelebrate'
 import { ShareAchievementModal } from '@/features/share-achievement/ShareAchievementModal'
@@ -26,6 +28,7 @@ import {
   mockProfileFirstName,
 } from '@/data/dashboardMock'
 import { profileFirstName } from '@/lib/profileAvatarSrc'
+import { minutesFromTimeInput, toTimeInputValue } from '@/utils/agendaTime'
 
 const GOAL_ONBOARDING_KEY = 'bloomora-goal-onboarding-v1'
 
@@ -43,6 +46,38 @@ export function GoalTrackerPage() {
 
   const goal = goals.find((g) => g.id === goalId)
   const [searchParams, setSearchParams] = useSearchParams()
+  const [optionsOpen, setOptionsOpen] = useState(false)
+  const optionsRef = useRef<HTMLDivElement | null>(null)
+
+  useEffect(() => {
+    if (!optionsOpen) return
+    const onDown = (event: MouseEvent) => {
+      if (
+        optionsRef.current &&
+        !optionsRef.current.contains(event.target as Node)
+      ) {
+        setOptionsOpen(false)
+      }
+    }
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setOptionsOpen(false)
+    }
+    document.addEventListener('mousedown', onDown)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('mousedown', onDown)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [optionsOpen])
+  const [reminderFeedback, setReminderFeedback] = useState<{
+    kind: 'ok' | 'err'
+    text: string
+  } | null>(null)
+  useEffect(() => {
+    if (!reminderFeedback) return
+    const timer = window.setTimeout(() => setReminderFeedback(null), 4000)
+    return () => window.clearTimeout(timer)
+  }, [reminderFeedback])
   const [onboardingDismissed, setOnboardingDismissed] = useState(() => {
     try {
       return localStorage.getItem(GOAL_ONBOARDING_KEY) === '1'
@@ -175,16 +210,98 @@ export function GoalTrackerPage() {
 
   return (
     <div className="bloomora-goal-tracker-page app-shell-padding app-content-fluid mx-auto flex min-h-dvh flex-col gap-6 bg-bloomora-snow pb-16">
-      <header className="flex items-center gap-3">
-        <BackButton parentTo="/app/goals/overview" parentLabel="Metas" />
-        <div className="min-w-0">
-          <h1 className="min-w-0 truncate text-lg font-bold text-bloomora-deep sm:text-xl">
-            {goal.title}
-          </h1>
-          {goal.description?.trim() ? (
-            <p className="mt-1 text-xs italic text-bloomora-violet/85">
-              “{goal.description.trim()}”
-            </p>
+      <header className="flex items-center justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-3">
+          <BackButton parentTo="/app/goals/overview" parentLabel="Metas" />
+          <div className="min-w-0">
+            <h1 className="min-w-0 truncate text-lg font-bold text-bloomora-deep">
+              {goal.title}
+            </h1>
+            {goal.description?.trim() ? (
+              <p className="mt-1 text-xs italic text-bloomora-violet/85">
+                “{goal.description.trim()}”
+              </p>
+            ) : null}
+          </div>
+        </div>
+
+        <div ref={optionsRef} className="relative shrink-0">
+          <button
+            type="button"
+            aria-label="Opciones de la meta"
+            aria-expanded={optionsOpen}
+            aria-haspopup="menu"
+            onClick={() => setOptionsOpen((prev) => !prev)}
+            className="inline-flex size-10 items-center justify-center rounded-full bg-bloomora-white text-bloomora-deep shadow-sm ring-1 ring-[color:var(--bloomora-border)] transition hover:bg-bloomora-blush focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bloomora-violet"
+          >
+            <svg
+              viewBox="0 0 24 24"
+              fill="currentColor"
+              className="size-5"
+              aria-hidden
+            >
+              <circle cx="5" cy="12" r="1.8" />
+              <circle cx="12" cy="12" r="1.8" />
+              <circle cx="19" cy="12" r="1.8" />
+            </svg>
+          </button>
+
+          {optionsOpen ? (
+            <div
+              role="menu"
+              className="absolute right-0 top-12 z-[120] flex w-[min(calc(100vw-2rem),17.5rem)] flex-col gap-1 rounded-[18px] bg-bloomora-white p-2 shadow-[0_14px_34px_rgba(74,52,88,0.16)] ring-1 ring-[color:var(--bloomora-border)]"
+            >
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setOptionsOpen(false)
+                  setEditingTitle(true)
+                }}
+                className="flex w-full items-center rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-bloomora-deep transition hover:bg-bloomora-blush"
+              >
+                Editar nombre de la meta
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  toggleTemplate(goal.id)
+                  setOptionsOpen(false)
+                }}
+                className="flex w-full items-center rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-bloomora-deep transition hover:bg-bloomora-blush"
+              >
+                {isTemplate(goal.id)
+                  ? '✓ Enviado a las tareas de hoy'
+                  : 'Enviar a las tareas de hoy'}
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setOptionsOpen(false)
+                  setShareInitialKind(undefined)
+                  setShareOpen(true)
+                }}
+                className="flex w-full items-center rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-bloomora-deep transition hover:bg-bloomora-blush"
+              >
+                Compartir mi logro
+              </button>
+              <div className="my-1 border-t border-[color:var(--bloomora-border)]" />
+              <div className="flex items-center justify-between gap-2 px-3 py-1.5">
+                <span className="text-xs font-semibold text-bloomora-text-muted">
+                  Color del tracker
+                </span>
+                <TrackerColorMenu
+                  value={goal.trackerColorId}
+                  accent={goal.accent}
+                  onChange={(id) => {
+                    setTrackerMut.mutate({ goalId: goal.id, trackerColorId: id })
+                    setOptionsOpen(false)
+                  }}
+                />
+              </div>
+            </div>
           ) : null}
         </div>
       </header>
@@ -220,42 +337,69 @@ export function GoalTrackerPage() {
             Cancelar
           </Button>
         </div>
-      ) : (
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setEditingTitle(true)}
-            className="w-fit text-left text-xs font-semibold text-bloomora-violet underline-offset-2 hover:underline"
-          >
-            Editar nombre de la meta
-          </button>
-          <button
-            type="button"
-            onClick={() => toggleTemplate(goal.id)}
-            className={`rounded-full px-3 py-1 text-xs font-semibold ring-1 transition ${
-              isTemplate(goal.id)
-                ? 'bg-bloomora-lavender-50 text-bloomora-deep ring-bloomora-lilac/45'
-                : 'bg-[color:var(--bloomora-surface-2)] text-[color:var(--bloomora-accent)] ring-[color:var(--bloomora-border)] hover:bg-[color:var(--bloomora-surface-3)]'
-            }`}
-          >
-            {isTemplate(goal.id)
-              ? '✅ Guardado como formato de tarea'
-              : '¿Guardar como formato de tarea?'}
-          </button>
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            className="rounded-full"
-            onClick={() => {
-              setShareInitialKind(undefined)
-              setShareOpen(true)
-            }}
-          >
-            Compartir mi logro
-          </Button>
+      ) : null}
+
+      <GoalReminderEditor
+        mode="card"
+        value={{
+          enabled: goal.reminder?.enabled ?? false,
+          time:
+            goal.reminder?.timeMin != null
+              ? toTimeInputValue(goal.reminder.timeMin)
+              : '07:30',
+          days: goal.reminder?.days ?? [],
+          sound: goal.reminder?.sound ?? 'amanecer',
+        }}
+        onSave={(next) => {
+          setReminderFeedback(null)
+          updateFieldsMut.mutate(
+            {
+              goalId: goal.id,
+              patch: {
+                reminder_enabled: next.enabled,
+                reminder_time_min: next.enabled
+                  ? minutesFromTimeInput(next.time)
+                  : null,
+                reminder_days:
+                  next.enabled && next.days.length > 0 && next.days.length < 7
+                    ? next.days
+                    : null,
+                reminder_sound: next.sound,
+              },
+            },
+            {
+              onSuccess: () => {
+                setReminderFeedback({
+                  kind: 'ok',
+                  text: next.enabled
+                    ? '✓ Recordatorio guardado y listo.'
+                    : '✓ Recordatorio desactivado.',
+                })
+              },
+              onError: () => {
+                setReminderFeedback({
+                  kind: 'err',
+                  text: 'No se pudo guardar el recordatorio. Intenta de nuevo.',
+                })
+              },
+            },
+          )
+        }}
+      />
+
+      {reminderFeedback ? (
+        <div
+          role="status"
+          aria-live="polite"
+          className={
+            reminderFeedback.kind === 'ok'
+              ? 'rounded-2xl border border-[color:var(--bloomora-border)] bg-[color:var(--bloomora-surface-1)] px-4 py-2.5 text-sm font-semibold text-bloomora-deep shadow-sm'
+              : 'rounded-2xl border border-red-200 bg-red-50 px-4 py-2.5 text-sm font-semibold text-red-700'
+          }
+        >
+          {reminderFeedback.text}
         </div>
-      )}
+      ) : null}
 
       {searchParams.get('nueva') === '1' &&
       !onboardingDismissed &&
@@ -292,9 +436,6 @@ export function GoalTrackerPage() {
               objetivo: goal.objetivo,
               bestStreak: goal.bestStreak,
             })}
-        onTrackerColorChange={(id) =>
-          setTrackerMut.mutate({ goalId: goal.id, trackerColorId: id })
-        }
         year={viewYear}
         monthIndex0={viewMonthIndex0}
         completedDays={completedDays}

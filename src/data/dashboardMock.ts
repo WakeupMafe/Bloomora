@@ -55,6 +55,12 @@ export type MockGoalRow = {
   trackerColorId?: string
   /** Datos para recalcular el progreso (goalProgress.ts) sin volver a pedir la meta. */
   progressMeta?: GoalProgressMeta
+  reminder?: {
+    enabled: boolean
+    timeMin: number | null
+    days: number[]
+    sound: string
+  }
 }
 
 /** Nombre nuevo del tipo de meta en UI. MockGoalRow queda como alias temporal. */

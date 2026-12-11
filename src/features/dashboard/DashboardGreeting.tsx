@@ -31,7 +31,7 @@ export function DashboardGreeting({
       ? formatProfileGreeting(String(firstNameProp), mockProfileFirstName)
       : profileFirstName(profile ?? undefined, mockProfileFirstName)
 
-  const heading = title ?? `Hola, ${displayName} 👋`
+  const heading = title ?? `Hola, ${displayName}`
   const sub = subtitle?.trim() ?? ''
 
   return (

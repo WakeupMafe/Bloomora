@@ -65,9 +65,6 @@ export function ListsCard() {
               {isLoading ? '…' : count}
             </span>
           </div>
-          <p className="mt-0.5 text-[0.9375rem] text-bloomora-violet">
-            Organiza listas para cualquier cosa
-          </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Link

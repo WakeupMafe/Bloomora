@@ -122,6 +122,12 @@ export function dbGoalToUi(
     progressMeta: meta,
     accent: uiAccent(row),
     trackerColorId: row.tracker_color_id ?? undefined,
+    reminder: {
+      enabled: row.reminder_enabled === true,
+      timeMin: row.reminder_time_min ?? null,
+      days: row.reminder_days ?? [],
+      sound: row.reminder_sound ?? 'amanecer',
+    },
     completedDaysByMonth:
       Object.keys(completedDaysByMonth).length > 0
         ? completedDaysByMonth

@@ -17,6 +17,8 @@ type EnglishFlashcardListProps = {
   categoryFilter: string;
   autoReviewCategory?: string | null;
   onAutoReviewHandled?: () => void;
+  reviewModalOpen?: boolean;
+  onCloseReviewModal?: () => void;
   onSearchChange: (v: string) => void;
   onCategoryFilterChange: (v: string) => void;
   onEdit: (card: EnglishFlashcard) => void;
@@ -33,6 +35,8 @@ export function EnglishFlashcardList({
   categoryFilter,
   autoReviewCategory,
   onAutoReviewHandled,
+  reviewModalOpen = false,
+  onCloseReviewModal,
   onSearchChange,
   onCategoryFilterChange,
   onEdit,
@@ -137,49 +141,6 @@ export function EnglishFlashcardList({
 
   return (
     <div className="flex min-w-0 flex-col gap-4">
-      {cards.length > 0 ? (
-        <section className="rounded-[1.25rem] bg-white p-4 shadow-[0_8px_28px_-16px_rgba(62,44,65,0.16)] ring-1 ring-[#F0E4E8]">
-          <h2
-            className="text-base font-semibold tracking-tight text-[#3E2C41]"
-            style={{ fontFamily: "Poppins, sans-serif" }}
-          >
-            Repaso
-          </h2>
-          <p className="mt-0.5 text-xs leading-relaxed text-[#8A7A8C]">
-            {errorReviewPack.cards.length > 0
-              ? `${errorReviewPack.cards.length} marcada${errorReviewPack.cards.length === 1 ? "" : "s"} para enfocar.`
-              : "Revisa todo el mazo cuando quieras."}
-          </p>
-          <div className="mt-3 grid grid-cols-[repeat(auto-fit,minmax(min(100%,14rem),1fr))] gap-2">
-            <button
-              type="button"
-              onClick={() => setReviewPack(allReviewPack)}
-              className="inline-flex min-h-12 w-full items-center justify-center rounded-full bg-[#D67A93] px-4 text-sm font-bold text-white shadow-[0_8px_24px_-10px_rgba(214,122,147,0.5)] transition hover:brightness-[1.03]"
-            >
-              Repasar todas
-            </button>
-            {errorReviewPack.cards.length > 0 ? (
-              <button
-                type="button"
-                onClick={() => setReviewPack(errorReviewPack)}
-                className="inline-flex min-h-12 w-full items-center justify-center rounded-full bg-[#FBE3EA] px-4 text-sm font-bold text-[#3E2C41] ring-1 ring-[#F0E4E8] transition hover:bg-[#F7F2F4]"
-              >
-                {`Repasar mis errores (${errorReviewPack.cards.length})`}
-              </button>
-            ) : null}
-            {errorReviewPack.cards.length > 0 ? (
-              <button
-                type="button"
-                onClick={clear}
-                className="inline-flex min-h-12 w-full items-center justify-center rounded-full bg-[#FFF9F7] px-4 text-sm font-semibold text-[#8A7A8C] ring-1 ring-[#F0E4E8] transition hover:text-[#3E2C41]"
-              >
-                Quitar marcas
-              </button>
-            ) : null}
-          </div>
-        </section>
-      ) : null}
-
       <EnglishFlashcardToolbar
         search={search}
         categoryFilter={categoryFilter}
@@ -188,16 +149,16 @@ export function EnglishFlashcardList({
       />
 
       {packs.length === 0 ? (
-        <div className="rounded-[1.25rem] bg-white px-6 py-12 text-center shadow-[0_8px_28px_-16px_rgba(62,44,65,0.12)] ring-1 ring-[#F0E4E8]">
+        <div className="rounded-[22px] bg-[color:var(--bloomora-surface-1)] px-6 py-12 text-center shadow-bloomora-card ring-1 ring-[color:var(--bloomora-border)]">
           <p
-            className="text-base font-semibold text-[#3E2C41]"
+            className="text-base font-bold text-[color:var(--bloomora-text)]"
             style={{ fontFamily: "Poppins, sans-serif" }}
           >
             {cards.length === 0
               ? "Aún no tienes flashcards"
               : "Ninguna coincide con tu búsqueda"}
           </p>
-          <p className="mt-2 text-sm text-[#8A7A8C]">
+          <p className="mt-2 text-sm text-[color:var(--bloomora-text-muted)]">
             {cards.length === 0
               ? "Pulsa «Nueva palabra» para crear la primera."
               : "Prueba otro término o cambia el filtro de categoría."}
@@ -228,6 +189,101 @@ export function EnglishFlashcardList({
           category={reviewPack.category}
           onClose={() => setReviewPack(null)}
         />
+      ) : null}
+
+      {reviewModalOpen && cards.length > 0 ? (
+        <div
+          className="fixed inset-0 z-[10085] flex items-end justify-center bg-black/40 p-0 backdrop-blur-[2px] sm:items-center sm:p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="flashcard-review-modal-title"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) onCloseReviewModal?.();
+          }}
+        >
+          <div className="w-full max-w-md rounded-t-[24px] bg-[color:var(--bloomora-surface-1)] p-5 text-[color:var(--bloomora-text)] shadow-2xl ring-1 ring-[color:var(--bloomora-border)] sm:rounded-[24px]">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h2
+                  id="flashcard-review-modal-title"
+                  className="text-lg font-bold tracking-tight"
+                  style={{ fontFamily: "Poppins, sans-serif" }}
+                >
+                  Repasar mazo
+                </h2>
+                <p className="mt-0.5 text-xs text-[color:var(--bloomora-text-muted)]">
+                  ¿Con qué tarjetas quieres practicar?
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => onCloseReviewModal?.()}
+                aria-label="Cerrar"
+                className="grid size-8 shrink-0 place-items-center rounded-full bg-[color:var(--bloomora-surface-2)] text-sm font-bold text-[color:var(--bloomora-text-muted)] transition hover:bg-[color:var(--bloomora-surface-3)]"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="mt-4 flex flex-col gap-2.5">
+              <button
+                type="button"
+                onClick={() => {
+                  onCloseReviewModal?.();
+                  setReviewPack(allReviewPack);
+                }}
+                className="flex w-full items-center justify-between gap-3 rounded-[18px] bg-[color:var(--bloomora-accent-bg)] p-4 text-left text-[color:var(--bloomora-accent-on)] shadow-sm transition hover:brightness-110"
+              >
+                <div className="min-w-0">
+                  <p className="text-sm font-bold">Repasar todas</p>
+                  <p className="mt-0.5 text-xs opacity-80">
+                    Mazo completo con tus {cards.length} palabras
+                  </p>
+                </div>
+                <span className="shrink-0 rounded-full bg-white/15 px-2.5 py-1 text-[11px] font-bold">
+                  {cards.length} →
+                </span>
+              </button>
+
+              <button
+                type="button"
+                disabled={errorReviewPack.cards.length === 0}
+                onClick={() => {
+                  onCloseReviewModal?.();
+                  setReviewPack(errorReviewPack);
+                }}
+                className="flex w-full items-center justify-between gap-3 rounded-[18px] bg-[color:var(--bloomora-surface-2)] p-4 text-left text-[color:var(--bloomora-text)] ring-1 ring-[color:var(--bloomora-border)] transition hover:bg-[color:var(--bloomora-surface-3)] disabled:cursor-not-allowed disabled:opacity-45"
+              >
+                <div className="min-w-0">
+                  <p className="text-sm font-bold">Mis errores</p>
+                  <p className="mt-0.5 text-xs text-[color:var(--bloomora-text-muted)]">
+                    {errorReviewPack.cards.length > 0
+                      ? "Refuerza las palabras marcadas para repasar"
+                      : "Aún no tienes palabras marcadas como error"}
+                  </p>
+                </div>
+                <span className="shrink-0 rounded-full bg-[color:var(--bloomora-surface-1)] px-2.5 py-1 text-[11px] font-bold text-[color:var(--bloomora-text-muted)] ring-1 ring-[color:var(--bloomora-border)]">
+                  {errorReviewPack.cards.length} →
+                </span>
+              </button>
+            </div>
+
+            {errorReviewPack.cards.length > 0 ? (
+              <div className="mt-3 flex justify-end">
+                <button
+                  type="button"
+                  onClick={() => {
+                    clear();
+                    onCloseReviewModal?.();
+                  }}
+                  className="text-xs font-semibold text-[color:var(--bloomora-text-muted)] underline-offset-2 hover:text-[color:var(--bloomora-text)] hover:underline"
+                >
+                  Quitar marcas de error
+                </button>
+              </div>
+            ) : null}
+          </div>
+        </div>
       ) : null}
 
       <BloomoraConfirmDialog

@@ -179,9 +179,6 @@ export function AdditionalToolsPanel({ className }: AdditionalToolsPanelProps) {
               <h2 className="text-xl font-bold tracking-tight text-bloomora-deep min-[1024px]:text-[1.375rem]">
                 Herramientas
               </h2>
-              <p className="mt-0.5 text-[0.9375rem] text-bloomora-violet">
-                Accesos rápidos
-              </p>
             </div>
             <Link
               to="/app/study-tools"

@@ -156,6 +156,8 @@ function streakBadgeFromDays(diasConsecutivos: number): StreakBadge {
 
 function milestoneFromTotal(total: number): string | null {
   if (total >= 30) return 'Hábito creado 🧠'
+  if (total >= 21) return '3 semanas logradas 🎉'
+  if (total >= 14) return '2 semanas logradas 🎉'
   if (total >= 7) return '1 semana lograda 🎉'
   if (total >= 1) return 'Primer paso 🌱'
   return null

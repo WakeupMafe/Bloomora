@@ -1,6 +1,7 @@
 import { type FormEvent, type ReactNode, useEffect, useId, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Button } from '@/components/ui/Button'
+import { Time12hPicker } from '@/components/ui/Time12hPicker'
 import { bloomoraInputClass } from '@/components/ui/formControls'
 import { WEEKDAY_SHORT } from '@/features/rutinas/rutinaRecurrence'
 import { useBodyScrollLock } from '@/hooks/useBodyScrollLock'
@@ -299,14 +300,14 @@ export function RutinaFormModal({
           <CheckRow checked={hasTime} onChange={setHasTime} label="Tiene horario" />
           {hasTime ? (
             <div className={autoGrid}>
-              <label className="grid gap-1">
+              <div className="grid gap-1">
                 <span className="text-sm font-semibold text-bloomora-deep">Desde</span>
-                <input type="time" className={inputClass} value={startTime} onChange={(e) => setStartTime(e.target.value)} />
-              </label>
-              <label className="grid gap-1">
+                <Time12hPicker value={startTime} onChange={setStartTime} minuteStep={5} />
+              </div>
+              <div className="grid gap-1">
                 <span className="text-sm font-semibold text-bloomora-deep">Hasta</span>
-                <input type="time" className={inputClass} value={endTime} onChange={(e) => setEndTime(e.target.value)} />
-              </label>
+                <Time12hPicker value={endTime} onChange={setEndTime} minuteStep={5} />
+              </div>
             </div>
           ) : null}
         </section>

@@ -1,14 +1,18 @@
 import { MascotAvatar } from '@/components/brand/MascotAvatar'
+import {
+  GoalIcon,
+  GoalMilestoneIcon,
+  inferGoalIconId,
+  stripLeadingEmoji,
+} from '@/components/goals/GoalIconPack'
 import type { MockGoalRow } from '@/data/dashboardMock'
 import { cn } from '@/utils/cn'
 import { GoalTrackerGrid } from '@/features/goals/GoalTrackerGrid'
 import {
-  accentEmoji,
   buildGoalProgressInsights,
   computeStreak,
   daysInMonth,
   moodCaption,
-  moodEmoji,
   trackerMood,
 } from '@/features/goals/goalTrackerUtils'
 import { TrackerColorMenu } from '@/features/goals/TrackerColorMenu'
@@ -54,9 +58,6 @@ export function GoalTrackerPanel({
   goalStartDate,
   streakDays,
   totalMarkedDays,
-  progreso,
-  objetivo,
-  bestStreak,
 }: GoalTrackerPanelProps) {
   const dim = daysInMonth(year, monthIndex0)
   const done = completedDays.filter((d) => d >= 1 && d <= dim)
@@ -68,30 +69,37 @@ export function GoalTrackerPanel({
   const totalShown = Math.max(progress.totalDiasCumplidos, totalMarkedDays ?? 0)
   const mood = trackerMood(count, dim, streak)
   const vivid = ratio >= 0.2
-  const streakSubtitle = progress.streakBadge
-    ? `${progress.streakBadge.emoji} ${progress.streakBadge.label}`
-    : null
-  const encouragement =
+  const cleanTitle = stripLeadingEmoji(title)
+  const iconId = inferGoalIconId(title, accent)
+  const streakSubtitle = progress.streakBadge ? progress.streakBadge.label : null
+  const rawEncouragement =
     progress.comebackMessage ?? progress.milestoneMessage ?? progress.dynamicMessage
+  const encouragement = rawEncouragement
+    .replace(/[\p{Extended_Pictographic}\uFE0F]/gu, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim()
+  const celebrating = mood === 'celebrate' || streak >= 3
 
   return (
     <article
       className={cn(
-        'bloomora-goal-tracker-panel relative overflow-visible rounded-[22px] p-5 pb-20 shadow-[0_8px_28px_rgba(91,74,140,0.08)] ring-1 ring-[color:var(--bloomora-border)] sm:rounded-[26px] sm:p-7 sm:pb-24',
+        'bloomora-goal-tracker-panel relative overflow-visible rounded-[clamp(1.375rem,3vw,1.625rem)] p-[clamp(1.125rem,3.5vw,1.75rem)] shadow-[0_8px_28px_rgba(91,74,140,0.08)] ring-1 ring-[color:var(--bloomora-border)]',
         'bg-[linear-gradient(168deg,#FFF9FC_0%,#FDECF5_32%,#f5ecfc_58%,#D6F0FF_100%)]',
       )}
     >
-      <header className="relative z-[1] flex flex-wrap items-start justify-between gap-3 pr-2 sm:pr-4">
-        <div className="max-w-[min(100%,22rem)] sm:max-w-[min(100%,26rem)]">
-          <p className="text-2xl leading-none sm:text-3xl" aria-hidden>
-            {accentEmoji(accent)}
-          </p>
-          <h1 className="mt-2 text-2xl font-bold tracking-tight text-bloomora-deep sm:text-3xl">
-            {title}
-          </h1>
-          <p className="mt-2 text-sm leading-relaxed text-bloomora-text-muted sm:text-base">
-            Marca los días en los que avanzaste 🌱
-          </p>
+      <header className="relative z-[1] flex flex-wrap items-center justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-3.5">
+          <div className="grid size-11 shrink-0 place-items-center rounded-2xl bg-[color:var(--bloomora-surface-2)] text-[color:var(--bloomora-accent)] ring-1 ring-[color:var(--bloomora-border)]">
+            <GoalIcon id={iconId} className="size-5" />
+          </div>
+          <div className="min-w-0">
+            <h1 className="text-[clamp(1.2rem,3vw,1.75rem)] font-bold leading-tight tracking-tight text-bloomora-deep">
+              {cleanTitle}
+            </h1>
+            <p className="mt-0.5 text-xs font-medium text-bloomora-text-muted sm:text-sm">
+              Marca los días en los que avanzaste
+            </p>
+          </div>
         </div>
         {!readOnly && onTrackerColorChange ? (
           <TrackerColorMenu
@@ -105,42 +113,22 @@ export function GoalTrackerPanel({
       <div
         key={`${year}-${monthIndex0}`}
         className={cn(
-          'relative z-[1] mt-6 space-y-4',
+          'relative z-[1] mt-5 space-y-4',
           monthNavigation && 'bloomora-tracker-month-animate',
         )}
       >
         <div>
-          <div className="mb-1.5 flex flex-wrap items-baseline justify-between gap-2 text-sm">
-            <span
-              className={cn(
-                'font-semibold',
-                vivid ? 'text-bloomora-deep' : 'text-bloomora-text-muted',
-              )}
-            >
-              {count} / {dim} días cumplidos{' '}
-              <span className="font-normal">🌸</span>
-              {progreso != null && objetivo != null ? (
-                <span className="mt-0.5 block text-xs font-normal text-bloomora-text-muted">
-                  Acumulado: {progreso} de {objetivo} días · Racha máx.: {bestStreak ?? 0}
-                </span>
-              ) : null}
+          <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2 text-sm">
+            <span className="font-bold tabular-nums text-bloomora-deep">
+              {count} / {dim} días cumplidos
             </span>
             {streak > 0 ? (
               <span
                 data-vivid={vivid ? 'true' : 'false'}
-                className={cn(
-                  'bloomora-tracker-streak-pill inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-bold',
-                  vivid
-                    ? 'bg-[color:var(--bloomora-surface-2)] text-orange-600 shadow-sm'
-                    : 'bg-[color:var(--bloomora-surface-2)] text-[color:var(--bloomora-text-muted)]',
-                )}
+                className="bloomora-tracker-streak-pill inline-flex items-center gap-1 rounded-full bg-[color:var(--bloomora-surface-2)] px-2.5 py-0.5 text-xs font-semibold text-bloomora-deep ring-1 ring-[color:var(--bloomora-border)]"
               >
-                🔥 {streak} {streak === 1 ? 'día seguido' : 'días seguidos'}
-                {streakSubtitle ? (
-                  <span className="bloomora-tracker-streak-sub font-semibold text-bloomora-deep/80">
-                    — {streakSubtitle}
-                  </span>
-                ) : null}
+                {streak} {streak === 1 ? 'día seguido' : 'días seguidos'}
+                {streakSubtitle ? ` · ${streakSubtitle}` : ''}
               </span>
             ) : null}
           </div>
@@ -177,37 +165,34 @@ export function GoalTrackerPanel({
             minAllowedDate={goalStartDate}
           />
         </div>
-        <p className="px-1 text-sm font-medium text-bloomora-violet/90">
-          ✨ {encouragement}
-        </p>
-        <p className="px-1 text-xs text-bloomora-text-muted">
-          Total: {totalShown} dias cumplidos
-          {progress.ultimoDiaMarcado ? ` · Ultimo: ${progress.ultimoDiaMarcado}` : ''}
-        </p>
-      </div>
+        <div className="mt-2 flex flex-wrap items-end justify-between gap-3 border-t border-[color:var(--bloomora-border)] pt-3">
+          <div className="min-w-[11rem] flex-1 space-y-1.5">
+            <div className="inline-flex w-fit items-center gap-1.5 whitespace-nowrap rounded-full bg-[color:var(--bloomora-surface-2)] px-3 py-1 text-xs font-semibold text-bloomora-deep ring-1 ring-[color:var(--bloomora-border)]">
+              <GoalMilestoneIcon />
+              <span>{encouragement}</span>
+            </div>
+            <p className="text-xs tabular-nums text-bloomora-text-muted">
+              Total: {totalShown} días
+              {progress.ultimoDiaMarcado ? ` · Último: ${progress.ultimoDiaMarcado}` : ''}
+            </p>
+          </div>
 
-      <div
-        className={cn(
-          'pointer-events-none absolute bottom-3 right-2 flex flex-col items-end sm:bottom-4 sm:right-4',
-        )}
-      >
-        <div
-          className={cn(
-            'bloomora-tracker-mood-pill mb-1 rounded-full bg-[color:var(--bloomora-surface-1)] px-2.5 py-1 text-[11px] font-semibold text-bloomora-deep shadow-sm ring-1 ring-[color:var(--bloomora-border)] backdrop-blur-sm sm:text-xs',
-            mood === 'celebrate' && 'text-bloomora-violet',
-          )}
-          aria-hidden
-        >
-          <span className="mr-1">{moodEmoji(mood)}</span>
-          {moodCaption(mood)}
+          <div
+            className="pointer-events-none ml-auto flex shrink-0 items-end gap-2"
+            aria-hidden
+          >
+            <div className="bloomora-tracker-mood-pill mb-1 rounded-full bg-[color:var(--bloomora-surface-2)] px-3 py-1 text-xs font-semibold text-bloomora-deep ring-1 ring-[color:var(--bloomora-border)]">
+              {moodCaption(mood)}
+            </div>
+            <MascotAvatar
+              className={cn(
+                'w-[clamp(3.25rem,12vw,4.25rem)] drop-shadow-[0_6px_14px_rgba(15,23,42,0.14)] transition-transform duration-300',
+                mood === 'neutral' && 'opacity-90',
+                celebrating && 'scale-105 motion-safe:animate-bounce',
+              )}
+            />
+          </div>
         </div>
-        <MascotAvatar
-          className={cn(
-            'w-[4.5rem] drop-shadow-[0_6px_16px_rgba(124,107,181,0.25)] sm:w-[5.5rem]',
-            mood === 'neutral' && 'opacity-[0.88] saturate-[0.92]',
-            mood === 'celebrate' && 'scale-105',
-          )}
-        />
       </div>
     </article>
   )

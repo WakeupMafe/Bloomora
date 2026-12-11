@@ -69,7 +69,7 @@ export const ShareAchievementCard = forwardRef<
       <div
         className={cn(
           'relative flex h-full flex-col',
-          format === 'story' ? 'px-[72px] py-[96px]' : 'px-[64px] py-[72px]',
+          format === 'story' ? 'px-[68px] py-[68px]' : 'px-[60px] py-[52px]',
         )}
       >
         {/* Header marca */}
@@ -138,12 +138,13 @@ export const ShareAchievementCard = forwardRef<
           {stats.dateRangeLabel}
         </p>
 
-        {/* Hero número + Bloomy */}
-        <div className="mt-10 flex items-end justify-between gap-4">
+        {/* Hero número + Bloomy (38.2% superior en proporción áurea) */}
+        <div className="mt-6 flex items-end justify-between gap-4">
           <div>
             <p
               className={cn(
-                'text-[160px] font-bold leading-none tabular-nums',
+                'font-bold leading-none tabular-nums',
+                format === 'story' ? 'text-[144px]' : 'text-[118px]',
                 onPhoto ? 'text-white' : 'text-bloomora-rose-deep',
               )}
             >
@@ -151,7 +152,7 @@ export const ShareAchievementCard = forwardRef<
             </p>
             <p
               className={cn(
-                'mt-2 text-[32px] font-bold',
+                'mt-1.5 text-[30px] font-bold',
                 onPhoto ? 'text-white/85' : 'text-bloomora-violet',
               )}
             >
@@ -161,11 +162,11 @@ export const ShareAchievementCard = forwardRef<
           <img
             src={bunnyCelebrate}
             alt=""
-            width={320}
-            height={320}
+            width={280}
+            height={280}
             className={cn(
               'object-contain',
-              format === 'story' ? 'mb-2 h-[300px] w-[300px]' : 'h-[260px] w-[260px]',
+              format === 'story' ? 'h-[248px] w-[248px]' : 'h-[208px] w-[208px]',
             )}
             draggable={false}
           />
@@ -174,7 +175,7 @@ export const ShareAchievementCard = forwardRef<
         {/* Stats */}
         <div
           className={cn(
-            'mt-8 grid grid-cols-3 gap-3 rounded-[28px] p-5',
+            'mt-6 grid grid-cols-3 gap-3 rounded-[26px] p-4',
             onPhoto ? 'bg-white/15 backdrop-blur-md' : 'bg-white/80 ring-1 ring-bloomora-line/30',
           )}
         >
@@ -198,44 +199,115 @@ export const ShareAchievementCard = forwardRef<
           />
         </div>
 
-        {/* Grid progreso */}
+        {/* Grid progreso multi-mes */}
         <div
           className={cn(
-            'mt-6 flex-1 rounded-[28px] p-5',
+            'mt-6 flex flex-1 flex-col overflow-hidden rounded-[28px] p-5',
             onPhoto ? 'bg-white/15 backdrop-blur-md' : 'bg-white/75 ring-1 ring-bloomora-line/25',
           )}
         >
-          <p
-            className={cn(
-              'text-[26px] font-bold',
-              onPhoto ? 'text-white' : 'text-bloomora-deep',
-            )}
-          >
-            Tu progreso
-          </p>
-          <div
-            className="mt-4 grid gap-2"
-            style={{
-              gridTemplateColumns: `repeat(${Math.min(8, stats.cells.length)}, minmax(0, 1fr))`,
-            }}
-          >
-            {stats.cells.map((cell) => (
-              <div
-                key={cell.day}
+          <div className="flex items-center justify-between gap-3">
+            <p
+              className={cn(
+                'text-[26px] font-bold',
+                onPhoto ? 'text-white' : 'text-bloomora-deep',
+              )}
+            >
+              Tu progreso
+            </p>
+            {stats.hiddenMonthsCount > 0 ? (
+              <span
                 className={cn(
-                  'flex aspect-square items-center justify-center rounded-xl text-[20px] font-bold tabular-nums',
-                  cell.done
-                    ? onPhoto
-                      ? 'bg-white text-bloomora-rose-deep'
-                      : 'bg-bloomora-rose-deep text-white'
-                    : onPhoto
-                      ? 'border border-dashed border-white/50 text-white/70'
-                      : 'border border-dashed border-bloomora-line/50 text-bloomora-text-muted',
+                  'rounded-full px-3 py-1 text-[18px] font-bold',
+                  onPhoto
+                    ? 'bg-white/20 text-white'
+                    : 'bg-bloomora-blush text-bloomora-rose-deep',
                 )}
               >
-                {cell.day}
-              </div>
-            ))}
+                +{stats.hiddenMonthsCount}{' '}
+                {stats.hiddenMonthsCount === 1 ? 'mes anterior' : 'meses anteriores'}
+              </span>
+            ) : null}
+          </div>
+
+          <div
+            className={cn(
+              'mt-4 grid flex-1 content-start gap-4',
+              stats.months.length >= 3 ||
+                (stats.months.length === 2 && format === 'post')
+                ? 'grid-cols-2'
+                : 'grid-cols-1',
+            )}
+          >
+            {stats.months.map((m) => {
+              const twoStacked = stats.months.length === 2 && format === 'story'
+              const sideBySide =
+                stats.months.length >= 3 ||
+                (stats.months.length === 2 && format === 'post')
+              const dense = stats.months.length >= 3
+              return (
+                <div
+                  key={m.yearMonth}
+                  className={cn(
+                    'rounded-[20px]',
+                    dense ? 'p-3' : 'p-4',
+                    onPhoto ? 'bg-black/20' : 'bg-white/75 ring-1 ring-bloomora-line/20',
+                  )}
+                >
+                  <div className="mb-2.5 flex items-baseline justify-between gap-2">
+                    <p
+                      className={cn(
+                        'font-bold leading-tight',
+                        dense ? 'text-[18px]' : sideBySide ? 'text-[20px]' : 'text-[22px]',
+                        onPhoto ? 'text-white' : 'text-bloomora-deep',
+                      )}
+                    >
+                      {sideBySide ? m.shortLabel : m.label}
+                    </p>
+                    <span
+                      className={cn(
+                        'shrink-0 font-bold tabular-nums',
+                        dense ? 'text-[16px]' : sideBySide ? 'text-[18px]' : 'text-[19px]',
+                        onPhoto ? 'text-white/80' : 'text-bloomora-violet',
+                      )}
+                    >
+                      {m.doneCount} d
+                    </span>
+                  </div>
+                  <div
+                    className={cn(
+                      'grid grid-cols-7',
+                      dense ? 'gap-1' : sideBySide ? 'gap-1.5' : twoStacked ? 'gap-2' : 'gap-2.5',
+                    )}
+                  >
+                    {m.cells.map((cell) => (
+                      <div
+                        key={cell.day}
+                        className={cn(
+                          'flex items-center justify-center font-bold tabular-nums',
+                          twoStacked
+                            ? 'h-[48px] rounded-xl text-[19px]'
+                            : dense
+                              ? 'aspect-square rounded-md text-[13px]'
+                              : sideBySide
+                                ? 'aspect-square rounded-lg text-[16px]'
+                                : 'aspect-square rounded-xl text-[20px]',
+                          cell.done
+                            ? onPhoto
+                              ? 'bg-white text-bloomora-rose-deep'
+                              : 'bg-bloomora-rose-deep text-white'
+                            : onPhoto
+                              ? 'border border-dashed border-white/45 text-white/65'
+                              : 'border border-dashed border-bloomora-line/50 text-bloomora-text-muted',
+                        )}
+                      >
+                        {cell.day}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )
+            })}
           </div>
         </div>
 

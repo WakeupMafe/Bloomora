@@ -9,6 +9,11 @@ import {
   itemsForDay,
   mondayOf,
 } from '@/features/rutinas/rutinaRecurrence'
+import {
+  isQuickFlashcardComplete,
+  isQuickFlashcardDraft,
+} from '@/features/flashcards/flashcardQuickMode'
+import { useBloomoraEnglishFlashcards } from '@/hooks/useBloomoraEnglishFlashcards'
 import { usePopoverDismiss } from '@/hooks/usePopoverDismiss'
 import { useAutoRutinasToHoy, useRutinaOccurrences, useRutinas } from '@/hooks/useRutinas'
 import { addDaysToDateKey, toDateKeyLocal } from '@/utils/agendaTime'
@@ -63,7 +68,16 @@ export function RutinasBellButton() {
 
   const { data: rutinas, isLoading } = useRutinas(cedula)
   const { data: occurrences } = useRutinaOccurrences(cedula, fromKey, tomorrowKey)
+  const { data: flashcards = [] } = useBloomoraEnglishFlashcards(cedula)
   useAutoRutinasToHoy(cedula, rutinas, occurrences, todayKey)
+
+  const pendingFlashcards = useMemo(
+    () =>
+      flashcards.filter(
+        (c) => isQuickFlashcardDraft(c) && !isQuickFlashcardComplete(c),
+      ),
+    [flashcards],
+  )
 
   const occMap = useMemo(() => indexOccurrences(occurrences ?? []), [occurrences])
   const list = rutinas ?? []
@@ -74,7 +88,11 @@ export function RutinasBellButton() {
   const tomorrowItems = itemsForDay(list, occMap, tomorrowKey)
 
   const pendingToday = todayItems.filter((i) => i.occurrence?.status !== 'done')
-  const count = pendingToday.length + flexPending.length + tomorrowItems.length
+  const count =
+    pendingToday.length +
+    flexPending.length +
+    tomorrowItems.length +
+    (pendingFlashcards.length > 0 ? 1 : 0)
   const hasAlert = count > 0
 
   const [open, setOpen] = useState(false)
@@ -211,6 +229,23 @@ export function RutinasBellButton() {
               ) : null}
             </>
           )}
+
+          {pendingFlashcards.length > 0 ? (
+            <div className="flex items-center justify-between gap-3 rounded-[10px] border border-[color:var(--bloomora-border)] bg-[color:var(--bloomora-surface-2)] px-4 py-3">
+              <div className="min-w-0">
+                <p className="text-xs font-bold uppercase tracking-wide text-[color:var(--bloomora-text-muted)]">
+                  Flashcards · Por completar
+                </p>
+                <p className="mt-0.5 text-sm font-semibold text-[color:var(--bloomora-text)]">
+                  Tienes {pendingFlashcards.length}{' '}
+                  {pendingFlashcards.length === 1 ? 'tarjeta pendiente' : 'tarjetas pendientes'} por completar
+                </p>
+              </div>
+              <Link to="/app/flashcards" className={pillClass} onClick={close}>
+                Completar
+              </Link>
+            </div>
+          ) : null}
         </div>
       ) : null}
     </>

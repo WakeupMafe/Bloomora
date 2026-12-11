@@ -15,13 +15,10 @@ import {
   useSetGoalDayMutation,
 } from "@/hooks/useBloomoraGoals";
 import { useAgendaMutations } from "@/hooks/useBloomoraAgenda";
-import {
-  getCompletedDaysForMonth,
-  monthLabelEs,
-} from "@/features/goals/goalTrackerUtils";
+import { getCompletedDaysForMonth } from "@/features/goals/goalTrackerUtils";
 import { listAgendaTasksLinkedToGoal } from "@/services/supabase/agendaRepo";
 import { requireSupabase } from "@/services/supabase/typedClient";
-import { toDateKeyLocal } from "@/utils/agendaTime";
+import { formatMinutes12h, toDateKeyLocal } from "@/utils/agendaTime";
 import { cn } from "@/utils/cn";
 
 /** Retraso para distinguir clic simple (abrir tracker) de doble clic (marcar hoy). */
@@ -212,6 +209,11 @@ function GoalListRow({
               {caption}
             </span>
           </div>
+          {goal.reminder?.enabled && goal.reminder.timeMin != null ? (
+            <p className="mt-1 text-[0.75rem] font-semibold text-bloomora-violet">
+              ⏰ {formatMinutes12h(goal.reminder.timeMin)}
+            </p>
+          ) : null}
           <div
             className="mt-2 h-2 overflow-hidden rounded-full bg-[color:var(--bloomora-surface-2)] ring-1 ring-[color:var(--bloomora-border)]"
             role="progressbar"
@@ -271,9 +273,6 @@ export function GoalProgressCard({ className }: GoalProgressCardProps) {
   const shareGoal = goals.find((g) => g.id === shareGoalId) ?? null;
 
   const now = new Date();
-  const monthLabelRaw = monthLabelEs(now.getFullYear(), now.getMonth());
-  const monthLabel =
-    monthLabelRaw.charAt(0).toUpperCase() + monthLabelRaw.slice(1);
   const dayOfMonth = now.getDate();
 
   const total = goals.length;
@@ -383,9 +382,6 @@ export function GoalProgressCard({ className }: GoalProgressCardProps) {
           <h2 className="text-xl font-bold tracking-tight text-bloomora-deep min-[1024px]:text-[1.375rem]">
             Tus metas
           </h2>
-          <p className="mt-0.5 text-[0.9375rem] font-medium text-bloomora-violet">
-            {monthLabel}
-          </p>
         </div>
         <div className="flex shrink-0 items-center gap-2">
           <Link

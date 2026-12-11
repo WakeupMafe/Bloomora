@@ -293,6 +293,10 @@ export function useInsertGoalMutation(cedula: string | null) {
       start_date?: string | null
       end_date?: string | null
       tracker_color_id?: string | null
+      reminder_enabled?: boolean
+      reminder_time_min?: number | null
+      reminder_days?: number[] | null
+      reminder_sound?: string | null
     }) => {
       if (!cedula) throw new Error('Sin sesión')
       return insertGoal(requireSupabase(), cedula, fields)
@@ -310,9 +314,18 @@ type GoalFieldPatch = Partial<{
   percent_display: number
   tracker_color_id: string | null
   prioridad: 'Alta' | 'Media' | 'Baja'
+  reminder_enabled: boolean
+  reminder_time_min: number | null
+  reminder_days: number[] | null
+  reminder_sound: string
 }>
 
 function applyGoalFieldPatch(goal: MockGoalRow, patch: GoalFieldPatch): MockGoalRow {
+  const hasReminderPatch =
+    patch.reminder_enabled !== undefined ||
+    patch.reminder_time_min !== undefined ||
+    patch.reminder_days !== undefined ||
+    patch.reminder_sound !== undefined
   return {
     ...goal,
     ...(patch.title !== undefined ? { title: patch.title } : {}),
@@ -330,6 +343,22 @@ function applyGoalFieldPatch(goal: MockGoalRow, patch: GoalFieldPatch): MockGoal
       ? { trackerColorId: patch.tracker_color_id ?? undefined }
       : {}),
     ...(patch.prioridad !== undefined ? { prioridad: patch.prioridad } : {}),
+    ...(hasReminderPatch
+      ? {
+          reminder: {
+            enabled: patch.reminder_enabled ?? goal.reminder?.enabled ?? false,
+            timeMin:
+              patch.reminder_time_min !== undefined
+                ? patch.reminder_time_min
+                : (goal.reminder?.timeMin ?? null),
+            days:
+              patch.reminder_days !== undefined
+                ? (patch.reminder_days ?? [])
+                : (goal.reminder?.days ?? []),
+            sound: patch.reminder_sound ?? goal.reminder?.sound ?? 'amanecer',
+          },
+        }
+      : {}),
   }
 }
 

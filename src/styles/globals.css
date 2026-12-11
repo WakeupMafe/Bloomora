@@ -859,6 +859,17 @@
    * Tracker de metas (panel + cuadrícula): fondo calendario gris mate, círculos de día blancos.
    * Los gradientes pastel del componente se anulan aquí cuando `data-bloomora-theme="dark"`.
    */
+  html[data-bloomora-theme-id]:not([data-bloomora-theme-id='pink']) .bloomora-goal-tracker-panel {
+    background: var(--bloomora-surface-1);
+    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.06);
+    --tw-ring-color: var(--bloomora-border);
+  }
+
+  html[data-bloomora-theme-id='andrew'] .bloomora-goal-tracker-panel {
+    background: transparent;
+    box-shadow: none;
+  }
+
   html[data-bloomora-mode='dark'] .bloomora-goal-tracker-panel {
     background: var(--bloomora-surface-1);
     box-shadow: 0 8px 32px rgba(0, 0, 0, 0.55);

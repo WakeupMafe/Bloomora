@@ -9,6 +9,7 @@ import { Link } from "react-router-dom";
 import { defaultNewBlockDurationMin } from "@/data/dashboardMock";
 import { EmptyDayState } from "@/components/auth/EmptyDayState";
 import { DashboardCard } from "@/components/dashboard/DashboardCard";
+import { Time12hPicker } from "@/components/ui/Time12hPicker";
 import { AgendaTaskRow } from "@/features/dashboard/AgendaTaskRow";
 import { AgendaTaskSubsteps } from "@/features/dashboard/AgendaTaskSubsteps";
 import { useTaskBlockCountdown } from "@/contexts/TaskBlockCountdownContext";
@@ -605,26 +606,24 @@ export function AgendaCard({ className }: AgendaCardProps) {
                           autoFocus
                         />
                       </label>
-                      <label className="block text-xs font-medium text-bloomora-text-muted">
-                        Hora de inicio
-                        <input
-                          type="time"
-                          step={300}
+                      <div className="block text-xs font-medium text-bloomora-text-muted">
+                        <span className="block">Hora de inicio</span>
+                        <Time12hPicker
                           value={editStartTime}
-                          onChange={(e) => setEditStartTime(e.target.value)}
-                          className="mt-1.5 w-full rounded-xl border border-bloomora-sky-deep/35 bg-bloomora-white px-3 py-2.5 text-sm font-semibold text-bloomora-deep outline-none ring-bloomora-sky/40 focus:ring-2"
+                          onChange={setEditStartTime}
+                          minuteStep={5}
+                          className="mt-1.5"
                         />
-                      </label>
-                      <label className="block text-xs font-medium text-bloomora-text-muted">
-                        Hora de fin
-                        <input
-                          type="time"
-                          step={300}
+                      </div>
+                      <div className="block text-xs font-medium text-bloomora-text-muted">
+                        <span className="block">Hora de fin</span>
+                        <Time12hPicker
                           value={editEndTime}
-                          onChange={(e) => setEditEndTime(e.target.value)}
-                          className="mt-1.5 w-full rounded-xl border border-bloomora-sky-deep/35 bg-bloomora-white px-3 py-2.5 text-sm font-semibold text-bloomora-deep outline-none ring-bloomora-sky/40 focus:ring-2"
+                          onChange={setEditEndTime}
+                          minuteStep={5}
+                          className="mt-1.5"
                         />
-                      </label>
+                      </div>
                       {editFormError ? (
                         <p
                           className="text-sm font-medium text-red-600"
@@ -833,26 +832,24 @@ export function AgendaCard({ className }: AgendaCardProps) {
                 autoFocus
               />
             </label>
-            <label className="block text-xs font-medium text-bloomora-text-muted">
-              Hora de inicio
-              <input
-                type="time"
-                step={300}
+            <div className="block text-xs font-medium text-bloomora-text-muted">
+              <span className="block">Hora de inicio</span>
+              <Time12hPicker
                 value={draftStartTime}
-                onChange={(e) => setDraftStartTime(e.target.value)}
-                className="mt-1.5 w-full rounded-xl border border-[color:var(--bloomora-border)] bg-bloomora-white px-3 py-2.5 text-sm font-semibold text-bloomora-deep outline-none ring-bloomora-lilac/30 focus:ring-2"
+                onChange={setDraftStartTime}
+                minuteStep={5}
+                className="mt-1.5"
               />
-            </label>
-            <label className="block text-xs font-medium text-bloomora-text-muted">
-              Hora de fin
-              <input
-                type="time"
-                step={300}
+            </div>
+            <div className="block text-xs font-medium text-bloomora-text-muted">
+              <span className="block">Hora de fin</span>
+              <Time12hPicker
                 value={draftEndTime}
-                onChange={(e) => setDraftEndTime(e.target.value)}
-                className="mt-1.5 w-full rounded-xl border border-[color:var(--bloomora-border)] bg-bloomora-white px-3 py-2.5 text-sm font-semibold text-bloomora-deep outline-none ring-bloomora-lilac/30 focus:ring-2"
+                onChange={setDraftEndTime}
+                minuteStep={5}
+                className="mt-1.5"
               />
-            </label>
+            </div>
             {createFormError ? (
               <p className="text-sm font-medium text-red-600" role="alert">
                 {createFormError}

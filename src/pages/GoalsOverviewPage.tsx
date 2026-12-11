@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Button } from '@/components/ui/Button'
 import ConejoBoy from '@/assets/ConejoBoy.png'
@@ -51,6 +51,26 @@ export function GoalsOverviewPage() {
     () => new Date().getMonth(),
   )
   const [viewMode, setViewMode] = useState<GoalsViewMode>('calendario')
+  const [menuOpen, setMenuOpen] = useState(false)
+  const menuRef = useRef<HTMLDivElement | null>(null)
+
+  useEffect(() => {
+    if (!menuOpen) return
+    const onDown = (event: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
+        setMenuOpen(false)
+      }
+    }
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setMenuOpen(false)
+    }
+    document.addEventListener('mousedown', onDown)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('mousedown', onDown)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [menuOpen])
 
   const shiftMonth = useCallback((delta: number) => {
     const d = new Date(viewYear, viewMonthIndex0 + delta, 1)
@@ -84,35 +104,66 @@ export function GoalsOverviewPage() {
   }
 
   return (
-    <div className="app-shell-padding app-shell-padding--goals-wide app-content-fluid mx-auto flex min-h-dvh flex-col gap-8 bg-bloomora-snow pb-12">
-      <div>
-        <h1 className="app-fluid-title font-bold text-bloomora-deep">Todas las metas</h1>
-        <p className="mt-1 text-sm text-bloomora-text-muted">
-          Organiza y filtra tus metas como en un mini workspace.
-        </p>
+    <div className="app-shell-padding app-shell-padding--goals-wide app-content-fluid mx-auto flex min-h-dvh flex-col gap-5 bg-bloomora-snow pb-12">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <h1 className="app-fluid-title font-bold text-bloomora-deep">Metas</h1>
+          <p className="mt-1 text-sm text-bloomora-text-muted">
+            Organiza y haz seguimiento a tu progreso.
+          </p>
+        </div>
+
+        {goals.length > 0 ? (
+          <div ref={menuRef} className="relative">
+            <button
+              type="button"
+              aria-label="Más opciones de metas"
+              aria-expanded={menuOpen}
+              onClick={() => setMenuOpen((prev) => !prev)}
+              className="inline-flex size-10 items-center justify-center rounded-full bg-[color:var(--bloomora-surface-1)] text-lg font-bold text-[color:var(--bloomora-text)] ring-1 ring-[color:var(--bloomora-border)] transition hover:bg-[color:var(--bloomora-surface-2)]"
+            >
+              ⋯
+            </button>
+            {menuOpen ? (
+              <div className="absolute right-0 z-30 mt-2 w-56 rounded-2xl bg-[color:var(--bloomora-surface-1)] p-1.5 shadow-bloomora-card ring-1 ring-[color:var(--bloomora-border)]">
+                <button
+                  type="button"
+                  disabled={isLoading || clearGoalsMut.isPending}
+                  onClick={() => {
+                    setMenuOpen(false)
+                    void handleClearGoals()
+                  }}
+                  className="flex w-full items-center rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-[color:var(--bloomora-danger-fg)] transition hover:bg-[color:var(--bloomora-danger-soft)] disabled:opacity-50"
+                >
+                  Limpiar todas las metas
+                </button>
+              </div>
+            ) : null}
+          </div>
+        ) : null}
       </div>
 
-      <section className="rounded-[18px] bg-[color:var(--bloomora-surface-1)] p-3 ring-1 ring-[color:var(--bloomora-border)]">
-        <p className="mb-2 text-sm font-semibold text-[color:var(--bloomora-text)]">Tus metas</p>
-        <div className="flex flex-wrap items-center gap-2 rounded-full bg-[color:var(--bloomora-surface-2)] p-1">
-          {(['lista', 'tablero', 'calendario'] as const).map((mode) => (
-            <button
-              key={mode}
-              type="button"
-              onClick={() => setViewMode(mode)}
-              className={`rounded-full px-3 py-1.5 text-sm font-semibold ring-1 transition ${
-                viewMode === mode
-                  ? 'bg-[color:var(--bloomora-accent-bg)] text-[color:var(--bloomora-accent-on)] ring-[color:var(--bloomora-accent-bg)]'
-                  : 'bg-transparent text-[color:var(--bloomora-accent)] ring-transparent hover:bg-[color:var(--bloomora-surface-3)]'
-              }`}
-            >
-              {mode[0].toUpperCase() + mode.slice(1)}
-            </button>
-          ))}
-        </div>
-      </section>
+      <nav
+        aria-label="Vista de metas"
+        className="grid grid-cols-3 gap-1 rounded-full bg-[color:var(--bloomora-surface-2)] p-1 ring-1 ring-[color:var(--bloomora-border)]"
+      >
+        {(['lista', 'tablero', 'calendario'] as const).map((mode) => (
+          <button
+            key={mode}
+            type="button"
+            onClick={() => setViewMode(mode)}
+            className={`rounded-full px-3 py-2 text-center text-sm font-semibold transition ${
+              viewMode === mode
+                ? 'bg-[color:var(--bloomora-accent-bg)] text-[color:var(--bloomora-accent-on)] shadow-sm'
+                : 'bg-transparent text-[color:var(--bloomora-text-muted)] hover:text-[color:var(--bloomora-text)]'
+            }`}
+          >
+            {mode[0].toUpperCase() + mode.slice(1)}
+          </button>
+        ))}
+      </nav>
 
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex items-center justify-center">
         <MonthNavPill
           className="mb-0"
           year={viewYear}
@@ -121,16 +172,6 @@ export function GoalsOverviewPage() {
           onNext={() => shiftMonth(1)}
           compact
         />
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          className="border-[color:var(--bloomora-danger-fg)] bg-[color:var(--bloomora-danger-soft)] text-[color:var(--bloomora-danger-fg)] hover:brightness-110"
-          disabled={isLoading || goals.length === 0 || clearGoalsMut.isPending}
-          onClick={handleClearGoals}
-        >
-          Limpiar todo
-        </Button>
       </div>
 
       <div className="flex flex-col gap-10">
@@ -243,23 +284,55 @@ export function GoalsOverviewPage() {
         ) : null}
 
         {!isLoading && viewMode === 'calendario'
-          ? goals.map((goal) => (
-              <section
-                key={goal.id}
-                className="rounded-[22px] bg-[color:var(--bloomora-surface-1)] p-4 shadow-bloomora-card ring-1 ring-[color:var(--bloomora-border)] sm:p-5"
-              >
-                <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
-                  <div>
-                    <h2 className="text-lg font-bold text-[color:var(--bloomora-text)]">
-                      {goal.title}
-                    </h2>
-                    <p className="mt-1 text-sm text-[color:var(--bloomora-text-muted)]">{goal.categoria}</p>
-                    <p className="text-xs font-medium text-[color:var(--bloomora-text-muted)]">
-                      {(daysByGoalId.get(goal.id) ?? []).length} / {goal.objetivo} días · 🔥 {goal.streak}{' '}
-                      {goal.streak === 1 ? 'dia' : 'dias'}
-                    </p>
+          ? goals.map((goal) => {
+              const completedDays = daysByGoalId.get(goal.id) ?? []
+              const progressPct = Math.min(
+                100,
+                Math.round(
+                  (completedDays.length / Math.max(1, goal.objetivo || 1)) * 100,
+                ),
+              )
+              return (
+                <section
+                  key={goal.id}
+                  className="flex flex-col gap-3.5 rounded-[24px] bg-[color:var(--bloomora-surface-1)] p-5 shadow-bloomora-card ring-1 ring-[color:var(--bloomora-border)]"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <h2 className="text-[17px] font-bold leading-snug tracking-tight text-[color:var(--bloomora-text)]">
+                        {goal.title}
+                      </h2>
+                      <p className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs font-medium text-[color:var(--bloomora-text-muted)]">
+                        <span>{goal.categoria}</span>
+                        <span aria-hidden="true">·</span>
+                        <span>
+                          {completedDays.length} / {goal.objetivo} días
+                        </span>
+                        <span aria-hidden="true">·</span>
+                        <span>
+                          🔥 {goal.streak} {goal.streak === 1 ? 'día' : 'días'}
+                        </span>
+                      </p>
+                    </div>
+                    <Link
+                      to={`/app/goals/${goal.id}/tracker`}
+                      className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[color:var(--bloomora-surface-2)] px-3 py-1.5 text-xs font-semibold text-[color:var(--bloomora-text)] ring-1 ring-[color:var(--bloomora-border)] transition hover:bg-[color:var(--bloomora-surface-3)]"
+                    >
+                      Abrir →
+                    </Link>
                   </div>
-                  <div className="flex flex-wrap items-center justify-end gap-2">
+
+                  <div
+                    className="h-[3px] w-full overflow-hidden rounded-full bg-[color:var(--bloomora-surface-2)]"
+                    aria-hidden="true"
+                  >
+                    <div
+                      className="h-full rounded-full bg-[color:var(--bloomora-accent-bg)] transition-[width] duration-300"
+                      style={{ width: `${Math.max(progressPct, completedDays.length > 0 ? 6 : 0)}%` }}
+                    />
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <GoalPriorityPicker
                       value={goal.prioridad}
                       onChange={(p) => handlePriorityChange(goal.id, p)}
@@ -276,36 +349,31 @@ export function GoalsOverviewPage() {
                         setTrackerMut.mutate({ goalId: goal.id, trackerColorId: id })
                       }
                     />
-                    <Link
-                      to={`/app/goals/${goal.id}/tracker`}
-                      className={openMetaPill}
-                    >
-                      Abrir meta
-                    </Link>
                   </div>
-                </div>
-                <GoalTrackerGrid
-                  compact
-                  showMonthBanner={false}
-                  year={viewYear}
-                  monthIndex0={viewMonthIndex0}
-                  accent={goal.accent}
-                  trackerColorId={goal.trackerColorId}
-                  minAllowedDate={goal.fecha_inicio}
-                  completedDays={daysByGoalId.get(goal.id) ?? []}
-                  pendingDays={pendingByGoal.get(goal.id)}
-                  onToggleDay={(day, done) =>
-                    setGoalDay.mutate({
-                      goalId: goal.id,
-                      year: viewYear,
-                      monthIndex0: viewMonthIndex0,
-                      day,
-                      done,
-                    })
-                  }
-                />
-              </section>
-            ))
+
+                  <GoalTrackerGrid
+                    compact
+                    showMonthBanner={false}
+                    year={viewYear}
+                    monthIndex0={viewMonthIndex0}
+                    accent={goal.accent}
+                    trackerColorId={goal.trackerColorId}
+                    minAllowedDate={goal.fecha_inicio}
+                    completedDays={completedDays}
+                    pendingDays={pendingByGoal.get(goal.id)}
+                    onToggleDay={(day, done) =>
+                      setGoalDay.mutate({
+                        goalId: goal.id,
+                        year: viewYear,
+                        monthIndex0: viewMonthIndex0,
+                        day,
+                        done,
+                      })
+                    }
+                  />
+                </section>
+              )
+            })
           : null}
       </div>
     </div>

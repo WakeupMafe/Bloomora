@@ -7,9 +7,11 @@ import {
 } from '@/features/goals/goalTrackerUtils'
 import {
   MILESTONE_STREAKS,
+  MIN_SHARE_DAYS,
   type ShareAchievementStats,
   type ShareDayCell,
   type ShareMilestoneKind,
+  type ShareMonthGrid,
 } from '@/features/share-achievement/shareAchievementTypes'
 
 const MONTH_SHORT = [
@@ -27,8 +29,68 @@ const MONTH_SHORT = [
   'dic',
 ] as const
 
+const MONTH_LONG = [
+  'Enero',
+  'Febrero',
+  'Marzo',
+  'Abril',
+  'Mayo',
+  'Junio',
+  'Julio',
+  'Agosto',
+  'Septiembre',
+  'Octubre',
+  'Noviembre',
+  'Diciembre',
+] as const
+
+const DAY_MS = 86_400_000
+
+export function shareCategoryFromTotalDays(totalDays: number): string {
+  if (totalDays >= 90) return 'Categoría Leyenda'
+  if (totalDays >= 45) return 'Categoría Imparable'
+  if (totalDays >= 21) return 'Categoría Master'
+  if (totalDays >= 14) return 'Categoría Constante'
+  return 'Categoría Principiante'
+}
+
+function toUtcMs(year: number, monthIndex0: number, day: number): number {
+  return Date.UTC(year, monthIndex0, day)
+}
+
+function parseYm(ym: string): { year: number; monthIndex0: number } | null {
+  const m = /^(\d{4})-(\d{2})$/.exec(ym)
+  if (!m) return null
+  const year = Number(m[1])
+  const monthIndex0 = Number(m[2]) - 1
+  if (!Number.isFinite(year) || monthIndex0 < 0 || monthIndex0 > 11) return null
+  return { year, monthIndex0 }
+}
+
 function formatDayMonth(day: number, monthIndex0: number, year: number): string {
   return `${day} ${MONTH_SHORT[monthIndex0]} ${year}`
+}
+
+function formatCrossMonthRange(firstMs: number, lastMs: number): string {
+  const a = new Date(firstMs)
+  const b = new Date(lastMs)
+  const ay = a.getUTCFullYear()
+  const am = a.getUTCMonth()
+  const ad = a.getUTCDate()
+  const by = b.getUTCFullYear()
+  const bm = b.getUTCMonth()
+  const bd = b.getUTCDate()
+
+  if (ay === by && am === bm && ad === bd) {
+    return formatDayMonth(ad, am, ay)
+  }
+  if (ay === by && am === bm) {
+    return `${ad} – ${bd} ${MONTH_SHORT[am]} ${ay}`
+  }
+  if (ay === by) {
+    return `${ad} ${MONTH_SHORT[am]} – ${bd} ${MONTH_SHORT[bm]} ${ay}`
+  }
+  return `${ad} ${MONTH_SHORT[am]} ${ay} – ${bd} ${MONTH_SHORT[bm]} ${by}`
 }
 
 export function formatShareDateRange(
@@ -41,11 +103,7 @@ export function formatShareDateRange(
     return formatDayMonth(startDay, monthIndex0, year)
   }
   if (startDay === 1 && endDay === daysInMonth(year, monthIndex0)) {
-    const name = new Date(year, monthIndex0, 1).toLocaleDateString('es-CO', {
-      month: 'long',
-      year: 'numeric',
-    })
-    return name.charAt(0).toUpperCase() + name.slice(1)
+    return `${MONTH_LONG[monthIndex0]} ${year}`
   }
   return `${startDay} – ${endDay} ${MONTH_SHORT[monthIndex0]} ${year}`
 }
@@ -67,104 +125,215 @@ export function bestStreakInMonth(completedDays: number[]): number {
   return best
 }
 
-function streakEndingOn(
-  completedDays: number[],
-  endDay: number,
-): number {
-  const done = new Set(completedDays)
-  let d = endDay
-  let n = 0
-  while (d >= 1 && done.has(d)) {
-    n += 1
-    d -= 1
-  }
-  return n
-}
-
 export function milestoneLabel(kind: ShareMilestoneKind): string {
   switch (kind) {
+    case 'full':
+      return 'Tracker completo'
+    case 'month':
+      return 'Solo este mes'
     case 'streak_7':
       return '7 días'
     case 'streak_15':
       return '15 días seguidos'
     case 'streak_30':
       return '30 días'
-    case 'month':
-      return 'Mes completo'
   }
 }
 
-function buildStatsForStreak(
+type NormalizedGoalHistory = {
+  monthsMap: Map<string, number[]>
+  allDateMs: number[]
+  allDateSet: Set<number>
+}
+
+function collectGoalHistory(
+  goal: MockGoalRow,
+  fallbackYear: number,
+  fallbackMonthIndex0: number,
+): NormalizedGoalHistory {
+  const monthsMap = new Map<string, number[]>()
+  const rawByMonth = goal.completedDaysByMonth ?? {}
+
+  for (const [ym, rawDays] of Object.entries(rawByMonth)) {
+    const parsed = parseYm(ym)
+    if (!parsed || !Array.isArray(rawDays)) continue
+    const dim = daysInMonth(parsed.year, parsed.monthIndex0)
+    const clean = [
+      ...new Set(
+        rawDays.filter((d) => Number.isInteger(d) && d >= 1 && d <= dim),
+      ),
+    ].sort((a, b) => a - b)
+    if (clean.length > 0) monthsMap.set(ym, clean)
+  }
+
+  if (monthsMap.size === 0) {
+    const fallback = getCompletedDaysForMonth(
+      goal,
+      fallbackYear,
+      fallbackMonthIndex0,
+    )
+    if (fallback.length > 0) {
+      monthsMap.set(
+        monthKey(fallbackYear, fallbackMonthIndex0),
+        [...new Set(fallback)].sort((a, b) => a - b),
+      )
+    }
+  }
+
+  const allDateSet = new Set<number>()
+  for (const [ym, days] of monthsMap.entries()) {
+    const parsed = parseYm(ym)
+    if (!parsed) continue
+    for (const d of days) {
+      allDateSet.add(toUtcMs(parsed.year, parsed.monthIndex0, d))
+    }
+  }
+  const allDateMs = [...allDateSet].sort((a, b) => a - b)
+
+  return { monthsMap, allDateMs, allDateSet }
+}
+
+function computeCrossMonthCurrentStreak(
+  allDateSet: Set<number>,
+  now: Date,
+): number {
+  if (allDateSet.size === 0) return 0
+  let cursor = toUtcMs(now.getFullYear(), now.getMonth(), now.getDate())
+  if (!allDateSet.has(cursor)) {
+    cursor -= DAY_MS
+  }
+  let streak = 0
+  while (allDateSet.has(cursor)) {
+    streak += 1
+    cursor -= DAY_MS
+  }
+  return streak
+}
+
+function computeCrossMonthBestStreak(allDateMs: number[]): number {
+  if (allDateMs.length === 0) return 0
+  let best = 1
+  let cur = 1
+  for (let i = 1; i < allDateMs.length; i += 1) {
+    if (allDateMs[i] - allDateMs[i - 1] === DAY_MS) {
+      cur += 1
+      best = Math.max(best, cur)
+    } else {
+      cur = 1
+    }
+  }
+  return best
+}
+
+function buildMonthGrid(
+  year: number,
+  monthIndex0: number,
+  completedDays: number[],
+  now: Date,
+): ShareMonthGrid {
+  const dim = daysInMonth(year, monthIndex0)
+  const doneSet = new Set(completedDays)
+  const sameMonth =
+    now.getFullYear() === year && now.getMonth() === monthIndex0
+  const maxMarked = completedDays.length > 0 ? Math.max(...completedDays) : 0
+  const until = sameMonth
+    ? Math.min(dim, Math.max(now.getDate(), maxMarked))
+    : dim
+  const cells: ShareDayCell[] = Array.from({ length: until }, (_, i) => {
+    const day = i + 1
+    return { day, done: doneSet.has(day) }
+  })
+
+  return {
+    yearMonth: monthKey(year, monthIndex0),
+    label: `${MONTH_LONG[monthIndex0]} ${year}`,
+    shortLabel: `${MONTH_SHORT[monthIndex0].charAt(0).toUpperCase()}${MONTH_SHORT[monthIndex0].slice(1)} ${year}`,
+    doneCount: completedDays.length,
+    cells,
+  }
+}
+
+function buildStatsForFullGoal(
   goal: MockGoalRow,
   year: number,
   monthIndex0: number,
-  streakLen: number,
-  kind: ShareMilestoneKind,
   now = new Date(),
 ): ShareAchievementStats | null {
-  const completed = getCompletedDaysForMonth(goal, year, monthIndex0)
-  if (completed.length === 0) return null
-
-  const sameMonth =
-    now.getFullYear() === year && now.getMonth() === monthIndex0
-  let endDay = sameMonth ? Math.min(now.getDate(), daysInMonth(year, monthIndex0)) : daysInMonth(year, monthIndex0)
-
-  // Buscar el tramo consecutivo más reciente de longitud >= streakLen
-  let foundEnd = -1
-  while (endDay >= streakLen) {
-    const len = streakEndingOn(completed, endDay)
-    if (len >= streakLen) {
-      foundEnd = endDay
-      break
-    }
-    endDay -= 1
-  }
-  if (foundEnd < 0) return null
-
-  const startDay = foundEnd - streakLen + 1
-  const periodDays = Array.from({ length: streakLen }, (_, i) => startDay + i)
-  const doneSet = new Set(completed)
-  const cells: ShareDayCell[] = periodDays.map((day) => ({
-    day,
-    done: doneSet.has(day),
-  }))
-  const daysAchieved = cells.filter((c) => c.done).length
-  const daysSkipped = streakLen - daysAchieved
-  const current = computeStreak(year, monthIndex0, completed, now)
-  const best = Math.max(bestStreakInMonth(completed), current)
-  const percent = Math.round((daysAchieved / streakLen) * 100)
-
-  return {
-    kind,
-    headline:
-      streakLen === 7
-        ? '¡7 días seguidos!'
-        : streakLen === 15
-          ? '¡15 días seguidos!'
-          : '¡30 días seguidos!',
-    badge: `Racha de ${streakLen} días`,
-    goalTitle: goal.title,
-    dateRangeLabel: formatShareDateRange(startDay, foundEnd, monthIndex0, year),
+  const { monthsMap, allDateMs, allDateSet } = collectGoalHistory(
+    goal,
     year,
     monthIndex0,
-    daysAchieved,
+  )
+  const totalDays = allDateMs.length
+  if (totalDays < MIN_SHARE_DAYS) return null
+
+  const firstMs = allDateMs[0]
+  const lastMs = allDateMs[allDateMs.length - 1]
+  const todayMs = toUtcMs(now.getFullYear(), now.getMonth(), now.getDate())
+  const spanEndMs = allDateSet.has(todayMs)
+    ? Math.max(lastMs, todayMs)
+    : Math.max(lastMs, todayMs - DAY_MS)
+  const spanDays = Math.max(
+    totalDays,
+    Math.floor((spanEndMs - firstMs) / DAY_MS) + 1,
+  )
+  const daysSkipped = Math.max(0, spanDays - totalDays)
+  const current = computeCrossMonthCurrentStreak(allDateSet, now)
+  const best = Math.max(computeCrossMonthBestStreak(allDateMs), current)
+  const rawTarget = goal.progressMeta?.targetValue ?? goal.objetivo
+  const targetDays =
+    typeof rawTarget === 'number' && Number.isFinite(rawTarget) && rawTarget > 0
+      ? Math.max(Math.round(rawTarget), totalDays)
+      : spanDays
+  const percent = Math.min(100, Math.round((totalDays / targetDays) * 100))
+  const categoryTier = shareCategoryFromTotalDays(totalDays)
+
+  const sortedYms = [...monthsMap.keys()].sort()
+  const allGrids: ShareMonthGrid[] = []
+  for (const ym of sortedYms) {
+    const parsed = parseYm(ym)
+    if (!parsed) continue
+    const days = monthsMap.get(ym) ?? []
+    allGrids.push(buildMonthGrid(parsed.year, parsed.monthIndex0, days, now))
+  }
+
+  const MAX_VISIBLE_MONTHS = 4
+  const hiddenMonthsCount = Math.max(0, allGrids.length - MAX_VISIBLE_MONTHS)
+  const visibleMonths =
+    hiddenMonthsCount > 0 ? allGrids.slice(-MAX_VISIBLE_MONTHS) : allGrids
+
+  const headline =
+    current >= MIN_SHARE_DAYS
+      ? `¡${current} días seguidos!`
+      : `¡${totalDays} días logrados!`
+
+  return {
+    kind: 'full',
+    headline,
+    badge: categoryTier,
+    categoryTier,
+    goalTitle: goal.title,
+    dateRangeLabel: formatCrossMonthRange(firstMs, lastMs),
+    year,
+    monthIndex0,
+    daysAchieved: totalDays,
     daysSkipped,
-    daysInPeriod: streakLen,
+    daysInPeriod: spanDays,
     currentStreak: current,
     bestStreak: best,
     percent,
-    cells,
+    cells: visibleMonths[visibleMonths.length - 1]?.cells ?? [],
+    months: visibleMonths,
+    hiddenMonthsCount,
     skippedLabel:
-      daysSkipped === 0
-        ? 'Perfecto'
-        : `${daysSkipped} de ${streakLen}`,
+      daysSkipped === 0 ? 'Perfecto' : `${daysSkipped} de ${spanDays}`,
     streakLabel:
       current >= best && current > 0
         ? '¡Tu mejor racha!'
         : best > current
           ? `Mejor: ${best}`
           : 'Sigue así',
-    percentLabel: `${daysAchieved} de ${streakLen} días`,
+    percentLabel: `${totalDays} de ${targetDays} días`,
   }
 }
 
@@ -174,39 +343,35 @@ function buildStatsForMonth(
   monthIndex0: number,
   now = new Date(),
 ): ShareAchievementStats | null {
-  const dim = daysInMonth(year, monthIndex0)
   const completed = getCompletedDaysForMonth(goal, year, monthIndex0)
-  const sameMonth =
-    now.getFullYear() === year && now.getMonth() === monthIndex0
-  // Para mes en curso: solo hasta hoy; mes pasado: mes completo
-  const until = sameMonth ? Math.min(now.getDate(), dim) : dim
-  if (completed.filter((d) => d >= 1 && d <= until).length < Math.ceil(until * 0.7)) {
-    // Exigir al menos 70% del mes visible para ofrecer "mes"
-    // (mes cerrado con casi todo marcado, o mes actual muy avanzado)
-  }
-  const daysAchieved = completed.filter((d) => d >= 1 && d <= until).length
-  if (daysAchieved < 1) return null
-  // Vista de mes disponible con al menos 50% del periodo visible
-  if (daysAchieved / until < 0.5) return null
+  if (completed.length < MIN_SHARE_DAYS) return null
 
+  const { allDateMs, allDateSet } = collectGoalHistory(goal, year, monthIndex0)
+  const monthGrid = buildMonthGrid(year, monthIndex0, completed, now)
+  const until = monthGrid.cells.length
+  const daysAchieved = completed.filter((d) => d >= 1 && d <= until).length
   const daysSkipped = Math.max(0, until - daysAchieved)
-  const doneSet = new Set(completed)
-  const cells: ShareDayCell[] = Array.from({ length: until }, (_, i) => {
-    const day = i + 1
-    return { day, done: doneSet.has(day) }
-  })
-  const current = computeStreak(year, monthIndex0, completed, now)
-  const best = Math.max(bestStreakInMonth(completed), current)
-  const percent = Math.round((daysAchieved / until) * 100)
-  const monthName = new Date(year, monthIndex0, 1).toLocaleDateString('es-CO', {
-    month: 'long',
-  })
-  const monthCap = monthName.charAt(0).toUpperCase() + monthName.slice(1)
+  const current = Math.max(
+    computeCrossMonthCurrentStreak(allDateSet, now),
+    computeStreak(year, monthIndex0, completed, now),
+  )
+  const best = Math.max(
+    computeCrossMonthBestStreak(allDateMs),
+    bestStreakInMonth(completed),
+    current,
+  )
+  const percent = Math.min(100, Math.round((daysAchieved / until) * 100))
+  const totalAll = Math.max(allDateMs.length, daysAchieved)
+  const categoryTier = shareCategoryFromTotalDays(totalAll)
+  const monthCap = MONTH_LONG[monthIndex0]
+  const dim = daysInMonth(year, monthIndex0)
 
   return {
     kind: 'month',
-    headline: daysAchieved >= dim ? '¡Mes completado!' : `¡${monthCap} en marcha!`,
-    badge: daysAchieved >= dim ? `${monthCap} completo` : monthCap,
+    headline:
+      daysAchieved >= dim ? `¡${monthCap} completado!` : `¡${monthCap} en marcha!`,
+    badge: categoryTier,
+    categoryTier,
     goalTitle: goal.title,
     dateRangeLabel: formatShareDateRange(1, until, monthIndex0, year),
     year,
@@ -217,16 +382,17 @@ function buildStatsForMonth(
     currentStreak: current,
     bestStreak: best,
     percent,
-    cells,
-    skippedLabel:
-      daysSkipped === 0 ? 'Perfecto' : `${daysSkipped} de ${until}`,
+    cells: monthGrid.cells,
+    months: [monthGrid],
+    hiddenMonthsCount: 0,
+    skippedLabel: daysSkipped === 0 ? 'Perfecto' : `${daysSkipped} de ${until}`,
     streakLabel:
       current >= best && current > 0
         ? '¡Tu mejor racha!'
         : best > current
           ? `Mejor: ${best}`
           : 'Sigue así',
-    percentLabel: `${daysAchieved} de ${until}`,
+    percentLabel: `${daysAchieved} de ${until} días`,
   }
 }
 
@@ -238,30 +404,27 @@ export function buildShareStats(
   now = new Date(),
 ): ShareAchievementStats | null {
   if (kind === 'month') return buildStatsForMonth(goal, year, monthIndex0, now)
-  const len = kind === 'streak_7' ? 7 : kind === 'streak_15' ? 15 : 30
-  return buildStatsForStreak(goal, year, monthIndex0, len, kind, now)
+  return buildStatsForFullGoal(goal, year, monthIndex0, now)
 }
 
-/** Hitos disponibles para esta meta/mes (orden UI). */
+/** Hitos disponibles para esta meta (mínimo 7 días totales). */
 export function availableMilestones(
   goal: MockGoalRow,
   year: number,
   monthIndex0: number,
   now = new Date(),
 ): ShareMilestoneKind[] {
-  const out: ShareMilestoneKind[] = []
-  for (const n of MILESTONE_STREAKS) {
-    const kind: ShareMilestoneKind =
-      n === 7 ? 'streak_7' : n === 15 ? 'streak_15' : 'streak_30'
-    if (buildShareStats(goal, kind, year, monthIndex0, now)) out.push(kind)
+  const full = buildStatsForFullGoal(goal, year, monthIndex0, now)
+  if (!full) return []
+  const out: ShareMilestoneKind[] = ['full']
+  if (full.months.length >= 2 && buildStatsForMonth(goal, year, monthIndex0, now)) {
+    out.push('month')
   }
-  if (buildShareStats(goal, 'month', year, monthIndex0, now)) out.push('month')
   return out
 }
 
 /**
  * Detecta si al marcar `day` se cruzó un umbral de racha (7/15/30).
- * Compara streak antes/después del toggle (day acaba de marcarse).
  */
 export function detectStreakMilestoneCrossed(
   completedDaysBefore: number[],
@@ -293,12 +456,14 @@ export function defaultMilestone(
   const available = availableMilestones(goal, year, monthIndex0)
   if (available.length === 0) return null
   if (preferred && available.includes(preferred)) return preferred
-  // Preferir la racha más alta disponible, luego mes
-  const streaks = available.filter((k) => k !== 'month')
-  if (streaks.length) return streaks[streaks.length - 1]
   return available[0]
 }
 
-export function shareStorageKey(goalId: string, kind: ShareMilestoneKind, year: number, monthIndex0: number) {
+export function shareStorageKey(
+  goalId: string,
+  kind: ShareMilestoneKind,
+  year: number,
+  monthIndex0: number,
+) {
   return `bloomora:share-seen:${goalId}:${kind}:${monthKey(year, monthIndex0)}`
 }

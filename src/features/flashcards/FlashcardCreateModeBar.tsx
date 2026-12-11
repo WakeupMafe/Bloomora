@@ -25,13 +25,13 @@ export function FlashcardCreateModeBar({
   const quickDisabled = mode === "quick" && !quickQuota.canCreate;
 
   return (
-    <div
+    <section
       className={cn(
-        "flex w-full min-w-0 flex-col gap-2",
+        "flex w-full min-w-0 flex-col gap-3 rounded-[22px] bg-[color:var(--bloomora-surface-1)] p-4 shadow-bloomora-card ring-1 ring-[color:var(--bloomora-border)]",
         layout === "row" && "max-w-full",
       )}
     >
-      <div className="grid w-full grid-cols-[repeat(auto-fit,minmax(min(100%,14rem),1fr))] items-stretch gap-2">
+      <div className="grid w-full grid-cols-[repeat(auto-fit,minmax(min(100%,13rem),1fr))] items-center gap-2.5">
         <button
           type="button"
           onClick={() => (mode === "quick" ? onCreateQuick() : onCreateFull())}
@@ -44,8 +44,7 @@ export function FlashcardCreateModeBar({
                 : "Crear una palabra completa"
           }
           className={cn(
-            "inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full px-5 text-sm font-bold text-white transition",
-            "bg-[#D67A93] shadow-[0_8px_24px_-10px_rgba(214,122,147,0.55)] hover:brightness-[1.03]",
+            "inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-[color:var(--bloomora-accent-bg)] px-5 text-sm font-bold text-[color:var(--bloomora-accent-on)] shadow-sm transition hover:brightness-110",
             quickDisabled &&
               "cursor-not-allowed opacity-50 hover:brightness-100",
           )}
@@ -57,7 +56,7 @@ export function FlashcardCreateModeBar({
         </button>
 
         <div
-          className="flex min-h-12 w-full items-center rounded-full bg-[#FFF9F7] p-0.5 ring-1 ring-[#F0E4E8]"
+          className="grid min-h-11 w-full grid-cols-2 items-center rounded-full bg-[color:var(--bloomora-surface-2)] p-1 ring-1 ring-[color:var(--bloomora-border)]"
           role="group"
           aria-label="Modo de creación"
         >
@@ -65,10 +64,10 @@ export function FlashcardCreateModeBar({
             type="button"
             onClick={() => onModeChange("full")}
             className={cn(
-              "inline-flex min-h-11 min-w-0 flex-1 items-center justify-center rounded-full px-3 text-sm font-semibold transition",
+              "inline-flex min-h-9 min-w-0 items-center justify-center rounded-full px-3 text-xs font-semibold transition",
               mode === "full"
-                ? "bg-[#FBE3EA] text-[#3E2C41] shadow-sm"
-                : "text-[#8A7A8C] hover:text-[#3E2C41]",
+                ? "bg-[color:var(--bloomora-surface-1)] text-[color:var(--bloomora-text)] shadow-sm ring-1 ring-[color:var(--bloomora-border)]"
+                : "text-[color:var(--bloomora-text-muted)] hover:text-[color:var(--bloomora-text)]",
             )}
           >
             Completo
@@ -77,10 +76,10 @@ export function FlashcardCreateModeBar({
             type="button"
             onClick={() => onModeChange("quick")}
             className={cn(
-              "inline-flex min-h-11 min-w-0 flex-1 items-center justify-center rounded-full px-3 text-sm font-semibold transition",
+              "inline-flex min-h-9 min-w-0 items-center justify-center rounded-full px-3 text-xs font-semibold transition",
               mode === "quick"
-                ? "bg-[#FBE3EA] text-[#3E2C41] shadow-sm"
-                : "text-[#8A7A8C] hover:text-[#3E2C41]",
+                ? "bg-[color:var(--bloomora-surface-1)] text-[color:var(--bloomora-text)] shadow-sm ring-1 ring-[color:var(--bloomora-border)]"
+                : "text-[color:var(--bloomora-text-muted)] hover:text-[color:var(--bloomora-text)]",
             )}
           >
             Rápido
@@ -88,28 +87,22 @@ export function FlashcardCreateModeBar({
         </div>
       </div>
 
-      <p className="text-[0.75rem] leading-snug text-[#8A7A8C]">
-        {mode === "quick" ? (
-          <>
-            Solo palabra y significado (hasta {QUICK_FLASHCARD_DAILY_LIMIT} al
-            día). La imagen y los ejemplos se pueden añadir después.
-            {quickQuota.canCreate ? (
-              <span className="font-semibold text-[#D67A93]">
-                {" "}
-                · {quickQuota.remaining} restante
-                {quickQuota.remaining === 1 ? "" : "s"} hoy
-              </span>
-            ) : (
-              <span className="font-semibold text-[#D67A93]">
-                {" "}
-                · Límite de hoy alcanzado
-              </span>
-            )}
-          </>
-        ) : (
-          "En modo completo puedes añadir imagen, categoría y ejemplos en un solo paso."
-        )}
-      </p>
-    </div>
+      {mode === "quick" ? (
+        <p className="text-xs leading-snug text-[color:var(--bloomora-text-muted)]">
+          Palabra y significado al instante (hasta {QUICK_FLASHCARD_DAILY_LIMIT} al día).
+          {quickQuota.canCreate ? (
+            <span className="font-semibold text-[color:var(--bloomora-accent)]">
+              {" "}
+              · {quickQuota.remaining} restante{quickQuota.remaining === 1 ? "" : "s"} hoy
+            </span>
+          ) : (
+            <span className="font-semibold text-[color:var(--bloomora-accent)]">
+              {" "}
+              · Límite de hoy alcanzado
+            </span>
+          )}
+        </p>
+      ) : null}
+    </section>
   );
 }

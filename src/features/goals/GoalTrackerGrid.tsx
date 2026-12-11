@@ -1,5 +1,6 @@
 import { memo, useMemo } from 'react'
 import type { MockGoalRow } from '@/data/dashboardMock'
+import { useIsAdmin } from '@/hooks/useAdmin'
 import { cn } from '@/utils/cn'
 import { MonthNavPill } from '@/features/goals/MonthNavPill'
 import {
@@ -63,6 +64,8 @@ export const GoalTrackerGrid = memo(function GoalTrackerGrid({
   variant = 'card',
   minAllowedDate,
 }: GoalTrackerGridProps) {
+  const { data: isAdmin } = useIsAdmin()
+  const unrestricted = isAdmin === true
   const dim = daysInMonth(year, monthIndex0)
   const done = useMemo(
     () => new Set(completedDays.filter((d) => d >= 1 && d <= dim)),
@@ -164,9 +167,12 @@ export const GoalTrackerGrid = memo(function GoalTrackerGrid({
             const markable = cellNum === todayNum || cellNum === yesterdayNum
             const beforeGoalStart = minNum != null && cellNum < minNum
             const inFlight = pending.has(day)
-            const locked = future || !markable || beforeGoalStart
+            const locked = !unrestricted && (future || !markable || beforeGoalStart)
             const interactive =
-              !readOnly && !!onToggleDay && markable && !beforeGoalStart && !inFlight
+              !readOnly &&
+              !!onToggleDay &&
+              (unrestricted || (markable && !beforeGoalStart)) &&
+              !inFlight
 
             return (
               <button

@@ -49,7 +49,7 @@ export function buildCategorySummaries(
     if (!count) continue
     summaries.push({
       key,
-      label: key === UNCATEGORIZED_PACK_KEY ? 'Sin categoría' : key,
+      label: key === UNCATEGORIZED_PACK_KEY ? 'Por completar' : key,
       count,
     })
   }
@@ -66,7 +66,7 @@ export function buildCategorySummaries(
 const CATEGORY_ORDER = FLASHCARD_CATEGORY_OPTIONS.map((o) => o.value)
 
 function packSortIndex(key: string, category: string | null): number {
-  if (key === UNCATEGORIZED_PACK_KEY) return CATEGORY_ORDER.length + 1
+  if (key === UNCATEGORIZED_PACK_KEY) return -1
   const idx = CATEGORY_ORDER.indexOf(category as FlashcardCategory)
   return idx === -1 ? CATEGORY_ORDER.length : idx
 }
@@ -103,7 +103,7 @@ export function buildCategoryPacks(cards: EnglishFlashcard[]): CategoryPack[] {
     packs.push({
       key,
       category: key === UNCATEGORIZED_PACK_KEY ? null : key,
-      label: key === UNCATEGORIZED_PACK_KEY ? 'Sin categoría' : key,
+      label: key === UNCATEGORIZED_PACK_KEY ? 'Por completar' : key,
       cards: list,
     })
   }

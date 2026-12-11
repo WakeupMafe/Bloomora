@@ -4,12 +4,14 @@ import { Button } from "@/components/ui/Button";
 import { useBloomoraToast } from "@/contexts/BloomoraToastContext";
 import { useUserPhone } from "@/contexts/UserPhoneContext";
 import { addDaysYmd, bogotaYmd } from "@/features/goals/goalProgress";
+import { GoalReminderEditor } from "@/features/goals/GoalReminderEditor";
 import {
   getDefaultTrackerColorId,
   getTrackerSwatch,
   TRACKER_SWATCHES,
 } from "@/features/goals/trackerColorPalette";
 import { useInsertGoalMutation } from "@/hooks/useBloomoraGoals";
+import { minutesFromTimeInput } from "@/utils/agendaTime";
 import { cn } from "@/utils/cn";
 
 type GoalTypeOption =
@@ -298,6 +300,12 @@ export function NewGoalPage() {
     getDefaultTrackerColorId("lavender"),
   );
   const [motivation, setMotivation] = useState("");
+  const [reminder, setReminder] = useState({
+    enabled: false,
+    time: "07:30",
+    days: [] as number[],
+    sound: "amanecer",
+  });
   const [titleTouched, setTitleTouched] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
@@ -442,6 +450,15 @@ export function NewGoalPage() {
         frequency,
         start_date: startDate,
         end_date,
+        reminder_enabled: reminder.enabled,
+        reminder_time_min: reminder.enabled
+          ? minutesFromTimeInput(reminder.time)
+          : null,
+        reminder_days:
+          reminder.enabled && reminder.days.length > 0 && reminder.days.length < 7
+            ? reminder.days
+            : null,
+        reminder_sound: reminder.sound,
       },
       {
         onSuccess: (goalId) => {
@@ -692,6 +709,14 @@ export function NewGoalPage() {
               error={errors.amount}
             />
           ) : null}
+        </section>
+
+        <section aria-label="Recordatorio tipo alarma">
+          <GoalReminderEditor
+            mode="inline"
+            value={reminder}
+            onChange={setReminder}
+          />
         </section>
 
         <details

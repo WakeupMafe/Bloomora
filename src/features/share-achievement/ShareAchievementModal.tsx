@@ -197,7 +197,7 @@ export function ShareAchievementModal({
           <p className="mt-0.5 text-xs font-medium text-bloomora-violet">
             {goal.title}
             {stats
-              ? ` · ${stats.percentLabel} · racha ${stats.currentStreak}`
+              ? ` · ${stats.categoryTier} · ${stats.daysAchieved} días · racha ${stats.currentStreak}`
               : ''}
           </p>
         </div>
