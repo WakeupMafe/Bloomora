@@ -48,9 +48,10 @@ export function inferGoalIconId(
   if (/salud|medit|comer|fruta|vitamina|piel|skincare/.test(t)) return 'salud'
   if (/creativ|diseñ|disen|dibuj|pint|m[uú]sic|proyect/.test(t)) return 'creativo'
   if (/enfoqu|focus|productiv|sin celular|pantalla|pomodoro/.test(t)) return 'enfoque'
-  if (accent === 'sky') return 'agua'
-  if (accent === 'rose') return 'salud'
-  if (accent === 'lilac') return 'enfoque'
+  const accentKey = accent as string | undefined
+  if (accentKey === 'sky') return 'agua'
+  if (accentKey === 'rose') return 'salud'
+  if (accentKey === 'lilac') return 'enfoque'
   return 'habito'
 }
 
