@@ -1,0 +1,1 @@
+var e=`/assets/bunny_glasses_512-SjcsGXc5.png`;export{e as t};

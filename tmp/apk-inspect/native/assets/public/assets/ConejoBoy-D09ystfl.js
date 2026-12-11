@@ -1,0 +1,1 @@
+var e=`/assets/ConejoBoy-zEU22GjG.png`;export{e as t};

@@ -1,0 +1,1 @@
+import{r as e}from"./UserPhoneContext-B00SZ7ca.js";function t(){let t=e();if(!t)throw Error(`Supabase no configurado. Añade VITE_SUPABASE_URL y VITE_SUPABASE_ANON_KEY en .env.local`);return t}export{t};

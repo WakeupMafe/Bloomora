@@ -171,13 +171,13 @@ export function AgendaTaskSubsteps({
         >
           <IconList />
         </span>
-        <span className="shrink-0 text-[0.9375rem] font-bold tracking-tight text-bloomora-deep">
+        <span className="shrink-0 text-[0.8125rem] font-bold tracking-tight text-bloomora-deep md:text-[0.9375rem]">
           Subtareas
         </span>
         {summary ? (
           <span
             className={cn(
-              'bloomora-substeps-ratio shrink-0 text-[0.8125rem] font-bold tabular-nums',
+              'bloomora-substeps-ratio shrink-0 text-[0.75rem] font-bold tabular-nums md:text-[0.8125rem]',
               summary.tone === 'pending' && 'bloomora-substeps-ratio--pending',
               summary.tone === 'progress' && 'bloomora-substeps-ratio--progress',
               summary.tone === 'done' && 'bloomora-substeps-ratio--done',
@@ -209,14 +209,14 @@ export function AgendaTaskSubsteps({
           id={`agenda-substeps-panel-${taskId}`}
           role="region"
           aria-labelledby={`agenda-substeps-toggle-${taskId}`}
-          className="relative border-t border-[color:var(--bloomora-border)] pb-[21px] pl-[34px] pr-[13px] pt-[13px] md:pr-[21px]"
+          className="relative border-t border-[color:var(--bloomora-border)] pb-[16px] pl-[24px] pr-[10px] pt-[10px] md:pb-[21px] md:pl-[34px] md:pr-[21px] md:pt-[13px]"
         >
-          <span aria-hidden className={cn(TREE_LINE, 'bottom-[48px] left-[33px] top-0 w-0.5')} />
+          <span aria-hidden className={cn(TREE_LINE, 'bottom-[40px] left-[23px] top-0 w-0.5 md:bottom-[48px] md:left-[33px]')} />
           {safeSubtasks.length > 0 ? (
-            <ol className="mb-[8px] flex flex-col gap-[8px]">
+            <ol className="mb-[8px] flex flex-col gap-[6px] md:gap-[8px]">
               {safeSubtasks.map((s) => (
-                <li key={s.id} className="relative ml-[21px]">
-                  <span aria-hidden className={cn(TREE_LINE, '-left-[21px] top-[27px] h-0.5 w-[13px]')} />
+                <li key={s.id} className="relative ml-[14px] md:ml-[21px]">
+                  <span aria-hidden className={cn(TREE_LINE, '-left-[14px] top-[22px] h-0.5 w-[10px] md:-left-[21px] md:top-[27px] md:w-[13px]')} />
                   {activeEditingId === s.id ? (
                     <form
                       className="flex flex-col gap-[8px] rounded-[13px] border border-[color:var(--bloomora-accent)] bg-[color:var(--bloomora-surface-1)] p-[8px]"
@@ -231,7 +231,7 @@ export function AgendaTaskSubsteps({
                           cancelEdit()
                         }}
                         maxLength={200}
-                        className="min-h-[34px] w-full rounded-[8px] border border-[color:var(--bloomora-border)] bg-[color:var(--bloomora-surface-1)] px-[13px] py-[8px] text-sm font-semibold text-[color:var(--bloomora-text)] placeholder:text-[color:var(--bloomora-text-muted)] outline-none focus:border-[color:var(--bloomora-accent)]"
+                        className="min-h-[34px] w-full rounded-[8px] border border-[color:var(--bloomora-border)] bg-[color:var(--bloomora-surface-1)] px-[10px] py-[6px] text-[0.75rem] font-semibold text-[color:var(--bloomora-text)] placeholder:text-[color:var(--bloomora-text-muted)] outline-none focus:border-[color:var(--bloomora-accent)] md:px-[13px] md:py-[8px] md:text-sm"
                         autoFocus
                         aria-label="Editar subtarea"
                       />
@@ -257,7 +257,7 @@ export function AgendaTaskSubsteps({
                   ) : (
                     <div
                       className={cn(
-                        'flex min-h-[55px] items-center gap-[13px] rounded-[13px] border py-[8px] pl-[13px] pr-[8px] transition-colors',
+                        'flex min-h-[44px] items-center gap-[8px] rounded-[13px] border py-[6px] pl-[10px] pr-[4px] transition-colors md:min-h-[55px] md:gap-[13px] md:py-[8px] md:pl-[13px] md:pr-[8px]',
                         s.completed
                           ? 'border-dashed border-[color:var(--bloomora-border-strong)] bg-transparent'
                           : 'border-[color:var(--bloomora-border)] bg-[color:var(--bloomora-surface-1)] shadow-sm',
@@ -275,7 +275,7 @@ export function AgendaTaskSubsteps({
                         disabled={busyFor(s.id)}
                         onClick={() => onToggle(s.id, !s.completed)}
                         className={cn(
-                          'flex size-[21px] shrink-0 items-center justify-center rounded-[7px] border-2 transition-colors disabled:opacity-60',
+                          'flex size-[18px] shrink-0 items-center justify-center rounded-[6px] border-2 transition-colors disabled:opacity-60 md:size-[21px] md:rounded-[7px]',
                           s.completed
                             ? 'border-[color:var(--bloomora-accent-bg)] bg-[color:var(--bloomora-accent-bg)] text-[color:var(--bloomora-accent-on)]'
                             : 'border-[color:var(--bloomora-border-strong)] bg-[color:var(--bloomora-surface-1)] hover:border-[color:var(--bloomora-accent)]',
@@ -285,7 +285,7 @@ export function AgendaTaskSubsteps({
                       </button>
                       <p
                         className={cn(
-                          'min-w-0 flex-1 break-words text-[0.875rem] font-semibold leading-snug',
+                          'min-w-0 flex-1 text-[0.75rem] font-semibold leading-snug [overflow-wrap:anywhere] md:text-[0.875rem]',
                           s.completed
                             ? 'text-[color:var(--bloomora-text-muted)] line-through decoration-[color:var(--bloomora-border-strong)] decoration-[1.5px]'
                             : 'text-[color:var(--bloomora-text)]',
@@ -299,7 +299,7 @@ export function AgendaTaskSubsteps({
                           onClick={() => startEdit(s)}
                           disabled={busyFor(s.id)}
                           aria-label={`Editar subtarea: ${s.title}`}
-                          className="grid size-[34px] place-items-center rounded-full text-[color:var(--bloomora-text-muted)] transition-colors hover:bg-[color:var(--bloomora-surface-3)] hover:text-[color:var(--bloomora-accent)] disabled:opacity-50"
+                          className="grid size-[28px] place-items-center rounded-full text-[color:var(--bloomora-text-muted)] transition-colors hover:bg-[color:var(--bloomora-surface-3)] hover:text-[color:var(--bloomora-accent)] disabled:opacity-50 md:size-[34px]"
                         >
                           <IconPencil />
                         </button>
@@ -308,7 +308,7 @@ export function AgendaTaskSubsteps({
                           onClick={() => onRemove(s.id)}
                           disabled={busyFor(s.id)}
                           aria-label={`Quitar subtarea: ${s.title}`}
-                          className="grid size-[34px] place-items-center rounded-full text-[color:var(--bloomora-text-muted)] transition-colors hover:bg-[color:var(--bloomora-danger-soft)] hover:text-[color:var(--bloomora-danger)] disabled:opacity-50"
+                          className="grid size-[28px] place-items-center rounded-full text-[color:var(--bloomora-text-muted)] transition-colors hover:bg-[color:var(--bloomora-danger-soft)] hover:text-[color:var(--bloomora-danger)] disabled:opacity-50 md:size-[34px]"
                         >
                           <IconX />
                         </button>
@@ -320,15 +320,15 @@ export function AgendaTaskSubsteps({
             </ol>
           ) : null}
 
-          <div className="relative ml-[21px]">
-            <span aria-hidden className={cn(TREE_LINE, '-left-[21px] top-[27px] h-0.5 w-[13px]')} />
+          <div className="relative ml-[14px] md:ml-[21px]">
+            <span aria-hidden className={cn(TREE_LINE, '-left-[14px] top-[22px] h-0.5 w-[10px] md:-left-[21px] md:top-[27px] md:w-[13px]')} />
             {adding ? (
               <form
                 onSubmit={handleAdd}
-                className="flex min-h-[55px] items-center gap-[8px] rounded-[13px] border border-[color:var(--bloomora-accent)] bg-[color:var(--bloomora-surface-1)] py-[8px] pl-[13px] pr-[8px] shadow-[var(--bloomora-focus-ring)]"
+                className="flex min-h-[44px] items-center gap-[8px] rounded-[13px] border border-[color:var(--bloomora-accent)] bg-[color:var(--bloomora-surface-1)] py-[6px] pl-[10px] pr-[8px] shadow-[var(--bloomora-focus-ring)] md:min-h-[55px] md:py-[8px] md:pl-[13px]"
               >
                 <span
-                  className="size-[21px] shrink-0 rounded-[7px] border-2 border-[color:var(--bloomora-border-strong)]"
+                  className="size-[18px] shrink-0 rounded-[6px] border-2 border-[color:var(--bloomora-border-strong)] md:size-[21px] md:rounded-[7px]"
                   aria-hidden
                 />
                 <label className="min-w-0 flex-1">
@@ -343,7 +343,7 @@ export function AgendaTaskSubsteps({
                     placeholder="Escribe una subtarea…"
                     maxLength={200}
                     autoFocus
-                    className="w-full bg-transparent text-[0.875rem] font-semibold text-[color:var(--bloomora-text)] placeholder:text-[color:var(--bloomora-text-muted)] outline-none"
+                    className="w-full bg-transparent text-[0.75rem] font-semibold text-[color:var(--bloomora-text)] placeholder:text-[color:var(--bloomora-text-muted)] outline-none md:text-[0.875rem]"
                   />
                 </label>
                 <Button type="submit" size="sm" disabled={!draft.trim() || isAdding}>
@@ -354,10 +354,10 @@ export function AgendaTaskSubsteps({
               <button
                 type="button"
                 onClick={() => setAdding(true)}
-                className="flex min-h-[55px] w-full items-center gap-[13px] rounded-[13px] border-[1.5px] border-dashed border-[color:var(--bloomora-border-strong)] px-[21px] text-left text-[0.875rem] font-bold text-[color:var(--bloomora-accent)] transition-colors hover:bg-[color:var(--bloomora-surface-1)]"
+                className="flex min-h-[44px] w-full items-center gap-[10px] rounded-[13px] border-[1.5px] border-dashed border-[color:var(--bloomora-border-strong)] px-[12px] text-left text-[0.75rem] font-bold text-[color:var(--bloomora-accent)] transition-colors hover:bg-[color:var(--bloomora-surface-1)] md:min-h-[55px] md:gap-[13px] md:px-[21px] md:text-[0.875rem]"
               >
                 <span
-                  className="grid size-[21px] shrink-0 place-items-center rounded-full bg-[linear-gradient(135deg,var(--bloomora-btn-from),var(--bloomora-btn-to))] text-[color:var(--bloomora-on-accent)]"
+                  className="grid size-[18px] shrink-0 place-items-center rounded-full bg-[linear-gradient(135deg,var(--bloomora-btn-from),var(--bloomora-btn-to))] text-[color:var(--bloomora-on-accent)] md:size-[21px]"
                   aria-hidden
                 >
                   <IconPlus />

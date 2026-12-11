@@ -1,0 +1,2218 @@
+@import 'tailwindcss';
+
+@theme {
+  /* Bloomora — pastel premium palette (CSS variables for runtime theming) */
+  --color-bloomora-snow: #faf8ff;
+  --color-bloomora-mist: #f3f0fb;
+  --color-bloomora-lavender-50: #ece8f7;
+  --color-bloomora-lavender-100: #ddd6f5;
+  --color-bloomora-lilac: #b8a8e8;
+  --color-bloomora-violet: #7c6bb5;
+  --color-bloomora-deep: #5b4a8c;
+  --color-bloomora-rose: #f4b8d0;
+  --color-bloomora-rose-deep: #e89bb8;
+  --color-bloomora-blush: #fdeef4;
+  --color-bloomora-sky: #c9e4f5;
+  --color-bloomora-sky-deep: #9bcfe9;
+  --color-bloomora-text: #4a3f6b;
+  --color-bloomora-text-muted: #8b7fb0;
+  --color-bloomora-white: #ffffff;
+  --color-bloomora-line: rgba(91, 74, 140, 0.12);
+
+  /* Redondeada / amable, cercana a Biski (Canva); Biski no tiene licencia web pública */
+  --font-sans: 'Quicksand', system-ui, sans-serif;
+
+  --radius-sm: 0.5rem;
+  --radius-md: 0.875rem;
+  --radius-lg: 1.25rem;
+  --radius-xl: 1.75rem;
+  --radius-pill: 9999px;
+
+  --shadow-bloomora-soft: 0 18px 50px -24px rgba(91, 74, 140, 0.35);
+  --shadow-bloomora-card: 0 12px 40px -20px rgba(124, 107, 181, 0.28);
+  --shadow-bloomora-inner: inset 0 1px 0 rgba(255, 255, 255, 0.65);
+
+  --spacing-safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+@layer base {
+  :root {
+    /* Gradientes y botón primario (también se sobrescriben por tema en runtime) */
+    --bloomora-btn-from: #ff9aab;
+    --bloomora-btn-to: #ffc2d1;
+    /* box-shadow completo (no solo color) — todos los temas */
+    --bloomora-btn-shadow: 0 4px 12px rgba(255, 154, 171, 0.45);
+    --bloomora-btn-shadow-hover: 0 6px 18px rgba(255, 140, 160, 0.55);
+    --bloomora-list-cta-from: #ff9eb3;
+    --bloomora-list-cta-via: #e8b4ff;
+    --bloomora-list-cta-to: #9b86f0;
+    --bloomora-list-border-from: #ffb8d0;
+    --bloomora-list-border-via: #dcc8ff;
+    --bloomora-list-border-to: #a89cf0;
+    --bloomora-list-add-from: #ff8fab;
+    --bloomora-list-add-to: #f4a8d0;
+    --bloomora-list-panel-glow: 0 8px 24px -6px rgba(236, 139, 184, 0.35);
+    --bloomora-on-accent: #ffffff;
+    --bloomora-success: #2f7a52;
+    --bloomora-success-soft: #eaf5ee;
+    --bloomora-danger: #c2416b;
+    --bloomora-danger-soft: #fdecf2;
+    --bloomora-card-shadow: 0 1px 2px rgba(84, 70, 135, 0.04),
+      0 12px 32px rgba(84, 70, 135, 0.08);
+    --bloomora-focus-ring: 0 0 0 3px rgba(184, 166, 240, 0.45);
+    --bloomora-overlay: rgba(40, 30, 60, 0.35);
+    --bloomora-progress-from: #b8a6f0;
+    --bloomora-progress-to: #f080a0;
+    --bloomora-theme-color: #faf8ff;
+    --bloomora-surface-1: #ffffff;
+    --bloomora-surface-2: #ffffff;
+    --bloomora-surface-3: var(--color-bloomora-lavender-50);
+    --bloomora-text: var(--color-bloomora-text);
+    --bloomora-text-muted: var(--color-bloomora-text-muted);
+    --bloomora-text-subtle: var(--color-bloomora-text-muted);
+    --bloomora-accent: var(--color-bloomora-violet);
+    --bloomora-accent-bg: var(--color-bloomora-violet);
+    --bloomora-accent-on: #ffffff;
+    --bloomora-danger-fg: var(--bloomora-danger);
+    --bloomora-border: var(--color-bloomora-line);
+    --bloomora-border-strong: var(--color-bloomora-lilac);
+    --bloomora-focus: var(--color-bloomora-lilac);
+    --bloomora-cal-surface: var(--color-bloomora-mist);
+    --bloomora-day-bg: #ffffff;
+    --bloomora-day-fg: var(--color-bloomora-text);
+    --bloomora-day-border: var(--color-bloomora-line);
+    --bloomora-day-locked-fg: var(--color-bloomora-text-muted);
+    --bloomora-day-today: var(--color-bloomora-rose-deep);
+    --bloomora-day-done-on: #ffffff;
+    --bloomora-toast-bg: #ffffff;
+    --bloomora-toast-fg: var(--color-bloomora-text);
+
+    --tabata-phase-prep: #b8a6f0;
+    --tabata-phase-work: #f080a0;
+    --tabata-phase-rest: #8b7bd8;
+    --tabata-phase-set-rest: #6fa98a;
+    --tabata-phase-block-rest: #4a9bb8;
+
+    /* Mismo criterio que la pantalla de bienvenida — reutilizar en toda la app */
+    --bloomora-page-padding-inline: clamp(1rem, 1.35rem + 5.5vw, 5.75rem);
+    --bloomora-page-padding-block-top: max(
+      calc(clamp(0.75rem, 0.65rem + 1.25dvh, 2.15rem) + 8px),
+      env(safe-area-inset-top, 0px)
+    );
+    --bloomora-page-padding-block-bottom: max(
+      0.75rem,
+      env(safe-area-inset-bottom, 0px)
+    );
+  }
+
+  /* Móvil / tablet: menos padding lateral para que el contenido use ~≥90% del ancho útil */
+  @media (max-width: 1023px) {
+    :root {
+      --bloomora-page-padding-inline: clamp(0.65rem, 2.8vw, 1rem);
+    }
+  }
+
+  /* Tarjeta principal (p. ej. Editar perfil): sin gradiente en oscuro. */
+  .bloomora-elevated-panel {
+    background: linear-gradient(165deg, #ffffff 0%, #fdf8ff 38%, #f5f0fc 100%);
+    box-shadow: 0 10px 40px -12px rgba(91, 74, 140, 0.15);
+  }
+
+  /* Inputs: blanco en claro; relieve sutil en oscuro. */
+  .bloomora-form-input {
+    background-color: rgba(255, 255, 255, 0.95);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55);
+  }
+
+  /* English Flashcards · explicación Grammar (Ctrl+B negrilla rosa) */
+  .flashcard-pink-bold {
+    font-weight: 700;
+    color: #ec4899;
+  }
+
+  .flashcard-rich-editor:empty::before {
+    content: attr(data-placeholder);
+    color: color-mix(in srgb, var(--color-bloomora-text-muted) 65%, transparent);
+    pointer-events: none;
+  }
+
+  .flashcard-rich-editor div,
+  .flashcard-rich-content div {
+    min-height: 1.4em;
+  }
+
+  .flashcard-rich-content .flashcard-pink-bold {
+    font-weight: 700;
+    color: #ec4899;
+  }
+
+  .flashcard-rich-editor ol.flashcard-numbered-list,
+  .flashcard-rich-content ol.flashcard-numbered-list {
+    margin: 0.65rem 0 0.65rem 1.35rem;
+    padding-left: 1.35rem;
+    list-style-type: decimal;
+  }
+
+  .flashcard-rich-editor ol.flashcard-numbered-list li,
+  .flashcard-rich-content ol.flashcard-numbered-list li {
+    margin: 0.4rem 0;
+    padding-left: 0.2rem;
+    line-height: 1.55;
+  }
+
+  .flashcard-rich-editor ol.flashcard-numbered-list li::marker,
+  .flashcard-rich-content ol.flashcard-numbered-list li::marker {
+    color: #7c6bb5;
+    font-weight: 700;
+  }
+
+  /* English Flashcards · mazo de repaso (voltear carta) */
+  .flashcard-deck-flip {
+    display: block;
+    width: 100%;
+    height: 100%;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .flashcard-deck-flip-inner {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    transform-style: preserve-3d;
+    transition: transform 0.55s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  .flashcard-deck-flip--flipped .flashcard-deck-flip-inner {
+    transform: rotateY(180deg);
+  }
+
+  .flashcard-deck-face {
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+  }
+
+  .flashcard-deck-face--back {
+    transform: rotateY(180deg);
+  }
+
+  .flashcard-pack-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  @media (min-width: 1024px) {
+    .flashcard-pack-grid {
+      grid-template-columns: repeat(2, minmax(18rem, 1fr));
+    }
+  }
+
+  .flashcard-pack-grid__item {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 30rem;
+  }
+
+  /* Card «Tus listas» en el dashboard: grid + clamp para cabecera y preview */
+  section.bloomora-lists-card {
+    display: grid;
+    grid-template-rows: auto auto auto auto;
+    gap: clamp(0.75rem, 0.45rem + 0.85vw, 1.25rem);
+    min-width: 0;
+  }
+
+  .bloomora-lists-card__header {
+    display: grid;
+    gap: clamp(0.55rem, 0.35rem + 0.5vw, 0.8rem);
+    column-gap: clamp(0.75rem, 0.5rem + 0.85vw, 1.15rem);
+    row-gap: clamp(0.45rem, 0.3rem + 0.4vw, 0.65rem);
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      'heading'
+      'desc'
+      'actions';
+    align-items: start;
+  }
+
+  @media (min-width: 40rem) {
+    .bloomora-lists-card__header {
+      grid-template-columns: minmax(0, 1fr) minmax(10.5rem, 13.25rem);
+      grid-template-areas:
+        'heading actions'
+        'desc desc';
+    }
+
+    .bloomora-lists-card__actions {
+      grid-row: 1;
+      align-self: start;
+    }
+  }
+
+  .bloomora-lists-card__heading {
+    grid-area: heading;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: clamp(0.35rem, 0.22rem + 0.28vw, 0.5rem);
+    min-width: 0;
+    width: 100%;
+  }
+
+  .bloomora-lists-card__title {
+    margin: 0;
+    flex: 0 1 auto;
+    font-size: clamp(1.05rem, 0.92rem + 0.5vw, 1.28rem);
+    font-weight: 700;
+    line-height: 1.25;
+    letter-spacing: -0.02em;
+    color: var(--color-bloomora-deep);
+  }
+
+  .bloomora-lists-card__badge {
+    flex: 0 0 auto;
+    border-radius: 9999px;
+    background-color: color-mix(
+      in srgb,
+      var(--color-bloomora-lavender-100) 90%,
+      transparent
+    );
+    padding: clamp(0.12rem, 0.08rem + 0.12vw, 0.2rem)
+      clamp(0.55rem, 0.4rem + 0.35vw, 0.75rem);
+    font-size: clamp(0.65rem, 0.6rem + 0.15vw, 0.75rem);
+    font-weight: 600;
+    color: var(--color-bloomora-violet);
+    box-shadow:
+      0 1px 2px rgba(124, 107, 181, 0.08),
+      inset 0 0 0 1px color-mix(in srgb, var(--color-bloomora-lilac) 30%, transparent);
+  }
+
+  .bloomora-lists-card__desc {
+    grid-area: desc;
+    margin: 0;
+    width: 100%;
+    max-width: 100%;
+    font-size: clamp(0.78rem, 0.72rem + 0.22vw, 0.875rem);
+    line-height: 1.5;
+    text-align: left;
+    text-wrap: pretty;
+    hyphens: none;
+    color: var(--color-bloomora-text-muted);
+  }
+
+  @media (min-width: 40rem) {
+    .bloomora-lists-card__desc {
+      text-align: justify;
+      text-wrap: balance;
+    }
+  }
+
+  .bloomora-lists-card__actions {
+    grid-area: actions;
+    display: grid;
+    width: 100%;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: clamp(0.4rem, 0.28rem + 0.35vw, 0.55rem);
+    align-self: start;
+  }
+
+  @media (min-width: 40rem) {
+    .bloomora-lists-card__actions {
+      width: 100%;
+      justify-self: end;
+    }
+  }
+
+  .bloomora-lists-card__action-btn {
+    display: inline-flex;
+    min-width: 0;
+    align-items: center;
+    justify-content: center;
+    gap: clamp(0.25rem, 0.15rem + 0.2vw, 0.35rem);
+    border-radius: 9999px;
+    padding: clamp(0.45rem, 0.35rem + 0.25vw, 0.6rem)
+      clamp(0.65rem, 0.5rem + 0.45vw, 0.95rem);
+    font-size: clamp(0.72rem, 0.66rem + 0.22vw, 0.8125rem);
+    font-weight: 700;
+    line-height: 1.2;
+    color: var(--bloomora-on-accent);
+    box-shadow: var(--bloomora-btn-shadow);
+    background-image: linear-gradient(
+      to right,
+      var(--bloomora-list-cta-from),
+      var(--bloomora-list-cta-via),
+      var(--bloomora-list-cta-to)
+    );
+    transition:
+      filter 0.15s ease,
+      transform 0.12s ease;
+  }
+
+  .bloomora-lists-card__action-btn:hover {
+    filter: brightness(1.04);
+  }
+
+  .bloomora-lists-card__action-btn:active {
+    transform: scale(0.99);
+  }
+
+  .bloomora-lists-card__preview {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: clamp(0.35rem, 0.25rem + 0.3vw, 0.5rem);
+    max-height: clamp(9rem, 7rem + 7vh, 13.5rem);
+    overflow-x: hidden;
+    overflow-y: auto;
+    padding-right: clamp(0.1rem, 0.05rem + 0.1vw, 0.25rem);
+    margin: 0;
+    list-style: none;
+    padding-inline-start: 0;
+  }
+
+  .bloomora-lists-card__preview-item {
+    display: grid;
+    min-width: 0;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: clamp(0.45rem, 0.3rem + 0.4vw, 0.65rem);
+    border-radius: clamp(0.65rem, 0.55rem + 0.35vw, 0.85rem);
+    border: 1px solid color-mix(in srgb, var(--color-bloomora-line) 40%, transparent);
+    background-color: color-mix(in srgb, var(--color-bloomora-white) 95%, transparent);
+    padding: clamp(0.4rem, 0.3rem + 0.25vw, 0.55rem)
+      clamp(0.55rem, 0.4rem + 0.4vw, 0.75rem);
+    font-size: clamp(0.78rem, 0.72rem + 0.2vw, 0.875rem);
+    font-weight: 600;
+    color: var(--color-bloomora-deep);
+    box-shadow:
+      0 1px 3px rgba(91, 74, 140, 0.06),
+      inset 0 0 0 1px color-mix(in srgb, var(--color-bloomora-line) 22%, transparent);
+    text-decoration: none;
+    transition:
+      border-color 0.15s ease,
+      background-color 0.15s ease,
+      box-shadow 0.15s ease;
+  }
+
+  .bloomora-lists-card__preview-item:hover {
+    border-color: color-mix(in srgb, var(--color-bloomora-lilac) 45%, transparent);
+    background-color: color-mix(
+      in srgb,
+      var(--color-bloomora-lavender-50) 92%,
+      transparent
+    );
+    box-shadow: 0 4px 12px rgba(91, 74, 140, 0.08);
+  }
+
+  .bloomora-lists-card__preview-icon {
+    display: grid;
+    place-items: center;
+    width: clamp(1.85rem, 1.6rem + 0.55vw, 2.1rem);
+    height: clamp(1.85rem, 1.6rem + 0.55vw, 2.1rem);
+    flex-shrink: 0;
+    border-radius: 9999px;
+    background-color: color-mix(
+      in srgb,
+      var(--color-bloomora-lavender-50) 95%,
+      transparent
+    );
+    font-size: clamp(0.9rem, 0.82rem + 0.25vw, 1.05rem);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.5),
+      inset 0 0 0 1px color-mix(in srgb, var(--color-bloomora-line) 22%, transparent);
+  }
+
+  .bloomora-lists-card__preview-label {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .bloomora-lists-card__create {
+    display: grid;
+    gap: clamp(0.5rem, 0.35rem + 0.4vw, 0.75rem);
+  }
+
+  .bloomora-lists-card__create-title {
+    margin: 0;
+    font-size: clamp(0.9rem, 0.82rem + 0.3vw, 1rem);
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    color: var(--color-bloomora-deep);
+  }
+
+  .bloomora-lists-card__form-row {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: stretch;
+    min-height: clamp(2.65rem, 2.4rem + 0.6vw, 3rem);
+    overflow: hidden;
+    border-radius: 9999px;
+    border: 1px solid color-mix(in srgb, var(--color-bloomora-line) 38%, transparent);
+    background-color: color-mix(in srgb, var(--color-bloomora-white) 95%, transparent);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.06),
+      inset 0 0 0 1px color-mix(in srgb, var(--color-bloomora-lilac) 18%, transparent);
+  }
+
+  .bloomora-lists-card__form-icon {
+    display: grid;
+    place-items: center;
+    padding-left: clamp(0.75rem, 0.55rem + 0.45vw, 0.95rem);
+    color: var(--color-bloomora-violet);
+  }
+
+  .bloomora-lists-card__form-input {
+    min-width: 0;
+    border: 0;
+    background: transparent;
+    padding: clamp(0.45rem, 0.35rem + 0.25vw, 0.55rem) clamp(0.35rem, 0.25rem + 0.2vw, 0.5rem);
+    font-size: clamp(0.78rem, 0.72rem + 0.2vw, 0.875rem);
+    font-weight: 600;
+    color: var(--color-bloomora-deep);
+    outline: none;
+  }
+
+  .bloomora-lists-card__form-input::placeholder {
+    color: color-mix(in srgb, var(--color-bloomora-text-muted) 72%, transparent);
+  }
+
+  .bloomora-lists-card__form-submit {
+    margin: clamp(0.2rem, 0.15rem + 0.12vw, 0.28rem);
+    align-self: center;
+    border-radius: 9999px;
+    padding: clamp(0.35rem, 0.28rem + 0.2vw, 0.45rem)
+      clamp(0.75rem, 0.55rem + 0.5vw, 1rem);
+    font-size: clamp(0.68rem, 0.62rem + 0.18vw, 0.75rem);
+    font-weight: 700;
+    color: var(--bloomora-on-accent);
+    box-shadow: var(--bloomora-btn-shadow);
+    background-image: linear-gradient(
+      to right,
+      var(--bloomora-list-add-from),
+      var(--bloomora-list-add-to)
+    );
+    transition: filter 0.15s ease;
+  }
+
+  .bloomora-lists-card__form-submit:disabled {
+    pointer-events: none;
+    opacity: 0.45;
+  }
+
+  .bloomora-lists-card__form-submit:not(:disabled):hover {
+    filter: brightness(1.05);
+  }
+
+  .bloomora-lists-card__footer-link {
+    display: grid;
+    justify-items: center;
+    font-size: clamp(0.78rem, 0.72rem + 0.2vw, 0.875rem);
+    font-weight: 600;
+    color: var(--color-bloomora-violet);
+    text-decoration: none;
+    transition: color 0.15s ease;
+  }
+
+  .bloomora-lists-card__footer-link:hover {
+    color: var(--color-bloomora-deep);
+  }
+
+  .bloomora-lists-card__footer-link-inner {
+    display: inline-grid;
+    grid-auto-flow: column;
+    align-items: center;
+    gap: clamp(0.35rem, 0.25rem + 0.25vw, 0.5rem);
+  }
+
+  /* Fila de ítem en listas: gradiente suave en claro; plano en oscuro. */
+  .bloomora-list-item-surface {
+    background-color: var(--color-bloomora-white);
+    background-image: linear-gradient(
+      to bottom right,
+      var(--color-bloomora-white),
+      var(--color-bloomora-blush),
+      color-mix(in srgb, var(--color-bloomora-lavender-50) 38%, transparent)
+    );
+  }
+
+  /* Resumen de pasos (x/y) con color por avance */
+  .bloomora-substeps-ratio {
+    letter-spacing: 0.01em;
+  }
+
+  .bloomora-substeps-ratio--pending {
+    color: #fda4af;
+  }
+
+  .bloomora-substeps-ratio--progress {
+    color: #93c5fd;
+  }
+
+  .bloomora-substeps-ratio--done {
+    color: #9ca3af;
+  }
+
+  /* Chip minimizado del contador (móvil): más grande y con estilo por tema */
+  .bloomora-mobile-countdown-chip {
+    background-color: color-mix(
+      in srgb,
+      var(--color-bloomora-violet) 18%,
+      var(--color-bloomora-white)
+    ) !important;
+    border-radius: 1rem !important;
+  }
+
+  .bloomora-mobile-countdown-chip .bloomora-mobile-countdown-time {
+    color: var(--color-bloomora-violet) !important;
+  }
+
+  .bloomora-mobile-countdown-chip .bloomora-mobile-countdown-expand-btn {
+    color: var(--color-bloomora-violet) !important;
+    background-color: rgba(255, 255, 255, 0.45);
+  }
+
+  html {
+    -webkit-tap-highlight-color: transparent;
+    overflow-x: clip;
+  }
+
+  body {
+    @apply min-h-dvh bg-bloomora-snow font-sans text-bloomora-text antialiased;
+    overflow-x: clip;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  #root {
+    @apply min-h-dvh;
+  }
+}
+
+/* Dark mode overrides: outside @layer so they win over Tailwind utilities */
+
+
+  html[data-bloomora-mode='dark'] {
+    color-scheme: dark;
+    --tabata-phase-prep: #c3b8fa;
+    --tabata-phase-work: #f4a6c2;
+    --tabata-phase-rest: #b9aef5;
+    --tabata-phase-set-rest: #7ccb9f;
+    --tabata-phase-block-rest: #6fd3c3;
+  }
+
+  html[data-bloomora-theme-id='andrew'] {
+    --tabata-phase-prep: #c4a484;
+    --tabata-phase-work: #1e3a5f;
+    --tabata-phase-rest: #b08968;
+    --tabata-phase-set-rest: #7b8491;
+    --tabata-phase-block-rest: #98a0ab;
+  }
+
+  /* Wordmark: rosa en temas claros; blanco sólido en oscuro (gana a utilidades Tailwind). */
+  html[data-bloomora-mode='dark'] .bloomora-logo-wordmark {
+    color: var(--bloomora-text);
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+  }
+
+  /* Bienvenida sigue con fondo claro: wordmark rosa aunque el perfil use tema oscuro. */
+  html[data-bloomora-mode='dark'] .welcome-page .bloomora-logo-wordmark {
+    color: #e89bb8;
+    text-shadow: none;
+  }
+
+  /* Degradados / blobs decorativos: en oscuro solo cuenta bg-bloomora-snow (plano). */
+  html[data-bloomora-mode='dark'] .bloomora-page-glows {
+    display: none;
+  }
+
+  html[data-bloomora-mode='dark'] .bloomora-elevated-panel {
+    background: var(--bloomora-surface-1);
+    box-shadow: 0 12px 44px -14px rgba(0, 0, 0, 0.55);
+  }
+
+  html[data-bloomora-mode='dark'] .bloomora-form-input {
+    background-color: var(--bloomora-surface-2);
+    box-shadow: inset 0 1px 0 rgba(0, 0, 0, 0.35);
+  }
+
+  html[data-bloomora-mode='dark'] .bloomora-list-item-surface {
+    background-color: var(--bloomora-surface-2);
+    background-image: none;
+  }
+
+  /* Modales: surface-1 + border-strong (sin azul fijo) */
+  html[data-bloomora-mode='dark'] [data-bloomora-modal-backdrop] {
+    background-color: var(--bloomora-overlay);
+    backdrop-filter: blur(3px);
+  }
+
+  html[data-bloomora-mode='dark'] .bloomora-modal-panel {
+    background-color: var(--bloomora-surface-1);
+    background-image: none;
+    border: 1px solid var(--bloomora-border-strong);
+    --tw-ring-shadow: 0 0 #0000;
+    --tw-ring-offset-shadow: 0 0 #0000;
+    box-shadow: 0 24px 56px rgba(0, 0, 0, 0.48);
+  }
+
+  html[data-bloomora-mode='dark'] .bloomora-modal-panel .bloomora-modal-kicker {
+    color: var(--bloomora-text-muted);
+  }
+
+  html[data-bloomora-mode='dark'] .bloomora-modal-panel .bloomora-modal-title {
+    color: var(--bloomora-text);
+  }
+
+  html[data-bloomora-mode='dark'] .bloomora-modal-panel .bloomora-modal-desc {
+    color: var(--bloomora-text);
+  }
+
+  html[data-bloomora-mode='dark'] .bloomora-modal-panel .bloomora-modal-highlight {
+    background-color: rgba(0, 0, 0, 0.28);
+    border: 1px solid var(--bloomora-border);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+    --tw-ring-shadow: 0 0 #0000;
+  }
+
+  html[data-bloomora-mode='dark'] .bloomora-modal-panel .bloomora-modal-time {
+    color: var(--bloomora-text);
+  }
+
+  html[data-bloomora-mode='dark'] .bloomora-modal-panel .bloomora-modal-time--done {
+    color: var(--bloomora-accent);
+  }
+
+  html[data-bloomora-mode='dark'] .bloomora-modal-panel .bloomora-modal-status {
+    color: var(--bloomora-text-muted);
+  }
+
+  html[data-bloomora-mode='dark'] .bloomora-modal-panel .text-bloomora-text-muted {
+    color: var(--bloomora-text-muted);
+  }
+
+  html[data-bloomora-mode='dark'] .bloomora-modal-panel .text-bloomora-violet {
+    color: var(--bloomora-accent);
+  }
+
+  html[data-bloomora-mode='dark'] .bloomora-modal-panel .text-bloomora-deep {
+    color: var(--bloomora-text);
+  }
+
+  html[data-bloomora-mode='dark'] .bloomora-substeps-ratio--pending {
+    color: var(--bloomora-text);
+    font-weight: 800;
+  }
+
+  html[data-bloomora-mode='dark'] .bloomora-substeps-ratio--progress {
+    color: #fb923c;
+  }
+
+  html[data-bloomora-mode='dark'] .bloomora-substeps-ratio--done {
+    color: var(--bloomora-accent);
+  }
+
+  html[data-bloomora-mode='dark'] .bloomora-mobile-countdown-chip {
+    background-color: var(--bloomora-surface-3);
+    border-color: var(--bloomora-border);
+  }
+
+  html[data-bloomora-mode='dark']
+    .bloomora-mobile-countdown-chip
+    .bloomora-mobile-countdown-time {
+    color: var(--bloomora-accent);
+  }
+
+  html[data-bloomora-mode='dark']
+    .bloomora-mobile-countdown-chip
+    .bloomora-mobile-countdown-expand-btn {
+    color: var(--bloomora-accent);
+    background-color: rgba(255, 255, 255, 0.06);
+    border-color: var(--bloomora-border);
+  }
+
+  /* Nueva meta: panel profundo, inputs tipo píldora, acento cyan (referencia UI oscura) */
+  html[data-bloomora-mode='dark'] .bloomora-new-goal-page .bloomora-new-goal-card {
+    background: var(--bloomora-surface-1);
+    box-shadow:
+      0 28px 72px rgba(0, 0, 0, 0.58),
+      0 0 0 1px rgba(56, 189, 248, 0.1),
+      inset 0 1px 0 rgba(255, 255, 255, 0.045);
+    --tw-ring-shadow: 0 0 #0000;
+    --tw-ring-offset-shadow: 0 0 #0000;
+  }
+
+  html[data-bloomora-mode='dark'] .bloomora-new-goal-page .bloomora-new-goal-card label,
+  html[data-bloomora-mode='dark'] .bloomora-new-goal-page .bloomora-new-goal-card legend {
+    color: var(--bloomora-text-muted);
+  }
+
+  html[data-bloomora-mode='dark'] .bloomora-new-goal-page .bloomora-new-goal-input,
+  html[data-bloomora-mode='dark'] .bloomora-new-goal-page .bloomora-new-goal-select {
+    background-color: var(--bloomora-surface-2);
+    border-color: var(--bloomora-border);
+    color: var(--bloomora-text);
+    box-shadow: inset 0 1px 0 rgba(0, 0, 0, 0.35);
+  }
+
+  html[data-bloomora-mode='dark'] .bloomora-new-goal-page .bloomora-new-goal-input::placeholder,
+  html[data-bloomora-mode='dark'] .bloomora-new-goal-page .bloomora-new-goal-select::placeholder {
+    color: var(--bloomora-text-subtle);
+  }
+
+  html[data-bloomora-mode='dark'] .bloomora-new-goal-page .bloomora-new-goal-input:focus,
+  html[data-bloomora-mode='dark'] .bloomora-new-goal-page .bloomora-new-goal-select:focus {
+    --tw-ring-color: var(--bloomora-focus);
+    border-color: var(--bloomora-focus);
+  }
+
+  html[data-bloomora-mode='dark'] .bloomora-new-goal-page .bloomora-new-goal-type-btn {
+    border-color: var(--bloomora-border);
+    background: var(--bloomora-surface-2);
+    border-radius: 1.25rem;
+  }
+
+  html[data-bloomora-mode='dark'] .bloomora-new-goal-page .bloomora-new-goal-type-btn:hover {
+    background: var(--bloomora-surface-3);
+  }
+
+  html[data-bloomora-mode='dark'] .bloomora-new-goal-page .bloomora-new-goal-type-btn[aria-pressed='true'] {
+    border-color: var(--bloomora-focus);
+    background: color-mix(in srgb, var(--bloomora-accent-bg) 22%, transparent);
+    box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.22);
+  }
+
+  html[data-bloomora-mode='dark'] .bloomora-new-goal-page .bloomora-new-goal-type-btn .bloomora-new-goal-type-title {
+    color: var(--bloomora-text);
+  }
+
+  html[data-bloomora-mode='dark'] .bloomora-new-goal-page .bloomora-new-goal-type-btn .bloomora-new-goal-type-desc {
+    color: var(--bloomora-text-muted);
+  }
+
+  html[data-bloomora-mode='dark'] .bloomora-new-goal-page .bloomora-new-goal-preview {
+    background: rgba(0, 0, 0, 0.38);
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+    --tw-ring-shadow: 0 0 #0000;
+  }
+
+  html[data-bloomora-mode='dark'] .bloomora-new-goal-page .bloomora-new-goal-preview .text-bloomora-deep {
+    color: var(--bloomora-text);
+  }
+
+  html[data-bloomora-mode='dark'] .bloomora-new-goal-page .bloomora-new-goal-preview .text-bloomora-text-muted {
+    color: var(--bloomora-text-muted);
+  }
+
+  html[data-bloomora-mode='dark'] .bloomora-new-goal-page .bloomora-new-goal-hint {
+    color: var(--bloomora-text-subtle);
+  }
+
+  /* Prioridad (pills): contraste en oscuro + zoom en hover (clase en componente) */
+  html[data-bloomora-mode='dark'] .bloomora-goal-priority {
+    background: var(--bloomora-surface-2);
+    border: 1px solid var(--bloomora-border);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.08),
+      0 2px 8px rgba(0, 0, 0, 0.35);
+    --tw-ring-shadow: 0 0 #0000;
+    --tw-ring-offset-shadow: 0 0 #0000;
+  }
+
+  html[data-bloomora-mode='dark'] .bloomora-goal-priority-segment--idle {
+    color: var(--bloomora-text-muted);
+    background: transparent;
+    --tw-ring-shadow: 0 0 #0000;
+  }
+
+  html[data-bloomora-mode='dark'] .bloomora-goal-priority-segment--idle:hover {
+    background: var(--bloomora-surface-3);
+    color: var(--bloomora-text);
+  }
+
+  html[data-bloomora-mode='dark']
+    .bloomora-goal-priority-segment--active.bloomora-goal-priority-segment--alta {
+    background: var(--bloomora-danger-soft);
+    color: var(--bloomora-danger-fg);
+    box-shadow: 0 0 0 1px var(--bloomora-danger-fg);
+  }
+
+  html[data-bloomora-mode='dark']
+    .bloomora-goal-priority-segment--active.bloomora-goal-priority-segment--media {
+    background: var(--bloomora-accent-bg);
+    color: var(--bloomora-accent-on);
+    box-shadow: 0 0 0 1px var(--bloomora-accent-bg);
+  }
+
+  html[data-bloomora-mode='dark']
+    .bloomora-goal-priority-segment--active.bloomora-goal-priority-segment--baja {
+    background: var(--bloomora-surface-3);
+    color: var(--bloomora-accent);
+    box-shadow: 0 0 0 1px var(--bloomora-border);
+  }
+
+  html[data-bloomora-mode='dark'] .bloomora-goal-priority-segment:focus-visible {
+    --tw-ring-offset-color: var(--bloomora-surface-1);
+  }
+
+  /*
+   * Tracker de metas (panel + cuadrícula): fondo calendario gris mate, círculos de día blancos.
+   * Los gradientes pastel del componente se anulan aquí cuando `data-bloomora-theme="dark"`.
+   */
+  html[data-bloomora-theme-id]:not([data-bloomora-theme-id='pink']) .bloomora-goal-tracker-panel {
+    background: var(--bloomora-surface-1);
+    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.06);
+    --tw-ring-color: var(--bloomora-border);
+  }
+
+  html[data-bloomora-theme-id='andrew'] .bloomora-goal-tracker-panel {
+    background: transparent;
+    box-shadow: none;
+  }
+
+  html[data-bloomora-mode='dark'] .bloomora-goal-tracker-panel {
+    background: var(--bloomora-surface-1);
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.55);
+    --tw-ring-color: var(--bloomora-border);
+  }
+
+  html[data-bloomora-mode='dark'] .bloomora-goal-tracker-calendar-surface {
+    background-color: var(--bloomora-cal-surface);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+    --tw-ring-color: var(--bloomora-border);
+  }
+
+  html[data-bloomora-mode='dark'] .bloomora-goal-tracker-grid {
+    background-image: none;
+    background-color: var(--bloomora-cal-surface);
+    box-shadow: none;
+    --tw-ring-color: var(--bloomora-border);
+  }
+
+  html[data-bloomora-mode='dark']
+    .bloomora-goal-tracker-calendar-surface
+    .bloomora-goal-tracker-grid {
+    background-color: transparent;
+  }
+
+  html[data-bloomora-mode='dark'] .bloomora-goal-tracker-grid .bloomora-tracker-wd-label {
+    color: var(--bloomora-text-muted);
+  }
+
+  html[data-bloomora-mode='dark'] .bloomora-goal-tracker-grid .bloomora-tracker-month-staticpill {
+    background-color: var(--bloomora-surface-2);
+    color: var(--bloomora-text);
+    --tw-ring-color: var(--bloomora-border);
+    box-shadow: none;
+  }
+
+  html[data-bloomora-mode='dark'] .bloomora-month-nav {
+    background-color: var(--bloomora-surface-2);
+    --tw-ring-color: var(--bloomora-border);
+    box-shadow: none;
+  }
+
+  html[data-bloomora-mode='dark'] .bloomora-month-nav > button {
+    color: var(--bloomora-accent);
+  }
+
+  html[data-bloomora-mode='dark'] .bloomora-month-nav > button:hover {
+    background-color: var(--bloomora-surface-2);
+    color: var(--bloomora-text);
+  }
+
+  html[data-bloomora-mode='dark'] .bloomora-month-nav > span {
+    color: var(--bloomora-text);
+    border-color: var(--bloomora-border);
+  }
+
+  html[data-bloomora-mode='dark'] .bloomora-goal-tracker-grid button[data-complete='false'] {
+    background-color: var(--bloomora-day-bg);
+    color: var(--bloomora-day-fg);
+    box-shadow: inset 0 0 0 1px var(--bloomora-day-border);
+    --tw-ring-color: transparent;
+    --tw-ring-offset-color: var(--bloomora-cal-surface);
+    opacity: 1;
+  }
+
+  html[data-bloomora-mode='dark'] .bloomora-goal-tracker-grid button[data-complete='false']:hover {
+    --tw-ring-color: var(--bloomora-focus);
+  }
+
+  html[data-bloomora-mode='dark']
+    .bloomora-goal-tracker-grid
+    button[data-complete='false'][data-future='true']:not([data-locked='true']) {
+    background-color: transparent;
+    color: var(--bloomora-text-muted);
+    box-shadow: inset 0 0 0 1px var(--bloomora-day-border);
+    opacity: 1;
+  }
+
+  html[data-bloomora-mode='dark']
+    .bloomora-goal-tracker-grid
+    button[data-complete='false'][data-locked='true'] {
+    background-color: transparent;
+    color: var(--bloomora-day-locked-fg);
+    box-shadow: none;
+    border: 1px dashed var(--bloomora-border);
+    opacity: 1;
+  }
+
+  html[data-bloomora-mode='dark'] .bloomora-goal-tracker-grid button[data-complete='false'][data-today='true'] {
+    box-shadow:
+      0 0 0 2px var(--bloomora-cal-surface),
+      0 0 0 4px var(--bloomora-day-today);
+    color: var(--bloomora-text);
+    font-weight: 800;
+    --tw-ring-color: transparent;
+    --tw-ring-offset-color: var(--bloomora-cal-surface);
+    opacity: 1;
+  }
+
+  html[data-bloomora-mode='dark'] .bloomora-goal-tracker-grid button[data-complete='true'] {
+    background-color: var(--bloomora-accent-bg);
+    color: var(--bloomora-day-done-on);
+    --tw-ring-offset-color: var(--bloomora-cal-surface);
+    opacity: 1;
+  }
+
+  html[data-bloomora-mode='dark'] .bloomora-goal-tracker-panel .bloomora-tracker-mood-pill {
+    background-color: var(--bloomora-surface-2);
+    color: var(--bloomora-text);
+    --tw-ring-color: var(--bloomora-border);
+  }
+
+  html[data-bloomora-mode='dark']
+    .bloomora-goal-tracker-panel
+    .bloomora-tracker-mood-pill.text-bloomora-violet {
+    color: var(--bloomora-accent);
+  }
+
+  html[data-bloomora-mode='dark'] .bloomora-goal-tracker-panel .bloomora-tracker-progress-track {
+    background-color: var(--bloomora-surface-3);
+    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35);
+  }
+
+  html[data-bloomora-mode='dark'] .bloomora-goal-tracker-panel .bloomora-tracker-streak-pill {
+    background-color: var(--bloomora-surface-2);
+    box-shadow: none;
+  }
+
+  html[data-bloomora-mode='dark']
+    .bloomora-goal-tracker-panel
+    .bloomora-tracker-streak-pill[data-vivid='true'] {
+    color: #fde68a;
+  }
+
+  html[data-bloomora-mode='dark']
+    .bloomora-goal-tracker-panel
+    .bloomora-tracker-streak-pill[data-vivid='false'] {
+    color: var(--bloomora-text-muted);
+  }
+
+  html[data-bloomora-mode='dark'] .bloomora-tracker-streak-sub {
+    color: var(--bloomora-text-muted);
+  }
+
+  html[data-bloomora-mode='dark'] .bloomora-goal-tracker-page .bloomora-title-edit-strip {
+    background-color: var(--bloomora-surface-2);
+    --tw-ring-color: var(--bloomora-border);
+  }
+
+  html[data-bloomora-mode='dark'] .bloomora-goal-tracker-page .bloomora-title-edit-strip input {
+    background-color: var(--bloomora-surface-1);
+    color: var(--bloomora-text);
+    border-color: var(--bloomora-border);
+  }
+
+
+@layer components {
+  .app-shell-padding {
+    box-sizing: border-box;
+    padding-inline: var(--bloomora-page-padding-inline);
+    padding-top: var(--bloomora-page-padding-block-top);
+    padding-bottom: var(--bloomora-page-padding-block-bottom);
+  }
+
+  /* Dashboard / shell autenticado: mismo ancho que la nav (máx. 1184) */
+  .app-shell-nav-inner {
+    box-sizing: border-box;
+    padding-inline: 48px;
+  }
+
+  .app-shell-padding--dashboard {
+    box-sizing: border-box;
+    padding-inline: 48px;
+    padding-top: 0;
+    padding-bottom: 2rem;
+  }
+
+  /* Contenido bajo nav sticky; deja hueco para tab bar móvil */
+  .app-shell-content {
+    box-sizing: border-box;
+    min-width: 0;
+  }
+
+  @media (max-width: 1023px) {
+    .app-shell-nav-inner,
+    .app-shell-padding--dashboard {
+      padding-inline: 32px;
+    }
+  }
+
+  @media (max-width: 599px) {
+    .app-shell-nav-inner,
+    .app-shell-padding--dashboard {
+      padding-inline: 20px;
+    }
+
+    /* Hueco para tab bar fija (72px) + safe area; una sola vez en el shell */
+    .app-shell-content {
+      padding-bottom: calc(72px + env(safe-area-inset-bottom, 0px) + 0.75rem);
+    }
+  }
+
+  /* Vista de metas en desktop: menos padding lateral para aprovechar más ancho */
+  @media (min-width: 1024px) {
+    .app-shell-padding--goals-wide {
+      padding-inline: clamp(1rem, 0.9rem + 2.2vw, 3.1rem);
+    }
+  }
+
+  /* Contenedor principal fluido: ~96% en móvil/tablet y mínimo 80% del ancho en desktop, sin media queries */
+  .app-content-fluid {
+    width: min(100%, max(80vw, min(96vw, 1200px)));
+    margin-inline: auto;
+  }
+
+  .app-fluid-title {
+    font-size: clamp(1.35rem, 1.05rem + 1.05vw, 2rem);
+    line-height: 1.15;
+    letter-spacing: 0.01em;
+  }
+
+  .app-principal-card {
+    border-radius: clamp(1rem, 0.8rem + 0.6vw, 1.65rem);
+    padding: clamp(1rem, 0.8rem + 0.9vw, 2rem);
+    gap: clamp(0.85rem, 0.6rem + 0.5vw, 1.35rem);
+  }
+
+  /* Apuntes de ingles: layout centrado y amplio en desktop (90vw). */
+  .english-notes-shell {
+    width: min(90vw, 1600px);
+    margin-inline: auto;
+  }
+
+  .english-note-title--popis {
+    font-family: 'Poppins', sans-serif;
+  }
+
+  .english-note-title--arial {
+    font-family: Arial, Helvetica, sans-serif;
+  }
+
+  .english-note-title--cursive {
+    font-family: 'Cedarville Cursive', cursive;
+    font-weight: 400;
+  }
+
+  .english-note-title--cursive2 {
+    font-family: 'Sacramento', cursive;
+    font-weight: 400;
+  }
+
+  .english-note-title-input::placeholder {
+    color: color-mix(in srgb, var(--color-bloomora-text-muted) 70%, transparent);
+    font-weight: 600;
+  }
+
+  /* Hoja del apunte: medidas reales Carta (US Letter) y A4 */
+  .english-note-sheet {
+    position: relative;
+    margin-inline: auto;
+    box-sizing: border-box;
+    width: min(100%, var(--english-note-sheet-width));
+    max-width: min(100%, var(--english-note-sheet-width));
+    min-width: 0;
+    min-height: var(--english-note-sheet-min-height);
+    padding: 1.5rem;
+  }
+
+  @media (min-width: 640px) {
+    .english-note-sheet {
+      padding: 2rem;
+    }
+  }
+
+  .english-note-sheet--letter {
+    --english-note-sheet-width: 8.5in;
+    --english-note-sheet-min-height: 11in;
+  }
+
+  .english-note-sheet--a4 {
+    --english-note-sheet-width: 210mm;
+    --english-note-sheet-min-height: 297mm;
+    padding-inline: calc(1.5rem + 10mm);
+  }
+
+  @media (max-width: 1119px) {
+    .english-note-sheet--letter,
+    .english-note-sheet--a4 {
+      --english-note-sheet-width: 100%;
+    }
+
+    .english-note-sheet--a4 {
+      padding-inline: 1.25rem;
+    }
+  }
+
+  /* Vista tipo Word: lienzo gris + hojas blancas apiladas */
+  .english-note-pages-canvas {
+    margin-top: 0.5rem;
+    border-radius: 1.25rem;
+    background: linear-gradient(180deg, #4f4a5e 0%, #3d3849 100%);
+    padding: clamp(0.75rem, 2vw, 2rem);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .english-note-pages-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    box-sizing: border-box;
+    width: min(100%, var(--english-note-sheet-width, 8.5in));
+    max-width: min(100%, var(--english-note-sheet-width, 8.5in));
+    min-width: 0;
+    margin-inline: auto;
+  }
+
+  .english-note-page-block + .english-note-page-block {
+    margin-top: 0;
+  }
+
+  .english-note-page-gutter {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 2.75rem;
+    margin: 0.875rem 0;
+    color: var(--color-bloomora-deep);
+  }
+
+  .english-note-page-gutter__line {
+    flex: 1 1 auto;
+    min-width: 0.75rem;
+    border-top: 2px dashed var(--color-bloomora-lilac);
+  }
+
+  .english-note-page-gutter__label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    flex: none;
+    height: 2rem;
+    padding: 0 0.75rem;
+    border-radius: 9999px;
+    background: var(--color-bloomora-lavender-50);
+    color: var(--color-bloomora-deep);
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: normal;
+    text-transform: none;
+    white-space: nowrap;
+  }
+
+  .english-note-page-gutter__remove {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.25rem;
+    flex: none;
+    height: 2.75rem;
+    padding: 0 0.875rem;
+    border: 1.5px solid color-mix(in srgb, var(--color-bloomora-line) 100%, var(--color-bloomora-lilac) 35%);
+    border-radius: 9999px;
+    color: var(--bloomora-danger);
+    background: var(--color-bloomora-white);
+    font-size: 0.84375rem;
+    font-weight: 700;
+    letter-spacing: normal;
+    text-transform: none;
+    cursor: pointer;
+    transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+  }
+
+  .english-note-page-gutter__remove:hover {
+    background: var(--bloomora-danger-soft);
+    border-color: color-mix(in srgb, var(--bloomora-danger) 35%, var(--color-bloomora-line));
+  }
+
+  .english-note-page-gutter__remove:focus-visible {
+    outline: 2px solid var(--color-bloomora-lilac);
+    outline-offset: 2px;
+  }
+
+  html[data-bloomora-mode='dark'] .english-note-page-gutter__line {
+    border-top-color: color-mix(in srgb, var(--color-bloomora-lilac) 70%, transparent);
+  }
+
+  html[data-bloomora-mode='dark'] .english-note-page-gutter__label {
+    background: color-mix(in srgb, var(--color-bloomora-deep) 55%, #1a1428);
+    color: color-mix(in srgb, var(--color-bloomora-lavender-50) 92%, white);
+  }
+
+  html[data-bloomora-mode='dark'] .english-note-page-gutter__remove {
+    background: color-mix(in srgb, var(--color-bloomora-deep) 40%, #1a1428);
+    border-color: color-mix(in srgb, var(--bloomora-danger) 45%, transparent);
+    color: color-mix(in srgb, var(--bloomora-danger) 85%, white);
+  }
+
+  html[data-bloomora-mode='dark'] .english-note-page-gutter__remove:hover {
+    background: color-mix(in srgb, var(--bloomora-danger) 28%, #1a1428);
+  }
+
+  /* Hoja paginada: altura fija Carta / A4 (como Word) */
+  .english-note-sheet--paged {
+    display: flex;
+    flex-direction: column;
+    height: var(--english-note-sheet-min-height);
+    min-height: var(--english-note-sheet-min-height);
+    max-height: var(--english-note-sheet-min-height);
+    overflow: hidden;
+    position: relative;
+    border-radius: 4px;
+    background: #fff;
+    box-shadow:
+      0 1px 0 rgba(255, 255, 255, 0.65) inset,
+      0 14px 38px -12px rgba(0, 0, 0, 0.45),
+      0 4px 14px rgba(0, 0, 0, 0.28);
+  }
+
+  .english-note-page-surface {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: hidden;
+    position: relative;
+  }
+
+  .english-note-sheet--paged .english-note-content--paged {
+    box-sizing: border-box;
+    min-height: 100%;
+    height: auto;
+    overflow: visible;
+    padding: 1.25rem 1.5rem 2.25rem;
+    border-radius: 0;
+    background: transparent;
+    position: relative;
+    z-index: 1;
+  }
+
+  .english-note-page-surface.english-note-page-surface--clipped::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 3.5rem;
+    pointer-events: none;
+    background: linear-gradient(to bottom, transparent, rgba(255, 255, 255, 0.96));
+    z-index: 2;
+  }
+
+  .english-note-page-overflow-bar {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 2;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 0.65rem;
+    padding: 0.55rem 0.85rem;
+    background: rgba(91, 74, 140, 0.92);
+    color: #fff;
+    font-size: 0.72rem;
+  }
+
+  .english-note-page-overflow-bar button {
+    border: 0;
+    border-radius: 9999px;
+    background: #fff;
+    color: var(--color-bloomora-deep);
+    font-size: 0.72rem;
+    font-weight: 700;
+    padding: 0.35rem 0.85rem;
+    cursor: pointer;
+  }
+
+  .english-note-page-overflow-bar button:hover {
+    filter: brightness(0.97);
+  }
+
+  .english-note-page-number--fixed {
+    top: auto;
+    bottom: 0.75rem;
+    z-index: 3;
+  }
+
+  .english-note-page-break {
+    break-before: page;
+    page-break-before: always;
+    height: 0;
+    margin: 0;
+    border: 0;
+  }
+
+  @media (min-width: 640px) {
+    .english-note-sheet--a4 {
+      padding-inline: calc(2rem + 10mm);
+    }
+  }
+
+  .english-note-sheet--paged {
+    padding: 0;
+  }
+
+  @media (min-width: 640px) {
+    .english-note-sheet--paged.english-note-sheet--a4 {
+      padding-inline: 0;
+    }
+  }
+
+  .english-note-sheet .english-note-content {
+    position: relative;
+    line-height: 1.15;
+    font-family: 'Poppins', sans-serif;
+  }
+
+  .english-note-sheet .english-note-content:not(.english-note-content--paged) {
+    min-height: calc(var(--english-note-sheet-min-height) - 4rem);
+  }
+
+  .english-note-content p,
+  .english-note-content h1,
+  .english-note-content h2,
+  .english-note-content h3,
+  .english-note-content li {
+    margin: 0;
+    padding: 0;
+    line-height: inherit;
+  }
+
+  .english-note-content span {
+    line-height: inherit !important;
+    margin-top: 0 !important;
+    margin-bottom: 0 !important;
+    padding-top: 0 !important;
+    padding-bottom: 0 !important;
+    height: auto !important;
+  }
+
+  .english-note-content h1,
+  .english-note-content h2,
+  .english-note-content h3 {
+    color: var(--color-bloomora-deep);
+    font-weight: 700;
+    line-height: inherit;
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+
+  .english-note-content h1 { font-size: 2em; }
+  .english-note-content h2 { font-size: 1.5em; }
+  .english-note-content h3 { font-size: 1.17em; }
+
+  .english-note-content blockquote.note-callout {
+    margin: 0.8em 0;
+    padding: 0.65em 0.9em;
+    border-left: 4px solid #e89bb8;
+    border-radius: 0 0.65rem 0.65rem 0;
+    background: #fff5f8;
+    color: #4a3f6b;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .english-note-content .note-callout__label {
+    display: block;
+    margin-bottom: 0.2em;
+    color: #7c6bb5;
+    font-size: 0.82em;
+  }
+
+  .english-note-content .note-callout__content { margin: 0; }
+
+  .english-note-content p:last-child,
+  .english-note-content div:not([class]):last-child {
+    margin-bottom: 0;
+  }
+
+  .english-note-content li {
+    margin: 0;
+    line-height: inherit;
+  }
+
+  .english-note-content ul,
+  .english-note-content ol {
+    margin: 0.25em 0;
+    padding-left: 1.35rem;
+  }
+
+  .english-note-content ul { list-style: disc outside; }
+  .english-note-content ol { list-style: decimal outside; }
+
+  .english-note-content:empty::before {
+    content: attr(data-placeholder);
+    color: color-mix(in srgb, var(--color-bloomora-text-muted) 55%, transparent);
+    pointer-events: none;
+  }
+
+  .english-note-page-number {
+    position: absolute;
+    right: 1.1rem;
+    font-size: 0.7rem;
+    font-weight: 500;
+    line-height: 1;
+    color: #c9c5d4;
+    letter-spacing: 0.02em;
+    user-select: none;
+  }
+
+  .english-note-image-wrap {
+    position: absolute;
+    z-index: 2;
+    max-width: min(100%, 320px);
+    line-height: 0;
+    touch-action: none;
+    user-select: none;
+  }
+
+  .english-note-image-wrap.is-dragging {
+    z-index: 6;
+    cursor: grabbing;
+  }
+
+  .english-note-content img.english-note-inline-image {
+    display: block;
+    max-width: min(100%, 320px);
+    width: 100%;
+    height: auto;
+    margin: 0;
+    border-radius: 1rem;
+    cursor: grab;
+    box-shadow: 0 10px 28px -12px rgba(91, 74, 140, 0.28);
+    border: 1px solid color-mix(in srgb, var(--color-bloomora-line) 35%, transparent);
+  }
+
+  .english-note-image-wrap:not(.is-dragging) img.english-note-inline-image:active {
+    cursor: grabbing;
+  }
+
+  .english-note-image-wrap:focus-within {
+    outline: 2px solid color-mix(in srgb, var(--color-bloomora-lilac) 55%, transparent);
+    outline-offset: 3px;
+    border-radius: 1rem;
+  }
+
+  .english-note-content--two-columns {
+    column-count: 2;
+    column-gap: 1.25rem;
+  }
+
+  .english-note-content--two-columns .english-note-image-wrap,
+  .english-note-content--two-columns img.english-note-inline-image {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  @media (max-width: 640px) {
+    .english-note-content--two-columns {
+      column-count: 1;
+    }
+  }
+
+  .note-text-options-slider {
+    -webkit-appearance: none;
+    appearance: none;
+    height: 6px;
+    border-radius: 9999px;
+    background: linear-gradient(
+      to right,
+      #7c6bb5 0%,
+      #7c6bb5 var(--note-slider-pct, 30%),
+      #ece8f7 var(--note-slider-pct, 30%),
+      #ece8f7 100%
+    );
+  }
+
+  .note-text-options-slider::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 18px;
+    height: 18px;
+    border-radius: 9999px;
+    border: 3px solid #fff;
+    background: #7c6bb5;
+    box-shadow: 0 2px 8px rgba(91, 74, 140, 0.35);
+    cursor: pointer;
+  }
+
+  .note-text-options-slider::-moz-range-thumb {
+    width: 18px;
+    height: 18px;
+    border-radius: 9999px;
+    border: 3px solid #fff;
+    background: #7c6bb5;
+    box-shadow: 0 2px 8px rgba(91, 74, 140, 0.35);
+    cursor: pointer;
+  }
+
+  /*
+   * Celular y tablet: las tarjetas crecen y el scroll es el de la página.
+   * PC (>=1024px): altura acotada y scroll vertical interno.
+   */
+  .agenda-task-scroll,
+  .dashboard-card-scroll {
+    min-height: 0;
+    max-height: none;
+    overflow: visible;
+    overscroll-behavior: auto;
+    scrollbar-gutter: stable;
+    padding-inline-end: 6px;
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, var(--color-bloomora-violet) 45%, transparent)
+      color-mix(in srgb, var(--color-bloomora-lavender-50) 70%, transparent);
+  }
+
+  .agenda-task-scroll::-webkit-scrollbar,
+  .dashboard-card-scroll::-webkit-scrollbar {
+    width: 6px;
+  }
+
+  .agenda-task-scroll::-webkit-scrollbar-track,
+  .dashboard-card-scroll::-webkit-scrollbar-track {
+    background: color-mix(in srgb, var(--color-bloomora-lavender-50) 70%, transparent);
+    border-radius: 9999px;
+  }
+
+  .agenda-task-scroll::-webkit-scrollbar-thumb,
+  .dashboard-card-scroll::-webkit-scrollbar-thumb {
+    background: color-mix(in srgb, var(--color-bloomora-violet) 40%, transparent);
+    border-radius: 9999px;
+  }
+
+  .agenda-task-scroll::-webkit-scrollbar-thumb:hover,
+  .dashboard-card-scroll::-webkit-scrollbar-thumb:hover {
+    background: color-mix(in srgb, var(--color-bloomora-violet) 55%, transparent);
+  }
+
+  /* PC: paneles a 450px y Tareas/Metas a 600px, con scroll interno */
+  @media (min-width: 1024px) {
+    .dashboard-panel-card {
+      max-height: 450px;
+    }
+
+    .dashboard-day-card {
+      height: 600px;
+      max-height: 600px;
+    }
+
+    .dashboard-panel-card .dashboard-card-scroll,
+    .dashboard-day-card .agenda-task-scroll,
+    .dashboard-day-card .dashboard-card-scroll {
+      max-height: none;
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow-x: clip;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      -webkit-overflow-scrolling: touch;
+      padding-inline-end: 10px;
+    }
+  }
+
+  /* Tus metas: header y anillo fijos; scroll solo en la lista */
+  .goal-progress-card {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .goal-progress-card__header,
+  .goal-progress-card__summary {
+    flex-shrink: 0;
+  }
+
+  .goal-progress-card__list {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding-right: 4px;
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, var(--color-bloomora-lilac) 55%, transparent)
+      transparent;
+  }
+
+  .goal-progress-card__list::-webkit-scrollbar {
+    width: 6px;
+  }
+
+  .goal-progress-card__list::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  .goal-progress-card__list::-webkit-scrollbar-thumb {
+    background: color-mix(in srgb, var(--color-bloomora-lilac) 65%, transparent);
+    border-radius: 9999px;
+  }
+
+  @media (max-width: 1023px) {
+    .goal-progress-card {
+      max-height: 80vh;
+      max-height: 80dvh;
+    }
+  }
+
+  @media (min-width: 1024px) {
+    .dashboard-day-pair:has(> .goal-progress-card) {
+      align-items: start;
+      min-height: 0;
+    }
+  }
+
+  @keyframes bloomora-tracker-month-in {
+    from {
+      opacity: 0;
+      transform: translateX(12px);
+    }
+    to {
+      opacity: 1;
+      transform: translateX(0);
+    }
+  }
+
+  .bloomora-tracker-month-animate {
+    animation: bloomora-tracker-month-in 0.32s ease-out;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .bloomora-tracker-month-animate {
+      animation: none;
+    }
+  }
+
+  @keyframes bloomora-toast-in {
+    from {
+      opacity: 0;
+      transform: translateY(14px) scale(0.96);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+  }
+
+  .bloomora-toast-enter {
+    animation: bloomora-toast-in 0.38s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .bloomora-toast-enter {
+      animation: none;
+      opacity: 1;
+    }
+  }
+
+  /* BackButton — spec boton_volver_componentes */
+  .bloomora-back-btn {
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0;
+    border-radius: 9999px;
+    border: 1px solid var(--bloomora-border);
+    background: var(--color-bloomora-white);
+    color: var(--color-bloomora-violet);
+    box-shadow: 0 4px 14px -6px color-mix(in srgb, var(--color-bloomora-violet) 22%, transparent);
+    cursor: pointer;
+    transition:
+      background-color 150ms ease,
+      border-color 150ms ease,
+      color 150ms ease,
+      box-shadow 150ms ease,
+      transform 150ms ease;
+  }
+
+  .bloomora-back-btn--labeled {
+    width: auto;
+    gap: 6px;
+    padding: 0 18px 0 12px;
+  }
+
+  .bloomora-back-btn__icon {
+    display: block;
+    flex-shrink: 0;
+  }
+
+  .bloomora-back-btn__label {
+    font-family: Quicksand, system-ui, sans-serif;
+    font-size: 15px;
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: 0.01em;
+  }
+
+  .bloomora-back-btn:hover {
+    background: var(--bloomora-surface-3);
+    border-color: color-mix(in srgb, var(--color-bloomora-violet) 45%, var(--bloomora-border));
+    color: var(--color-bloomora-deep);
+  }
+
+  .bloomora-back-btn:focus-visible {
+    outline: none;
+    box-shadow:
+      0 0 0 3px var(--color-bloomora-white),
+      0 0 0 5px var(--color-bloomora-violet);
+  }
+
+  .bloomora-back-btn:active {
+    background: var(--bloomora-surface-2);
+    box-shadow: none;
+    transform: scale(0.96);
+  }
+
+  .bloomora-back-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+    box-shadow: none;
+  }
+
+  /* Página Listas */
+  .bloomora-lists-page {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 1184px;
+    min-width: 0;
+    min-height: calc(100dvh - 4rem);
+    overflow-x: clip;
+  }
+
+  @media (max-width: 599px) {
+    .bloomora-lists-page {
+      min-height: calc(100dvh - 4rem - 72px - env(safe-area-inset-bottom, 0px));
+    }
+  }
+
+  .bloomora-lists-progress {
+    height: 8px;
+    border-radius: 9999px;
+    background: #ebe4f5;
+    overflow: hidden;
+  }
+
+  .bloomora-lists-progress--lg {
+    height: 12px;
+  }
+
+  .bloomora-lists-progress > span {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: linear-gradient(
+      90deg,
+      var(--bloomora-list-cta-from),
+      var(--bloomora-list-cta-via),
+      var(--bloomora-list-cta-to)
+    );
+  }
+
+  .bloomora-lists-undo {
+    position: fixed;
+    left: 50%;
+    bottom: max(1.25rem, env(safe-area-inset-bottom, 0px));
+    z-index: 260;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    width: min(calc(100vw - 2rem), 28rem);
+    transform: translateX(-50%);
+    border-radius: 9999px;
+    background: #3f3468;
+    color: #fff;
+    padding: 0.65rem 0.75rem 0.65rem 1.1rem;
+    box-shadow: 0 16px 40px -12px rgba(63, 52, 104, 0.55);
+  }
+
+  @media (max-width: 599px) {
+    .bloomora-lists-undo {
+      bottom: calc(72px + env(safe-area-inset-bottom, 0px) + 0.75rem);
+    }
+  }
+
+  .bloomora-lists-sheet {
+    position: fixed;
+    inset: 0;
+    z-index: 280;
+  }
+
+  .bloomora-lists-sheet__backdrop {
+    position: absolute;
+    inset: 0;
+    border: 0;
+    background: rgba(63, 52, 104, 0.35);
+    backdrop-filter: blur(2px);
+  }
+
+  .bloomora-lists-sheet__panel {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    max-height: min(88dvh, 36rem);
+    overflow: auto;
+    border-radius: 1.5rem 1.5rem 0 0;
+    background: #fff;
+    padding: 0.75rem 1.1rem calc(1.1rem + env(safe-area-inset-bottom, 0px));
+    box-shadow: 0 -12px 40px -10px rgba(63, 52, 104, 0.28);
+  }
+
+  .bloomora-lists-sheet__handle {
+    width: 2.5rem;
+    height: 0.3rem;
+    margin: 0.15rem auto 0.85rem;
+    border-radius: 9999px;
+    background: #d9d0e6;
+  }
+
+  /*
+   * Botones nativos (<button>): transición ease-out en colores/sombras y ligero
+   * feedback al pulsar. :where() mantiene baja especificidad para no pisar utilidades
+   * Tailwind (p. ej. active:scale-*). Los overlays llevan data-backdrop.
+   */
+  :where(button:not(:disabled):not([data-backdrop])) {
+    transition-property: color, background-color, border-color, box-shadow, transform,
+      filter, opacity;
+    transition-duration: 220ms;
+    transition-timing-function: cubic-bezier(0.33, 1, 0.68, 1);
+  }
+
+  :where(button:not(:disabled):not([data-backdrop])):active {
+    transform: scale(0.972);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    :where(button:not(:disabled):not([data-backdrop])) {
+      transition-duration: 0.01ms;
+    }
+
+    :where(button:not(:disabled):not([data-backdrop])):active {
+      transform: none;
+    }
+  }
+}
+
+/*
+ * Listas: fuera de @layer para ganar a utilidades Tailwind (text-*, p-*, size-*).
+ * Reutiliza el criterio de clamp del proyecto; estos valores son los de la sección.
+ */
+.bloomora-lists-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: clamp(12px, 2vw, 24px);
+  width: 100%;
+  min-width: 0;
+}
+
+@media (min-width: 1100px) {
+  .bloomora-lists-layout {
+    grid-template-columns: minmax(280px, 360px) minmax(0, 1fr);
+    align-items: start;
+  }
+}
+
+.bloomora-lists-layout > * {
+  min-width: 0;
+  width: 100%;
+}
+
+.bloomora-lists-panel {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.bloomora-lists-panel :is(.flex, .inline-flex, .grid) > * {
+  min-width: 0;
+}
+
+.bloomora-lists-panel button {
+  flex-shrink: 0;
+}
+
+.bloomora-lists-pad {
+  padding: clamp(10px, 1.5vw, 20px);
+}
+
+@media (max-width: 599px) {
+  .bloomora-lists-detail.bloomora-lists-pad {
+    padding: 0;
+  }
+}
+
+.bloomora-lists-detail {
+  container-type: inline-size;
+  container-name: lists-detail;
+}
+
+.bloomora-lists-detail-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: clamp(8px, 1.2vw, 16px);
+  min-width: 0;
+}
+
+.bloomora-lists-detail-titleblock {
+  flex: 1 1 10rem;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.bloomora-lists-detail-title {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  word-break: normal;
+  font-size: clamp(1.25rem, 1rem + 1.2vw, 1.75rem);
+  line-height: 1.2;
+}
+
+.bloomora-lists-detail-tools {
+  display: flex;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: clamp(6px, 1vw, 12px);
+  margin-left: auto;
+  position: static;
+}
+
+.bloomora-lists-sidebar-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: clamp(0.9rem, 0.85rem + 0.4vw, 1.05rem);
+}
+
+.bloomora-lists-meta {
+  font-size: clamp(0.75rem, 0.72rem + 0.25vw, 0.875rem);
+  line-height: 1.35;
+}
+
+.bloomora-lists-item-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: clamp(6px, 1vw, 12px);
+  width: 100%;
+  min-width: 0;
+  padding: clamp(10px, 1.5vw, 20px);
+  box-sizing: border-box;
+}
+
+.bloomora-lists-item-text {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: normal;
+  font-size: clamp(0.9rem, 0.85rem + 0.4vw, 1.05rem);
+  line-height: 1.35;
+}
+
+.bloomora-lists-icon-btn,
+.bloomora-lists-more > button,
+.bloomora-lists-item-actions > button {
+  flex: 0 0 auto;
+  width: clamp(32px, 4vw, 40px);
+  height: clamp(32px, 4vw, 40px);
+  min-width: clamp(32px, 4vw, 40px);
+  min-height: clamp(32px, 4vw, 40px);
+}
+
+.bloomora-lists-item-actions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: clamp(6px, 1vw, 12px);
+  margin-left: auto;
+}
+
+.bloomora-lists-more {
+  position: relative;
+  flex: 0 0 auto;
+}
+
+@container lists-detail (max-width: 519px) {
+  .bloomora-lists-item-actions {
+    flex: 1 0 100%;
+    justify-content: flex-end;
+  }
+}
+
+.bloomora-lists-add {
+  display: flex;
+  align-items: center;
+  gap: clamp(6px, 1vw, 12px);
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.bloomora-lists-add__input {
+  width: auto;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.bloomora-lists-add__input::placeholder {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bloomora-lists-add__submit {
+  box-sizing: border-box;
+  flex: 0 0 auto;
+  width: clamp(36px, 4.5vw, 40px);
+  height: clamp(36px, 4.5vw, 40px);
+  min-width: clamp(36px, 4.5vw, 40px);
+  min-height: clamp(36px, 4.5vw, 40px);
+  padding: 0;
+  border: 0;
+  border-radius: 9999px;
+  color: #fff;
+  background: linear-gradient(
+    135deg,
+    var(--bloomora-list-add-from),
+    var(--bloomora-list-add-to)
+  );
+  box-shadow: 0 4px 10px -2px rgba(232, 155, 184, 0.55);
+  line-height: 1;
+}
+
+/* Móvil: el campo queda fijo sobre la tab bar (72px + safe-area).
+   La clase --dock solo se pone en showMobileDetail (menos de 600px). */
+.bloomora-lists-page--dock {
+  padding-bottom: 0.5rem;
+  overflow-x: clip;
+  overflow-y: hidden;
+  min-height: 0;
+  height: calc(100dvh - 4rem - 72px - env(safe-area-inset-bottom, 0px) - 0.75rem);
+  max-height: calc(100dvh - 4rem - 72px - env(safe-area-inset-bottom, 0px) - 0.75rem);
+}
+
+.bloomora-lists-page--dock.is-keyboard-open {
+  height: calc(100dvh - 4rem - var(--bloomora-lists-dock-shift, 0px));
+  max-height: calc(100dvh - 4rem - var(--bloomora-lists-dock-shift, 0px));
+}
+
+.bloomora-lists-page--dock .bloomora-lists-layout,
+.bloomora-lists-page--dock .bloomora-lists-detail {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.bloomora-lists-page--dock .bloomora-lists-items {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding-bottom: clamp(0.75rem, 2vw, 1.25rem);
+  -webkit-overflow-scrolling: touch;
+}
+
+.bloomora-lists-page--dock .bloomora-lists-add--dock {
+  flex: 0 0 auto;
+  width: 100%;
+  max-width: 100%;
+}
+
+/* Fuera de @layer para ganar a overflow-hidden de la card */
+.goal-progress-card {
+  overflow: visible;
+}
+
+/*
+ * PC: Tareas y Metas comparten altura fija.
+ * h-full (utilities) ganaba a la regla en @layer y Metas crecía con la lista.
+ */
+@media (min-width: 1024px) {
+  .dashboard-day-pair > .dashboard-day-card {
+    height: 600px;
+    max-height: 600px;
+    min-height: 0;
+    align-self: start;
+    overflow: hidden;
+  }
+
+  .dashboard-day-pair > .dashboard-day-card .agenda-task-scroll,
+  .dashboard-day-pair > .goal-progress-card .goal-progress-card__list {
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: none;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, var(--color-bloomora-violet) 45%, transparent)
+      transparent;
+  }
+}
+
+/* Campanita de Rutinas: vibra suave ~0.6s cada 4s (sin media queries) */
+@keyframes bloomora-bell-ring {
+  0%,
+  16%,
+  100% {
+    transform: rotate(0deg);
+  }
+  2% {
+    transform: rotate(16deg);
+  }
+  4% {
+    transform: rotate(-14deg);
+  }
+  6% {
+    transform: rotate(10deg);
+  }
+  8% {
+    transform: rotate(-8deg);
+  }
+  10% {
+    transform: rotate(5deg);
+  }
+  12% {
+    transform: rotate(-3deg);
+  }
+}
+
+.bloomora-bell-ring {
+  transform-origin: 50% 8%;
+  animation: bloomora-bell-ring 4s ease-in-out infinite;
+}
+

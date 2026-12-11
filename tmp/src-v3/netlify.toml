@@ -1,0 +1,56 @@
+[build]
+  command = "npm run build"
+  publish = "dist"
+
+# Assets hasheados: cache largo. Si falta un hash (post-deploy), no servir index.html.
+[[headers]]
+  for = "/assets/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
+
+# Sin esto Netlify sirve el manifest como application/octet-stream.
+[[headers]]
+  for = "/site.webmanifest"
+  [headers.values]
+    Content-Type = "application/manifest+json"
+    Cache-Control = "public, max-age=0, must-revalidate"
+
+# Service worker de avisos: nunca cachear, para que las actualizaciones lleguen.
+[[headers]]
+  for = "/bloomora-sw.js"
+  [headers.values]
+    Cache-Control = "no-cache, no-store, must-revalidate"
+    Service-Worker-Allowed = "/"
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Frame-Options = "DENY"
+    Content-Security-Policy = "frame-ancestors 'none'"
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+
+# HTML y version.json: nunca cachear, para detectar deploys nuevos en la PWA.
+[[headers]]
+  for = "/index.html"
+  [headers.values]
+    Cache-Control = "no-cache, no-store, must-revalidate"
+
+[[headers]]
+  for = "/"
+  [headers.values]
+    Cache-Control = "no-cache, no-store, must-revalidate"
+
+[[headers]]
+  for = "/version.json"
+  [headers.values]
+    Content-Type = "application/json"
+    Cache-Control = "no-cache, no-store, must-revalidate"
+
+# Misma regla que public/_redirects: recargas en /app/..., /entrar, etc.
+# (assets reales tienen archivo en dist; los que no existen caen al SPA — la app
+# se recupera con reloadOnceForStaleChunk en main/router.)
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
