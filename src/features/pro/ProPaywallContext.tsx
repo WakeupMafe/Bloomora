@@ -6,9 +6,14 @@ import {
   useState,
   type ReactNode,
 } from 'react'
-import type { ProFeatureKey } from '@/hooks/useBloomoraPro'
+import { useBloomoraPro, type ProFeatureKey } from '@/hooks/useBloomoraPro'
 
 const MERCADO_PAGO_PRO_URL = 'https://mpago.li/25qWj7B'
+const WHATSAPP_RECEIPT_URL =
+  'https://wa.me/573046826991?text=' +
+  encodeURIComponent(
+    'Hola, acabo de realizar el pago de Bloomora Pro ($10.000 COP / mes). Aquí te envío mi comprobante para activar mi cuenta.',
+  )
 
 const FEATURE_COPY: Record<
   ProFeatureKey,
@@ -92,6 +97,7 @@ export function useProPaywall(): ProPaywallContextValue {
 }
 
 export function ProPaywallProvider({ children }: { children: ReactNode }) {
+  const { isAdmin, previewFree, setPreviewFree } = useBloomoraPro()
   const [feature, setFeature] = useState<ProFeatureKey | null>(null)
 
   const openPaywall = useCallback((next: ProFeatureKey) => {
@@ -182,18 +188,34 @@ export function ProPaywallProvider({ children }: { children: ReactNode }) {
             </ul>
 
             <p className="mt-3 text-center text-xs font-semibold text-bloomora-text-muted">
-              Todo Bloomora Pro por $10.000 COP · incluye Metas, Listas y Apuntes ilimitados + Tabata y Flashcards.
+              Todo Bloomora Pro por $10.000 COP / mes · incluye Metas, Listas y Apuntes ilimitados + Tabata y Flashcards.
             </p>
 
-            <div className="mt-5 flex flex-col gap-2">
+            <div className="mt-5 flex flex-col gap-2.5">
               <a
                 href={MERCADO_PAGO_PRO_URL}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex h-12 w-full items-center justify-center rounded-full bg-[linear-gradient(135deg,var(--bloomora-btn-from),var(--bloomora-btn-to))] px-5 text-sm font-bold text-[color:var(--bloomora-on-accent)] shadow-md transition hover:opacity-95"
               >
-                Desbloquear Pro · $10.000 COP
+                Desbloquear Pro · $10.000 COP / mes
               </a>
+
+              <div className="rounded-2xl border border-bloomora-line bg-bloomora-lavender-50/50 p-3 text-center">
+                <p className="text-xs font-medium leading-relaxed text-bloomora-text-muted">
+                  Cuando realices el pago, envíanos tu comprobante por WhatsApp
+                  para habilitar tu nivel Pro a la menor brevedad.
+                </p>
+                <a
+                  href={WHATSAPP_RECEIPT_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="mt-2 inline-flex h-10 w-full items-center justify-center rounded-full border border-bloomora-line bg-bloomora-white px-4 text-xs font-bold text-bloomora-deep transition hover:bg-bloomora-mist"
+                >
+                  Enviar comprobante por WhatsApp
+                </a>
+              </div>
+
               <button
                 type="button"
                 onClick={closePaywall}
@@ -204,6 +226,20 @@ export function ProPaywallProvider({ children }: { children: ReactNode }) {
             </div>
           </div>
         </div>
+      ) : null}
+
+      {isAdmin ? (
+        <button
+          type="button"
+          onClick={() => setPreviewFree(!previewFree)}
+          className={
+            previewFree
+              ? 'fixed bottom-4 left-4 z-[10080] inline-flex items-center gap-2 rounded-full bg-amber-500 px-3.5 py-2 text-xs font-bold text-white shadow-lg transition hover:bg-amber-600'
+              : 'fixed bottom-4 left-4 z-[10080] inline-flex items-center gap-2 rounded-full border border-bloomora-line bg-bloomora-white/95 px-3.5 py-2 text-xs font-bold text-bloomora-deep shadow-md backdrop-blur-sm transition hover:bg-bloomora-mist'
+          }
+        >
+          {previewFree ? 'Viendo como gratis · Volver a Pro' : 'Probar vista gratis'}
+        </button>
       ) : null}
     </ProPaywallContext.Provider>
   )
