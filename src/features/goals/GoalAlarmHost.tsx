@@ -2,11 +2,22 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import bunnyWavePng from '@/assets/bloomy/bunny_wave_512.png'
 import { useUserPhone } from '@/contexts/UserPhoneContext'
 import { useGoalMeasure } from '@/contexts/GoalMeasureContext'
+import {
+  buildGoalAlarmPushItems,
+  isGoalDoneOnDate,
+  markGoalAlarmFired,
+  shouldFireGoalAlarmNow,
+} from '@/features/goals/goalAlarmReminders'
 import { needsMeasure } from '@/features/goals/goalMeasure'
 import { splitLeadingEmoji } from '@/features/goals/goalProgress'
-import { getCompletedDaysForMonth } from '@/features/goals/goalTrackerUtils'
 import { useBloomoraGoals, useSetGoalDayMutation } from '@/hooks/useBloomoraGoals'
 import { startGoalAlarmLoop, stopGoalAlarmLoop } from '@/lib/goalAlarmSounds'
+import { isBloomoraNativeApp } from '@/lib/nativePlatform'
+import { enableBloomoraPush, schedulePushGroup } from '@/lib/push/bloomoraPush'
+import {
+  addNativeNotificationListeners,
+  ensureNativeNotificationsReady,
+} from '@/lib/push/nativeNotifications'
 import {
   formatMinutes12h,
   minutesSinceMidnightLocal,
@@ -19,51 +30,18 @@ type Snooze = {
   dueAt: number
 }
 
-function isoWeekday(now: Date): number {
-  const js = now.getDay()
-  return js === 0 ? 7 : js
-}
-
-function matchesReminderDay(days: number[], now: Date): boolean {
-  if (days.length === 0) return true
-  return days.includes(isoWeekday(now))
-}
-
-function isDoneToday(goal: MockGoalRow, now: Date): boolean {
-  return getCompletedDaysForMonth(goal, now.getFullYear(), now.getMonth()).includes(
-    now.getDate(),
-  )
-}
-
-function firedStorageKey(goalId: string, now: Date, minute: number): string {
-  return `bloomora:goal-alarm-fired:${goalId}:${toDateKeyLocal(now)}:${minute}`
-}
-
-function hasFiredThisMinute(goalId: string, now: Date, minute: number): boolean {
-  try {
-    return localStorage.getItem(firedStorageKey(goalId, now, minute)) === '1'
-  } catch {
-    return false
-  }
-}
-
-function markFiredThisMinute(goalId: string, now: Date, minute: number) {
-  try {
-    localStorage.setItem(firedStorageKey(goalId, now, minute), '1')
-  } catch {
-    /* almacenamiento no disponible */
-  }
-}
-
 export function GoalAlarmHost() {
   const { cedula } = useUserPhone()
-  const { data: goals = [] } = useBloomoraGoals(cedula)
+  const { data: goals = [], isSuccess } = useBloomoraGoals(cedula)
   const setDayMut = useSetGoalDayMutation(cedula)
   const { askMeasure } = useGoalMeasure()
   const [activeId, setActiveId] = useState<string | null>(null)
   const [snoozes, setSnoozes] = useState<Snooze[]>([])
   const [clockNow, setClockNow] = useState(() => new Date())
   const ringingId = useRef<string | null>(null)
+  const lastPushSigRef = useRef<string | null>(null)
+  const goalsRef = useRef(goals)
+  goalsRef.current = goals
 
   const activeGoal = goals.find((goal) => goal.id === activeId) ?? null
 
@@ -73,14 +51,18 @@ export function GoalAlarmHost() {
     setActiveId(null)
   }, [])
 
-  const triggerAlarm = useCallback((goal: MockGoalRow, now: Date, minute: number) => {
+  const triggerAlarm = useCallback((goal: MockGoalRow, now: Date) => {
     if (ringingId.current) return
+    const timeMin = goal.reminder?.timeMin
+    if (timeMin == null) return
+
     ringingId.current = goal.id
-    markFiredThisMinute(goal.id, now, minute)
+    markGoalAlarmFired(goal.id, toDateKeyLocal(now), timeMin)
     setSnoozes((prev) => prev.filter((item) => item.goalId !== goal.id))
     setActiveId(goal.id)
     setClockNow(now)
     startGoalAlarmLoop(goal.reminder?.sound ?? 'amanecer')
+
     const goalName = splitLeadingEmoji(goal.title).name
     if (
       document.hidden &&
@@ -99,44 +81,84 @@ export function GoalAlarmHost() {
     }
   }, [])
 
+  const triggerAlarmByGoalId = useCallback(
+    (goalId: string) => {
+      const goal = goalsRef.current.find((g) => g.id === goalId)
+      if (!goal) return
+      triggerAlarm(goal, new Date())
+    },
+    [triggerAlarm],
+  )
+
   const scan = useCallback(() => {
     if (activeId || ringingId.current) return
     const now = new Date()
-    const minute = minutesSinceMidnightLocal(now)
     const nowMs = now.getTime()
+
     for (const goal of goals) {
-      if (goal.estado !== 'Activa' || !goal.reminder?.enabled) continue
-      if (goal.reminder.timeMin == null) continue
-      if (!matchesReminderDay(goal.reminder.days, now)) continue
-      if (isDoneToday(goal, now)) continue
       const snoozeDue = snoozes.some(
         (item) => item.goalId === goal.id && nowMs >= item.dueAt,
       )
-      const timeHit = minute === goal.reminder.timeMin
-      if (!timeHit && !snoozeDue) continue
-      if (hasFiredThisMinute(goal.id, now, minute)) continue
-      triggerAlarm(goal, now, minute)
+      if (!snoozeDue && !shouldFireGoalAlarmNow(goal, now)) continue
+      triggerAlarm(goal, now)
       break
     }
   }, [activeId, goals, snoozes, triggerAlarm])
 
+  // Alarma en pantalla si la app está viva.
   useEffect(() => {
     if (!cedula) return
     scan()
-    const id = window.setInterval(scan, 15_000)
-    const onVisibility = () => scan()
+    const id = window.setInterval(scan, 5_000)
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') scan()
+    }
     document.addEventListener('visibilitychange', onVisibility)
+    window.addEventListener('focus', onVisibility)
     return () => {
       window.clearInterval(id)
       document.removeEventListener('visibilitychange', onVisibility)
+      window.removeEventListener('focus', onVisibility)
     }
   }, [cedula, scan])
 
+  // Programa alarmas nativas Android (salen aunque la app esté cerrada).
   useEffect(() => {
-    if (!activeId) return
-    if (activeGoal && !isDoneToday(activeGoal, new Date())) return
-    dismissAlarm()
-  }, [activeId, activeGoal, dismissAlarm])
+    if (!cedula || !isSuccess) return
+    const items = buildGoalAlarmPushItems(goals, new Date(), 7)
+    const sig = JSON.stringify(
+      items.map((i) => [i.sendAt, i.tag, i.body]).sort(),
+    )
+    if (sig === lastPushSigRef.current) return
+    lastPushSigRef.current = sig
+    void (async () => {
+      await enableBloomoraPush()
+      if (isBloomoraNativeApp()) {
+        await ensureNativeNotificationsReady()
+      }
+      await schedulePushGroup('goals-alarm', items)
+    })()
+  }, [cedula, isSuccess, goals])
+
+  // Si llega / se toca la notificación nativa, abre la alarma en pantalla.
+  useEffect(() => {
+    if (!isBloomoraNativeApp()) return
+    return addNativeNotificationListeners({
+      onReceived: (extra) => {
+        if (extra?.kind !== 'goals-alarm' || typeof extra.goalId !== 'string') return
+        triggerAlarmByGoalId(extra.goalId)
+      },
+      onAction: (extra) => {
+        if (extra?.kind !== 'goals-alarm' || typeof extra.goalId !== 'string') return
+        triggerAlarmByGoalId(extra.goalId)
+      },
+    })
+  }, [triggerAlarmByGoalId])
+
+  useEffect(() => {
+    if (!activeId || !activeGoal) return
+    if (isGoalDoneOnDate(activeGoal, new Date())) dismissAlarm()
+  }, [activeId, activeGoal, dismissAlarm, goals])
 
   useEffect(() => {
     if (!activeId) return

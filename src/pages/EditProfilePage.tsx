@@ -15,7 +15,12 @@ import {
   useUpdateProfileMutation,
 } from '@/hooks/useBloomoraProfile'
 import { isValidCedula, normalizeCedula } from '@/lib/cedula'
+import { isBloomoraNativeApp } from '@/lib/nativePlatform'
 import { enableBloomoraPush } from '@/lib/push/bloomoraPush'
+import {
+  openExactAlarmSettings,
+  scheduleNativeTestNotification,
+} from '@/lib/push/nativeNotifications'
 import {
   FONT_SCALE_OPTIONS,
   applyFontScale,
@@ -75,6 +80,53 @@ function avatarIdFromProfile(preset: string | null | undefined): AvatarOptionId 
   if (preset && IMAGE_AVATAR_IDS.includes(preset as AvatarOptionId))
     return preset as AvatarOptionId
   return 'bunny'
+}
+
+function NativeAlertsSection({ className }: { className?: string }) {
+  const [status, setStatus] = useState<string | null>(null)
+  if (!isBloomoraNativeApp()) return null
+
+  const runTest = async () => {
+    setStatus(null)
+    const ok = await scheduleNativeTestNotification(5)
+    setStatus(
+      ok
+        ? 'Listo: bloquea la pantalla, sonará en 5 segundos.'
+        : 'Activa las notificaciones de Bloomora en Ajustes de Android.',
+    )
+  }
+
+  return (
+    <section
+      className={cn(
+        'rounded-2xl border border-[color:var(--bloomora-border)] bg-[color:var(--bloomora-surface-2)] p-4',
+        className,
+      )}
+    >
+      <p className="text-sm font-bold text-bloomora-deep">
+        Avisos nativos del celular
+      </p>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <button
+          type="button"
+          onClick={() => void runTest()}
+          className="inline-flex min-h-10 items-center rounded-pill bg-bloomora-violet px-4 text-sm font-semibold text-white transition hover:opacity-90"
+        >
+          Probar aviso nativo (5s)
+        </button>
+        <button
+          type="button"
+          onClick={() => void openExactAlarmSettings()}
+          className="inline-flex min-h-10 items-center rounded-pill border border-[color:var(--bloomora-border)] px-4 text-sm font-semibold text-bloomora-violet transition hover:bg-[color:var(--bloomora-surface-3)]"
+        >
+          Permitir alarmas exactas
+        </button>
+      </div>
+      {status ? (
+        <p className="mt-2 text-xs font-medium text-bloomora-violet">{status}</p>
+      ) : null}
+    </section>
+  )
 }
 
 export function EditProfilePage() {
@@ -450,6 +502,10 @@ export function EditProfilePage() {
                 </fieldset>
               </section>
 
+              {isBloomoraNativeApp() ? (
+                <NativeAlertsSection className="border-t border-[color:var(--bloomora-border)] pt-8" />
+              ) : null}
+
               <section
                 className="border-t border-[color:var(--bloomora-border)] pt-8"
                 aria-labelledby="profile-agenda-notify-heading"
@@ -522,14 +578,17 @@ export function EditProfilePage() {
                   </button>
                 </div>
                 {profile.notify_agenda_block_end !== false &&
-                typeof Notification !== 'undefined' &&
-                Notification.permission === 'default' ? (
+                (isBloomoraNativeApp() ||
+                  (typeof Notification !== 'undefined' &&
+                    Notification.permission === 'default')) ? (
                   <button
                     type="button"
                     className="mt-3 text-left text-xs font-semibold text-bloomora-violet underline-offset-2 hover:underline"
                     onClick={() => void enableBloomoraPush()}
                   >
-                    Permitir notificaciones del navegador en este dispositivo
+                    {isBloomoraNativeApp()
+                      ? 'Activar notificaciones del celular'
+                      : 'Permitir notificaciones del navegador en este dispositivo'}
                   </button>
                 ) : null}
               </section>

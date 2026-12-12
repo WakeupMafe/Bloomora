@@ -1,8 +1,20 @@
+import { isBloomoraNativeApp } from '@/lib/nativePlatform'
+import {
+  cancelNativeGroup,
+  ensureNativeNotificationsReady,
+  scheduleNativeGroup,
+} from '@/lib/push/nativeNotifications'
 import { getStoredCedula } from '@/lib/userPhone'
 import { getSupabaseBrowserClient } from '@/services/supabase/client'
 
 /** Grupo de avisos: al reprogramar un grupo se cancelan sus avisos pendientes. */
-export type PushGroup = 'tabata' | 'pomodoro' | 'agenda' | 'goals-sad'
+export type PushGroup =
+  | 'tabata'
+  | 'pomodoro'
+  | 'agenda'
+  | 'goals-sad'
+  | 'goals-alarm'
+  | 'rutinas'
 
 export type PushItem = {
   /** Epoch ms en que debe sonar el aviso. */
@@ -23,6 +35,7 @@ let savedEndpoint: string | null = null
 const queues = new Map<string, Promise<void>>()
 
 export function isPushSupported(): boolean {
+  if (isBloomoraNativeApp()) return true
   return (
     typeof window !== 'undefined' &&
     'serviceWorker' in navigator &&
@@ -32,6 +45,7 @@ export function isPushSupported(): boolean {
 }
 
 export function registerBloomoraServiceWorker(): Promise<ServiceWorkerRegistration | null> {
+  if (isBloomoraNativeApp()) return Promise.resolve(null)
   if (typeof window === 'undefined' || !('serviceWorker' in navigator)) {
     return Promise.resolve(null)
   }
@@ -93,8 +107,12 @@ async function subscribeAndSave(): Promise<PushSubscription | null> {
 /**
  * Llamar DENTRO de un click (gesto del usuario), antes de cualquier await:
  * iOS solo muestra el permiso si se pide desde un gesto.
+ * En APK usa Capacitor LocalNotifications (permiso Android real).
  */
 export function enableBloomoraPush(): Promise<PushSubscription | null> {
+  if (isBloomoraNativeApp()) {
+    return ensureNativeNotificationsReady().then(() => null)
+  }
   if (!isPushSupported()) return Promise.resolve(null)
   const permission =
     Notification.permission === 'default'
@@ -140,6 +158,9 @@ function enqueue(group: string, task: () => Promise<void>): Promise<void> {
 
 /** Reemplaza todos los avisos pendientes del grupo en ESTE dispositivo. */
 export function schedulePushGroup(group: PushGroup, items: PushItem[]): Promise<void> {
+  if (isBloomoraNativeApp()) {
+    return scheduleNativeGroup(group, items)
+  }
   return enqueue(group, async () => {
     const cedula = getStoredCedula()
     const sb = getSupabaseBrowserClient()
@@ -170,6 +191,9 @@ export function schedulePushGroup(group: PushGroup, items: PushItem[]): Promise<
 
 /** Cancela los avisos pendientes del grupo en ESTE dispositivo. */
 export function cancelPushGroup(group: PushGroup): Promise<void> {
+  if (isBloomoraNativeApp()) {
+    return cancelNativeGroup(group)
+  }
   return enqueue(group, async () => {
     const cedula = getStoredCedula()
     const sb = getSupabaseBrowserClient()

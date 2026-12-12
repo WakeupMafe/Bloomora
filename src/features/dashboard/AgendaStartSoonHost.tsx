@@ -6,6 +6,7 @@ import { useBloomoraAgenda } from '@/hooks/useBloomoraAgenda'
 import { useBloomoraProfile } from '@/hooks/useBloomoraProfile'
 import {
   cancelPushGroup,
+  enableBloomoraPush,
   schedulePushGroup,
   type PushItem,
 } from '@/lib/push/bloomoraPush'
@@ -63,17 +64,26 @@ export function AgendaStartSoonHost() {
 
   const todayQuery = useBloomoraAgenda(cedula, todayKey)
   const tasks = todayQuery.data ?? []
-  const tomorrowKey = addDaysToDateKey(todayKey, 1)
-  const tomorrowQuery = useBloomoraAgenda(cedula, tomorrowKey)
+  const dayKeys = useMemo(
+    () => [0, 1, 2, 3, 4, 5, 6].map((n) => addDaysToDateKey(todayKey, n)),
+    [todayKey],
+  )
+  const day1Key = dayKeys[1]!
+  const day1Query = useBloomoraAgenda(cedula, day1Key)
+  const day2Query = useBloomoraAgenda(cedula, dayKeys[2]!)
+  const day3Query = useBloomoraAgenda(cedula, dayKeys[3]!)
   const { prompt, dismiss } = useAgendaStartSoonAlerts(todayKey, tasks, {
     enabled: notifyOn && !!cedula,
   })
 
-  // Web Push: avisos de agenda de hoy y mañana (llegan aunque la app esté cerrada).
+  // Avisos de agenda (hoy + varios días): nativos en APK / web push en navegador.
   const lastPushSigRef = useRef<string | null>(null)
-  const todayLoaded = todayQuery.isSuccess
-  const tomorrowLoaded = tomorrowQuery.isSuccess
-  const tomorrowTasks = tomorrowQuery.data
+  const agendaDaysReady =
+    todayQuery.isSuccess &&
+    day1Query.isSuccess &&
+    day2Query.isSuccess &&
+    day3Query.isSuccess
+
   useEffect(() => {
     if (!cedula) return
     if (!notifyOn) {
@@ -84,26 +94,31 @@ export function AgendaStartSoonHost() {
       return
     }
     // No reprogramar con datos a medio cargar (evita borrar avisos ya guardados).
-    if (!todayLoaded || !tomorrowLoaded) return
-    const items = [
-      ...buildAgendaPushItems(todayKey, tasks),
-      ...buildAgendaPushItems(tomorrowKey, tomorrowTasks ?? []),
+    if (!agendaDaysReady) return
+    const byDay: Array<{ key: string; tasks: AgendaTask[] }> = [
+      { key: todayKey, tasks },
+      { key: day1Key, tasks: day1Query.data ?? [] },
+      { key: dayKeys[2]!, tasks: day2Query.data ?? [] },
+      { key: dayKeys[3]!, tasks: day3Query.data ?? [] },
     ]
+    const items = byDay.flatMap((d) => buildAgendaPushItems(d.key, d.tasks))
     const sig = JSON.stringify(
       items.map((i) => [i.sendAt, i.body, i.tag]).sort(),
     )
     if (sig === lastPushSigRef.current) return
     lastPushSigRef.current = sig
-    void schedulePushGroup('agenda', items)
+    void enableBloomoraPush().then(() => schedulePushGroup('agenda', items))
   }, [
     cedula,
     notifyOn,
     todayKey,
-    tomorrowKey,
+    day1Key,
+    dayKeys,
     tasks,
-    tomorrowTasks,
-    todayLoaded,
-    tomorrowLoaded,
+    day1Query.data,
+    day2Query.data,
+    day3Query.data,
+    agendaDaysReady,
   ])
 
   // Al volver a la app, reintentar la programación (p. ej. si se dio permiso después).

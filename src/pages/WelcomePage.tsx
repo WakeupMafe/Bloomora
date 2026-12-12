@@ -8,6 +8,7 @@ import iconProgress from '@/assets/svg/icon_progress.svg'
 import iconTask from '@/assets/svg/icon_task.svg'
 import tulip from '@/assets/svg/tulip.svg'
 import { isBloomoraNativeApp } from '@/lib/nativePlatform'
+import { ensureNativeNotificationsReady } from '@/lib/push/nativeNotifications'
 import { getStoredCedula, getStoredPhone } from '@/lib/userPhone'
 import '@/styles/welcome-hero.css'
 
@@ -37,10 +38,21 @@ function NativeSplash() {
 
   useEffect(() => {
     const hasSessionHints = !!getStoredPhone() && !!getStoredCedula()
-    const timer = window.setTimeout(() => {
+    let cancelled = false
+    const started = Date.now()
+
+    void (async () => {
+      // Pide permiso Android lo antes posible (LocalNotifications).
+      await ensureNativeNotificationsReady()
+      const wait = Math.max(0, NATIVE_SPLASH_MS - (Date.now() - started))
+      await new Promise((r) => window.setTimeout(r, wait))
+      if (cancelled) return
       navigate(hasSessionHints ? '/app' : '/entrar', { replace: true })
-    }, NATIVE_SPLASH_MS)
-    return () => window.clearTimeout(timer)
+    })()
+
+    return () => {
+      cancelled = true
+    }
   }, [navigate])
 
   return (

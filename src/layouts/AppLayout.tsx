@@ -5,6 +5,8 @@ import { WorkspaceToolsProvider } from '@/contexts/WorkspaceToolsContext'
 import { AgendaStartSoonHost } from '@/features/dashboard/AgendaStartSoonHost'
 import { GoalAlarmHost } from '@/features/goals/GoalAlarmHost'
 import { GoalSadPushHost } from '@/features/goals/GoalSadPushHost'
+import { NativeNotificationsHost } from '@/features/push/NativeNotificationsHost'
+import { RutinasPushHost } from '@/features/rutinas/RutinasPushHost'
 import { AppUpdateBanner } from '@/features/pwa/AppUpdateBanner'
 import { InstallBloomoraPrompt } from '@/features/pwa/InstallBloomoraPrompt'
 import { DashboardShellNav } from '@/features/dashboard/DashboardShellNav'
@@ -35,9 +37,11 @@ export function AppLayout() {
                   <WorkspaceToolsHost />
                   <ListGadgetsHost />
                   <FlashcardsPipHost />
+                  <NativeNotificationsHost />
                   <AgendaStartSoonHost />
                   <GoalAlarmHost />
                   <GoalSadPushHost />
+                  <RutinasPushHost />
                   <AppUpdateBanner />
                   <InstallBloomoraPrompt />
                 </RequirePhone>

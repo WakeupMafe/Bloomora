@@ -156,12 +156,12 @@ export function AgendaTaskSubsteps({
     isRenamingSubtaskId === id
 
   return (
-    <div className="mx-3 mb-3 overflow-hidden rounded-[21px] border border-[color:var(--bloomora-border)] bg-bloomora-blush md:mx-2">
+    <div className="mx-3 mb-1 overflow-hidden rounded-[21px] border border-[color:var(--bloomora-border)] bg-bloomora-blush md:mx-2 md:mb-3">
       <button
         type="button"
         id={`agenda-substeps-toggle-${taskId}`}
         onClick={() => setOpen((o) => !o)}
-        className="flex min-h-[55px] w-full items-center gap-[13px] px-[13px] py-[8px] text-left transition-colors hover:bg-[color:color-mix(in_srgb,var(--bloomora-accent)_8%,transparent)] md:px-[21px]"
+        className="flex min-h-[48px] w-full items-center gap-[13px] px-[13px] py-[10px] text-left transition-colors hover:bg-[color:color-mix(in_srgb,var(--bloomora-accent)_8%,transparent)] md:min-h-[55px] md:px-[21px] md:py-[8px]"
         aria-expanded={open}
         aria-controls={`agenda-substeps-panel-${taskId}`}
       >

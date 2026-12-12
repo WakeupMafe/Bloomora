@@ -2,6 +2,7 @@ import { useEffect, useId, useState } from 'react'
 import { Button } from '@/components/ui/Button'
 import { Time12hPicker } from '@/components/ui/Time12hPicker'
 import { GOAL_ALARM_SOUNDS, previewGoalAlarmSound } from '@/lib/goalAlarmSounds'
+import { enableBloomoraPush } from '@/lib/push/bloomoraPush'
 import { cn } from '@/utils/cn'
 
 export type GoalReminderValue = {
@@ -93,12 +94,8 @@ export function GoalReminderEditor({
     const enabled = !current.enabled
     commit({ ...current, enabled, time: current.time || '07:30' })
     if (isCard) setExpanded(true)
-    if (
-      enabled &&
-      typeof Notification !== 'undefined' &&
-      Notification.permission === 'default'
-    ) {
-      void Notification.requestPermission()
+    if (enabled) {
+      void enableBloomoraPush()
     }
   }
 

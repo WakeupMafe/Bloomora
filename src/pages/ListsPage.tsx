@@ -1769,7 +1769,7 @@ function ListItemRow({
       </div>
       {!multiSelectMode && !editing ? (
         <div
-          className="relative z-10 bg-[color:var(--bloomora-surface-1)] pt-[8px]"
+          className="relative z-10 bg-[color:var(--bloomora-surface-1)] px-0 pb-3 pt-2"
           onTouchStart={(e) => e.stopPropagation()}
           onDoubleClick={(e) => e.stopPropagation()}
         >
