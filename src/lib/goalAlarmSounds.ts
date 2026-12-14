@@ -29,12 +29,36 @@ function audioContextConstructor(): AudioContextCtor | null {
   return window.AudioContext ?? w.webkitAudioContext ?? null
 }
 
+function unlockAudioFromGesture() {
+  const ctx = getAudioContext()
+  if (ctx?.state === 'suspended') void ctx.resume()
+}
+
+if (typeof window !== 'undefined') {
+  const unlock = () => unlockAudioFromGesture()
+  // Varios gestos: el primero a veces no basta en WebView Android.
+  window.addEventListener('pointerdown', unlock, { capture: true })
+  window.addEventListener('touchstart', unlock, { capture: true })
+  window.addEventListener('keydown', unlock, { capture: true })
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') unlockAudioFromGesture()
+  })
+}
+
 function getAudioContext(): AudioContext | null {
   const Ctor = audioContextConstructor()
   if (!Ctor) return null
   if (!audioCtx || audioCtx.state === 'closed') audioCtx = new Ctor()
   if (audioCtx.state === 'suspended') void audioCtx.resume()
   return audioCtx
+}
+
+function buzz(): void {
+  try {
+    navigator.vibrate?.([220, 120, 220, 120, 320])
+  } catch {
+    /* ignore */
+  }
 }
 
 function silenceLiveVoices() {
@@ -148,8 +172,18 @@ export function previewGoalAlarmSound(id: string): void {
 export function startGoalAlarmLoop(id: string): void {
   stopGoalAlarmLoop()
   const soundId = normalizeSoundId(id)
-  playCycle(soundId)
-  loopTimer = window.setInterval(() => playCycle(soundId), LOOP_MS)
+  buzz()
+  const ctx = getAudioContext()
+  const kick = () => {
+    playCycle(soundId)
+    buzz()
+  }
+  if (ctx?.state === 'suspended') {
+    void ctx.resume().then(kick).catch(kick)
+  } else {
+    kick()
+  }
+  loopTimer = window.setInterval(kick, LOOP_MS)
   capTimer = window.setTimeout(() => stopGoalAlarmLoop(), LOOP_CAP_MS)
 }
 

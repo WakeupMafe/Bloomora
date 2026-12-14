@@ -1,0 +1,10 @@
+C:\Users\ferna\Bloomora\tmp\tools\android-compile\src\co\bloomora\app\BloomoraAlarmActivity.java
+C:\Users\ferna\Bloomora\tmp\tools\android-compile\src\co\bloomora\app\BloomoraAlarmPlugin.java
+C:\Users\ferna\Bloomora\tmp\tools\android-compile\src\co\bloomora\app\BloomoraAlarmReceiver.java
+C:\Users\ferna\Bloomora\tmp\tools\android-compile\src\co\bloomora\app\BloomoraAlarmScheduler.java
+C:\Users\ferna\Bloomora\tmp\tools\android-compile\stubs\com\getcapacitor\JSArray.java
+C:\Users\ferna\Bloomora\tmp\tools\android-compile\stubs\com\getcapacitor\JSObject.java
+C:\Users\ferna\Bloomora\tmp\tools\android-compile\stubs\com\getcapacitor\Plugin.java
+C:\Users\ferna\Bloomora\tmp\tools\android-compile\stubs\com\getcapacitor\PluginCall.java
+C:\Users\ferna\Bloomora\tmp\tools\android-compile\stubs\com\getcapacitor\PluginMethod.java
+C:\Users\ferna\Bloomora\tmp\tools\android-compile\stubs\com\getcapacitor\annotation\CapacitorPlugin.java

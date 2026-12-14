@@ -78,27 +78,24 @@ export function buildRutinaPushItems(
         if (sendAt > nowMs + 1000) {
           items.push({
             sendAt,
-            title: 'Bloomora · Rutina mañana',
-            body: `Mañana: ${label}`,
+            title: '¡Recuerda!',
+            body: `Mañana toca: ${label}`,
             tag: `bloomora-rutina-${r.id}-before-${dayKey}`,
             url: '/app/routines',
           })
         }
       }
 
-      // Mismo día
+      // Mismo día → a la hora de inicio (alarma tipo Bloomy).
       if (r.remind_same_day) {
         const minute =
-          r.start_min != null ? Math.max(0, r.start_min - 30) : SAME_DAY_NO_TIME_MIN
+          r.start_min != null ? r.start_min : SAME_DAY_NO_TIME_MIN
         const sendAt = mid + minute * 60_000
         if (sendAt > nowMs + 1000) {
           items.push({
             sendAt,
-            title: 'Bloomora · Rutina',
-            body:
-              r.start_min != null
-                ? `En 30 min: ${label}`
-                : `Hoy toca: ${label}`,
+            title: '¡Recuerda!',
+            body: `Toca tu rutina: ${label}`,
             tag: `bloomora-rutina-${r.id}-same-${dayKey}`,
             url: '/app/routines',
           })

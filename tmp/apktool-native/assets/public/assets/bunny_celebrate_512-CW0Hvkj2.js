@@ -1,0 +1,1 @@
+var e=`/assets/bunny_celebrate_512-vuOSZUCc.png`;export{e as t};

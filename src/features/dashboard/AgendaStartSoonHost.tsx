@@ -1,9 +1,16 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { AgendaTask } from '@/data/dashboardMock'
+import { BloomyAlarmModal } from '@/components/BloomyAlarmModal'
 import { useUserPhone } from '@/contexts/UserPhoneContext'
 import { useAgendaStartSoonAlerts } from '@/hooks/useAgendaStartSoonAlerts'
 import { useBloomoraAgenda } from '@/hooks/useBloomoraAgenda'
 import { useBloomoraProfile } from '@/hooks/useBloomoraProfile'
+import { startGoalAlarmLoop, stopGoalAlarmLoop } from '@/lib/goalAlarmSounds'
+import { isBloomoraNativeApp } from '@/lib/nativePlatform'
+import {
+  addNativeNotificationListeners,
+  ensureNativeNotificationsReady,
+} from '@/lib/push/nativeNotifications'
 import {
   cancelPushGroup,
   enableBloomoraPush,
@@ -25,7 +32,7 @@ function buildAgendaPushItems(dayKey: string, tasks: AgendaTask[]): PushItem[] {
     .flatMap((t) => [
       {
         sendAt: midnight + (t.startMin - 2) * 60_000,
-        title: 'Bloomora · Agenda',
+        title: '¡Recuerda!',
         body: `En 2 minutos empieza «${t.title}» · ${formatMinutes12h(t.startMin)}`,
         tag: `bloomora-agenda-start-${dayKey}-${t.id}`,
         url: '/app/agenda',
@@ -40,7 +47,7 @@ function buildAgendaPushItems(dayKey: string, tasks: AgendaTask[]): PushItem[] {
     ])
 }
 
-const AUTO_DISMISS_MS = 11_000
+type Snooze = { taskId: string; dueAt: number; title: string; startMin: number }
 
 export function AgendaStartSoonHost() {
   const { cedula, phone } = useUserPhone()
@@ -48,6 +55,15 @@ export function AgendaStartSoonHost() {
   const notifyOn = profile == null || profile.notify_agenda_block_end !== false
 
   const [todayKey, setTodayKey] = useState(() => toDateKeyLocal(new Date()))
+  const [clockNow, setClockNow] = useState(() => new Date())
+  const [snoozes, setSnoozes] = useState<Snooze[]>([])
+  const [forced, setForced] = useState<{
+    title: string
+    startMin: number
+    taskId: string
+  } | null>(null)
+  const ringingRef = useRef(false)
+
   useEffect(() => {
     const sync = () => setTodayKey(toDateKeyLocal(new Date()))
     sync()
@@ -76,6 +92,53 @@ export function AgendaStartSoonHost() {
     enabled: notifyOn && !!cedula,
   })
 
+  const active = forced ?? (prompt
+    ? { title: prompt.title, startMin: prompt.startMin, taskId: prompt.taskId }
+    : null)
+
+  const dismissAlarm = useCallback(() => {
+    ringingRef.current = false
+    stopGoalAlarmLoop()
+    setForced(null)
+    dismiss()
+  }, [dismiss])
+
+  // Sonido + reloj mientras el modal está abierto.
+  useEffect(() => {
+    if (!active) {
+      ringingRef.current = false
+      stopGoalAlarmLoop()
+      return
+    }
+    if (!ringingRef.current) {
+      ringingRef.current = true
+      startGoalAlarmLoop('campana')
+    }
+    setClockNow(new Date())
+    const id = window.setInterval(() => setClockNow(new Date()), 1000)
+    return () => window.clearInterval(id)
+  }, [active])
+
+  useEffect(() => () => stopGoalAlarmLoop(), [])
+
+  // Posponer: reaparece a los 5 min.
+  useEffect(() => {
+    if (active || snoozes.length === 0) return
+    const tick = () => {
+      const now = Date.now()
+      const due = snoozes.find((s) => now >= s.dueAt)
+      if (!due) return
+      setSnoozes((prev) => prev.filter((s) => s.taskId !== due.taskId))
+      setForced({
+        taskId: due.taskId,
+        title: due.title,
+        startMin: due.startMin,
+      })
+    }
+    const id = window.setInterval(tick, 3_000)
+    return () => window.clearInterval(id)
+  }, [active, snoozes])
+
   // Avisos de agenda (hoy + varios días): nativos en APK / web push en navegador.
   const lastPushSigRef = useRef<string | null>(null)
   const agendaDaysReady =
@@ -93,7 +156,6 @@ export function AgendaStartSoonHost() {
       }
       return
     }
-    // No reprogramar con datos a medio cargar (evita borrar avisos ya guardados).
     if (!agendaDaysReady) return
     const byDay: Array<{ key: string; tasks: AgendaTask[] }> = [
       { key: todayKey, tasks },
@@ -107,7 +169,11 @@ export function AgendaStartSoonHost() {
     )
     if (sig === lastPushSigRef.current) return
     lastPushSigRef.current = sig
-    void enableBloomoraPush().then(() => schedulePushGroup('agenda', items))
+    void (async () => {
+      await enableBloomoraPush()
+      if (isBloomoraNativeApp()) await ensureNativeNotificationsReady()
+      await schedulePushGroup('agenda', items)
+    })()
   }, [
     cedula,
     notifyOn,
@@ -121,7 +187,6 @@ export function AgendaStartSoonHost() {
     agendaDaysReady,
   ])
 
-  // Al volver a la app, reintentar la programación (p. ej. si se dio permiso después).
   useEffect(() => {
     const onVis = () => {
       if (document.visibilityState === 'visible') lastPushSigRef.current = null
@@ -130,86 +195,85 @@ export function AgendaStartSoonHost() {
     return () => document.removeEventListener('visibilitychange', onVis)
   }, [])
 
-  const [progressKey, setProgressKey] = useState(0)
+  // Si llega la notificación nativa de agenda-start, abre el modal Bloomy.
   useEffect(() => {
-    if (!prompt) return
-    setProgressKey((k) => k + 1)
-    const id = window.setTimeout(() => dismiss(), AUTO_DISMISS_MS)
-    return () => window.clearTimeout(id)
-  }, [prompt, dismiss])
+    if (!isBloomoraNativeApp()) return
+    return addNativeNotificationListeners({
+      onReceived: (extra) => {
+        if (extra?.kind !== 'agenda') return
+        const tag = typeof extra.tag === 'string' ? extra.tag : ''
+        if (!tag.includes('agenda-start-')) return
+        const task = tasks.find((t) => tag.endsWith(`-${t.id}`) && !t.completed)
+        if (task) {
+          setForced({
+            taskId: task.id,
+            title: task.title,
+            startMin: task.startMin,
+          })
+          return
+        }
+        // Fallback: parsear título desde el tag no siempre trae nombre.
+        setForced({
+          taskId: tag,
+          title: 'tu bloque de agenda',
+          startMin: 0,
+        })
+      },
+      onAction: (extra) => {
+        if (extra?.kind !== 'agenda') return
+        const tag = typeof extra.tag === 'string' ? extra.tag : ''
+        if (!tag.includes('agenda-start-')) return
+        const task = tasks.find((t) => tag.endsWith(`-${t.id}`) && !t.completed)
+        if (task) {
+          setForced({
+            taskId: task.id,
+            title: task.title,
+            startMin: task.startMin,
+          })
+        }
+      },
+    })
+  }, [tasks])
 
-  const label = useMemo(() => {
-    if (!prompt) return ''
-    return `En 2 minutos empieza «${prompt.title}» · ${formatMinutes12h(prompt.startMin)}`
-  }, [prompt])
+  if (!active) return null
 
-  if (!prompt) return null
+  const timeLabel =
+    active.startMin > 0
+      ? formatMinutes12h(active.startMin)
+      : formatMinutes12h(
+          clockNow.getHours() * 60 + clockNow.getMinutes(),
+        )
 
   return (
-    <div className="pointer-events-none fixed inset-0 z-[280]">
-      {/* Móvil / tablet: fondo suave; clic cierra */}
-      <button
-        type="button"
-        aria-label="Cerrar aviso"
-        className="pointer-events-auto absolute inset-0 bg-bloomora-deep/25 max-[1023px]:block min-[1024px]:hidden"
-        onClick={dismiss}
-      />
-
-      <div
-        role="status"
-        aria-live="polite"
-        className={[
-          'pointer-events-auto absolute w-[min(100%-2rem,24rem)] font-sans',
-          'max-[1023px]:left-1/2 max-[1023px]:top-1/2 max-[1023px]:-translate-x-1/2 max-[1023px]:-translate-y-1/2',
-          'min-[1024px]:left-4 min-[1024px]:top-[calc(4rem+0.75rem)] min-[1024px]:max-w-sm min-[1024px]:translate-x-0 min-[1024px]:translate-y-0',
-        ].join(' ')}
-      >
-        <div className="relative overflow-hidden rounded-[28px] border border-[color:var(--bloomora-border)] bg-bloomora-white px-4 pb-3.5 pt-3.5 shadow-[0_12px_32px_rgba(74,52,88,0.16)]">
-          <div className="flex items-start gap-3">
-            <p className="min-w-0 flex-1 text-[0.9375rem] font-semibold leading-snug text-bloomora-deep">
-              {label}
-            </p>
-            <button
-              type="button"
-              aria-label="Cerrar"
-              onClick={dismiss}
-              className="inline-flex size-8 shrink-0 items-center justify-center rounded-pill border border-[color:var(--bloomora-border)] bg-bloomora-mist text-bloomora-violet transition hover:bg-[color:var(--bloomora-surface-3)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bloomora-lilac"
-            >
-              <svg
-                viewBox="0 0 20 20"
-                fill="none"
-                aria-hidden
-                className="size-3.5"
-              >
-                <path
-                  d="M5 5l10 10M15 5L5 15"
-                  stroke="currentColor"
-                  strokeWidth="2.2"
-                  strokeLinecap="round"
-                />
-              </svg>
-            </button>
-          </div>
-          <div
-            key={progressKey}
-            className="mt-3 h-1 overflow-hidden rounded-full bg-[color:var(--bloomora-surface-2)]"
-          >
-            <div
-              className="h-full origin-left rounded-full bg-gradient-to-r from-bloomora-lilac to-bloomora-rose"
-              style={{
-                animation: `agenda-start-soon-progress ${AUTO_DISMISS_MS}ms linear forwards`,
-              }}
-            />
-          </div>
-        </div>
-      </div>
-
-      <style>{`
-        @keyframes agenda-start-soon-progress {
-          from { transform: scaleX(1); }
-          to { transform: scaleX(0); }
-        }
-      `}</style>
-    </div>
+    <BloomyAlarmModal
+      title="¡Recuerda!"
+      subtitle="En breve empieza tu bloque"
+      detail={`${active.title} · ${timeLabel}`}
+      clockNow={clockNow}
+      actions={[
+        {
+          label: 'Entendido',
+          onClick: dismissAlarm,
+          variant: 'primary',
+        },
+        {
+          label: 'Posponer 5 min',
+          onClick: () => {
+            const snap = active
+            dismissAlarm()
+            setSnoozes((prev) => [
+              ...prev.filter((s) => s.taskId !== snap.taskId),
+              {
+                taskId: snap.taskId,
+                title: snap.title,
+                startMin: snap.startMin,
+                dueAt: Date.now() + 5 * 60 * 1000,
+              },
+            ])
+          },
+        },
+        { label: 'Detener', onClick: dismissAlarm, variant: 'muted' },
+      ]}
+    />
   )
 }

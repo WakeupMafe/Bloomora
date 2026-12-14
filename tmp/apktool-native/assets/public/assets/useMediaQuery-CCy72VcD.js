@@ -1,0 +1,1 @@
+import{n as e}from"./rolldown-runtime-Dl_DZoUm.js";import{O as t}from"./query-vendor-DP1dgcPD.js";var n=e(t(),1);function r(e){let[t,r]=(0,n.useState)(!1);return(0,n.useLayoutEffect)(()=>{let t=window.matchMedia(e),n=()=>r(t.matches);return n(),t.addEventListener(`change`,n),()=>t.removeEventListener(`change`,n)},[e]),t}export{r as t};

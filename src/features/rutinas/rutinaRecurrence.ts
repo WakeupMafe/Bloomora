@@ -48,8 +48,13 @@ export function occursOn(r: RutinaRow, key: string): boolean {
   if (r.is_flexible || !isInRange(r, key)) return false
   if (r.frequency === 'intraday') return true
   const wd = isoWeekday(key)
-  if (r.frequency === 'weekly') return r.weekdays.includes(wd)
+  // weekdays vacío = todos los días (misma idea que recordatorios de metas).
+  if (r.frequency === 'weekly') {
+    if (r.weekdays.length === 0) return true
+    return r.weekdays.includes(wd)
+  }
   if (r.frequency === 'biweekly') {
+    if (r.weekdays.length === 0) return true
     if (!r.weekdays.includes(wd)) return false
     const weeks = diffDays(mondayOf(r.starts_on), mondayOf(key)) / 7
     return weeks % 2 === 0

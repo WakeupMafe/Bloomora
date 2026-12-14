@@ -61,10 +61,11 @@ async function linkAuthUser(cedula: string, password: string): Promise<string> {
   if (findErr) throw findErr
   const info = (found ?? {}) as { uid?: string | null; linked?: boolean }
   let uid = info.uid ?? null
-  if (uid && !info.linked) {
+  if (uid) {
+    // Always sync Auth password (needed for reset when already linked).
     const { error } = await admin.auth.admin.updateUserById(uid, { password, email_confirm: true })
     if (error) throw error
-  } else if (!uid) {
+  } else {
     const { data, error } = await admin.auth.admin.createUser({
       email,
       password,
@@ -162,6 +163,36 @@ Deno.serve(async (req) => {
       if (pwdErr) return reply({ status: 'error', code: errorCode(pwdErr) })
       const email = await linkAuthUser(cedula, password)
       return reply({ status: 'ok', email, cedula, numero_celular: phone })
+    }
+
+    if (action === 'reset_password') {
+      const cedula = digits(body.cedula)
+      const phone = digits(body.phone)
+      if (!cedula || !phone || password.length < 6) {
+        return reply({ status: 'invalid' })
+      }
+      const key = `reset:${cedula}`
+      if (await isBlocked(key)) return reply({ status: 'blocked' })
+      const profile = await lookup(cedula)
+      const phoneMatches =
+        !!profile && digits(profile.numero_celular) === phone && digits(profile.cedula) === cedula
+      if (!phoneMatches) {
+        await recordFailure(key)
+        // Same status whether missing or mismatch — don't leak which field failed.
+        return reply({ status: 'invalid' })
+      }
+      const { error: pwdErr } = await admin.rpc('set_profile_password', {
+        p_cedula: profile!.cedula,
+        p_password: password,
+      })
+      if (pwdErr) return reply({ status: 'error', code: errorCode(pwdErr) })
+      const email = await linkAuthUser(profile!.cedula, password)
+      return reply({
+        status: 'ok',
+        email,
+        cedula: profile!.cedula,
+        numero_celular: profile!.numero_celular,
+      })
     }
 
     return reply({ status: 'error', code: 'unknown_action' })

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import bunnyWavePng from '@/assets/bloomy/bunny_wave_512.png'
+import { BloomyAlarmModal } from '@/components/BloomyAlarmModal'
 import { useUserPhone } from '@/contexts/UserPhoneContext'
 import { useGoalMeasure } from '@/contexts/GoalMeasureContext'
 import {
@@ -18,11 +18,7 @@ import {
   addNativeNotificationListeners,
   ensureNativeNotificationsReady,
 } from '@/lib/push/nativeNotifications'
-import {
-  formatMinutes12h,
-  minutesSinceMidnightLocal,
-  toDateKeyLocal,
-} from '@/utils/agendaTime'
+import { toDateKeyLocal } from '@/utils/agendaTime'
 import type { MockGoalRow } from '@/data/dashboardMock'
 
 type Snooze = {
@@ -62,23 +58,6 @@ export function GoalAlarmHost() {
     setActiveId(goal.id)
     setClockNow(now)
     startGoalAlarmLoop(goal.reminder?.sound ?? 'amanecer')
-
-    const goalName = splitLeadingEmoji(goal.title).name
-    if (
-      document.hidden &&
-      typeof Notification !== 'undefined' &&
-      Notification.permission === 'granted'
-    ) {
-      try {
-        new Notification('¡Recuerda!', {
-          body: 'Estás comprometido con ' + goalName,
-          tag: 'bloomora-goal-' + goal.id,
-          requireInteraction: true,
-        })
-      } catch {
-        /* el navegador rechazó la notificación */
-      }
-    }
   }, [])
 
   const triggerAlarmByGoalId = useCallback(
@@ -105,11 +84,10 @@ export function GoalAlarmHost() {
     }
   }, [activeId, goals, snoozes, triggerAlarm])
 
-  // Alarma en pantalla si la app está viva.
   useEffect(() => {
     if (!cedula) return
     scan()
-    const id = window.setInterval(scan, 5_000)
+    const id = window.setInterval(scan, 3_000)
     const onVisibility = () => {
       if (document.visibilityState === 'visible') scan()
     }
@@ -122,9 +100,10 @@ export function GoalAlarmHost() {
     }
   }, [cedula, scan])
 
-  // Programa alarmas nativas Android (salen aunque la app esté cerrada).
   useEffect(() => {
     if (!cedula || !isSuccess) return
+    // No reprogramar con lista vacía: borraría alarmas nativas ya guardadas.
+    if (goals.length === 0) return
     const items = buildGoalAlarmPushItems(goals, new Date(), 7)
     const sig = JSON.stringify(
       items.map((i) => [i.sendAt, i.tag, i.body]).sort(),
@@ -140,7 +119,6 @@ export function GoalAlarmHost() {
     })()
   }, [cedula, isSuccess, goals])
 
-  // Si llega / se toca la notificación nativa, abre la alarma en pantalla.
   useEffect(() => {
     if (!isBloomoraNativeApp()) return
     return addNativeNotificationListeners({
@@ -172,7 +150,6 @@ export function GoalAlarmHost() {
 
   const shownGoal = activeGoal
   const goalName = splitLeadingEmoji(shownGoal.title).name
-  const clockLabel = formatMinutes12h(minutesSinceMidnightLocal(clockNow))
 
   async function markDoneToday() {
     const goal = shownGoal
@@ -203,81 +180,16 @@ export function GoalAlarmHost() {
   }
 
   return (
-    <div className="fixed inset-0 z-[290] grid place-items-center bg-[color:var(--bloomora-overlay)] p-4">
-      <div
-        role="alertdialog"
-        aria-modal="true"
-        aria-labelledby="goal-alarm-title"
-        className="w-[min(100%-2rem,24rem)] rounded-[28px] border border-[color:var(--bloomora-border)] bg-bloomora-white px-5 pb-5 pt-6 text-center text-bloomora-deep shadow-[var(--bloomora-card-shadow)]"
-      >
-        <p className="text-[clamp(2.25rem,8vw,3.25rem)] font-extrabold tabular-nums leading-none tracking-tight">
-          {clockLabel}
-        </p>
-
-        <div className="relative mx-auto mt-4 grid size-32 place-items-center">
-          <span className="goal-alarm-pulse absolute inset-1 rounded-full bg-[color:var(--bloomora-accent)]/20" />
-          <img
-            src={bunnyWavePng}
-            alt=""
-            width={112}
-            height={112}
-            className="goal-alarm-bloomy relative size-28 object-contain"
-          />
-        </div>
-
-        <h2 id="goal-alarm-title" className="mt-3 text-2xl font-extrabold tracking-tight">
-          ¡Recuerda!
-        </h2>
-        <p className="mt-1 text-sm font-medium text-[color:var(--bloomora-text-muted)]">
-          Estás comprometido con
-        </p>
-        <p className="mt-1 text-lg font-bold leading-snug">{goalName}</p>
-
-        <div className="mt-5 grid gap-2.5">
-          <button
-            type="button"
-            onClick={markDoneToday}
-            className="inline-flex min-h-12 w-full items-center justify-center rounded-pill bg-[color:var(--bloomora-accent-bg)] px-4 text-base font-bold text-[color:var(--bloomora-accent-on)] shadow-[0_4px_12px_rgba(232,155,184,0.35)] transition hover:brightness-105 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--bloomora-focus)]"
-          >
-            Marcar hecha hoy
-          </button>
-          <button
-            type="button"
-            onClick={snoozeFiveMinutes}
-            className="inline-flex min-h-12 w-full items-center justify-center rounded-pill border-2 border-[color:var(--bloomora-border)] bg-bloomora-white px-4 text-base font-bold text-bloomora-deep transition hover:bg-[color:var(--bloomora-surface-3)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--bloomora-focus)]"
-          >
-            Posponer 5 min
-          </button>
-          <button
-            type="button"
-            onClick={dismissAlarm}
-            className="inline-flex min-h-12 w-full items-center justify-center rounded-pill border-2 border-[color:var(--bloomora-border)] bg-[color:var(--bloomora-surface-3)] px-4 text-base font-bold text-[color:var(--bloomora-text-muted)] transition hover:bg-bloomora-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--bloomora-focus)]"
-          >
-            Detener
-          </button>
-        </div>
-      </div>
-
-      <style>{`
-        @keyframes goal-alarm-bloomy {
-          0%, 100% { transform: translateY(0) rotate(0deg); }
-          18% { transform: translateY(-7px) rotate(-8deg); }
-          36% { transform: translateY(0) rotate(7deg); }
-          54% { transform: translateY(-5px) rotate(-5deg); }
-          72% { transform: translateY(0) rotate(3deg); }
-        }
-        @keyframes goal-alarm-pulse {
-          0%, 100% { transform: scale(0.9); opacity: 0.55; }
-          50% { transform: scale(1.08); opacity: 0.18; }
-        }
-        .goal-alarm-bloomy {
-          transform-origin: 50% 85%;
-          animation: goal-alarm-bloomy 1.6s ease-in-out infinite;
-        }
-        .goal-alarm-pulse {
-          animation: goal-alarm-pulse 1.6s ease-in-out infinite;
-        }
-      `}</style>
-    </div>
+    <BloomyAlarmModal
+      title="¡Recuerda!"
+      subtitle="Estás comprometido con"
+      detail={goalName}
+      clockNow={clockNow}
+      actions={[
+        { label: 'Marcar hecha hoy', onClick: markDoneToday, variant: 'primary' },
+        { label: 'Posponer 5 min', onClick: snoozeFiveMinutes },
+        { label: 'Detener', onClick: dismissAlarm, variant: 'muted' },
+      ]}
+    />
   )
 }

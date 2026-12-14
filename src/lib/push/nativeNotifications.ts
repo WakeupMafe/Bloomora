@@ -35,6 +35,10 @@ type ScheduledNotification = {
   schedule: { at: Date; allowWhileIdle: boolean }
   extra?: NativeNotificationExtra
   sound?: string
+  ongoing?: boolean
+  autoCancel?: boolean
+  /** Android: heads-up + prioridad alta; ayuda a abrir sobre otras apps. */
+  foreground?: boolean
 }
 
 type LocalNotificationsPlugin = {
@@ -51,6 +55,7 @@ type LocalNotificationsPlugin = {
     lightColor: string
     sound?: string
   }) => Promise<void>
+  deleteChannel?: (opts: { id: string }) => Promise<void>
   schedule: (opts: { notifications: ScheduledNotification[] }) => Promise<void>
   cancel: (opts: { notifications: Array<{ id: number }> }) => Promise<void>
   getPending: () => Promise<{ notifications: Array<{ id: number }> }>
@@ -65,8 +70,13 @@ type LocalNotificationsPlugin = {
   ) => Promise<{ remove: () => void | Promise<void> }> | { remove: () => void | Promise<void> }
 }
 
-const CHANNEL_ALERTS = 'bloomora-alerts'
-const CHANNEL_ALARMS = 'bloomora-alarms'
+/**
+ * v3: canales nuevos. Los viejos (bloomora-alarms) apuntaban a raw/default
+ * que NO existe en la APK y en Infinix/Android eso deja el canal mudo o muerto.
+ */
+const CHANNEL_ALERTS = 'bloomora-alerts-v3'
+const CHANNEL_ALARMS = 'bloomora-alarms-v3'
+const LEGACY_CHANNELS = ['bloomora-alerts', 'bloomora-alarms'] as const
 
 const ID_BASE: Record<NativePushGroup | 'test', number> = {
   tabata: 1_000_000,
@@ -82,26 +92,241 @@ const MAX_ITEMS = 150
 
 const queues = new Map<string, Promise<void>>()
 let readyPromise: Promise<boolean> | null = null
+let cachedPlugin: LocalNotificationsPlugin | null | undefined
+let cachedAlarmPlugin: BloomoraAlarmPlugin | null | undefined
+
+/** Grupos que usan AlarmManager nativo (estilo Reloj) además de LocalNotifications. */
+const NATIVE_ALARM_GROUPS = new Set<NativePushGroup | 'test'>([
+  'goals-alarm',
+  'rutinas',
+  'agenda',
+  'test',
+])
+
+type BloomoraAlarmPlugin = {
+  schedule: (opts: {
+    alarms: Array<{
+      id: number
+      at: number
+      title: string
+      body: string
+      url?: string
+      kind?: string
+    }>
+  }) => Promise<{ scheduled?: number }>
+  cancel: (opts: { ids: number[] }) => Promise<void>
+  canScheduleExact?: () => Promise<{ value: boolean }>
+  openExactAlarmSettings?: () => Promise<void>
+  openFullScreenIntentSettings?: () => Promise<void>
+}
+
+type CapacitorBridge = {
+  isNativePlatform?: () => boolean
+  registerPlugin?: <T = unknown>(name: string) => T
+  nativePromise?: (
+    plugin: string,
+    method: string,
+    options?: Record<string, unknown>,
+  ) => Promise<unknown>
+  nativeCallback?: (
+    plugin: string,
+    method: string,
+    options: Record<string, unknown> | null,
+    callback: (data: unknown, error?: unknown) => void,
+  ) => string | null
+  Plugins?: {
+    LocalNotifications?: LocalNotificationsPlugin
+    BloomoraAlarm?: BloomoraAlarmPlugin
+  }
+}
+
+function getCapacitor(): CapacitorBridge | null {
+  if (typeof window === 'undefined') return null
+  return (window as unknown as { Capacitor?: CapacitorBridge }).Capacitor ?? null
+}
+
+/** Proxy vía nativePromise cuando no hay registerPlugin. */
+function createNativePromisePlugin(
+  cap: CapacitorBridge,
+): LocalNotificationsPlugin {
+  const call = (method: string, options: Record<string, unknown> = {}) =>
+    cap.nativePromise!('LocalNotifications', method, options) as Promise<never>
+
+  return {
+    checkPermissions: () => call('checkPermissions'),
+    requestPermissions: () => call('requestPermissions'),
+    createChannel: (opts) => call('createChannel', opts as never),
+    deleteChannel: (opts) => call('deleteChannel', opts as never),
+    schedule: (opts) =>
+      call('schedule', {
+        notifications: opts.notifications.map((n) => ({
+          ...n,
+          schedule: {
+            ...n.schedule,
+            at: n.schedule.at.toISOString(),
+          },
+        })),
+      }),
+    cancel: (opts) => call('cancel', opts as never),
+    getPending: () => call('getPending'),
+    checkExactNotificationSetting: () => call('checkExactNotificationSetting'),
+    changeExactNotificationSetting: () =>
+      call('changeExactNotificationSetting'),
+    addListener: (event, cb) => {
+      if (!cap.nativeCallback) {
+        return Promise.resolve({ remove: () => undefined })
+      }
+      const callbackId = cap.nativeCallback(
+        'LocalNotifications',
+        'addListener',
+        { eventName: event },
+        (data) => {
+          cb(data as never)
+        },
+      )
+      return Promise.resolve({
+        remove: () => {
+          void cap.nativePromise?.('LocalNotifications', 'removeListener', {
+            eventName: event,
+            callbackId,
+          })
+        },
+      })
+    },
+  }
+}
 
 function getPlugin(): LocalNotificationsPlugin | null {
-  if (typeof window === 'undefined') return null
-  const cap = (
-    window as unknown as {
-      Capacitor?: {
-        isNativePlatform?: () => boolean
-        Plugins?: { LocalNotifications?: LocalNotificationsPlugin }
-      }
-    }
-  ).Capacitor
+  // Si Capacitor aún no cargó, NO cachear null (evita quedar muerto toda la sesión).
+  if (cachedPlugin) return cachedPlugin
+  const cap = getCapacitor()
   if (!cap) return null
   if (typeof cap.isNativePlatform === 'function' && !cap.isNativePlatform()) {
     return null
   }
-  return cap.Plugins?.LocalNotifications ?? null
+
+  if (cap.Plugins?.LocalNotifications) {
+    cachedPlugin = cap.Plugins.LocalNotifications
+    return cachedPlugin
+  }
+
+  if (typeof cap.registerPlugin === 'function') {
+    try {
+      cachedPlugin = cap.registerPlugin<LocalNotificationsPlugin>('LocalNotifications')
+      return cachedPlugin
+    } catch (err) {
+      console.warn('[bloomora-native] registerPlugin LocalNotifications', err)
+    }
+  }
+
+  if (typeof cap.nativePromise === 'function') {
+    cachedPlugin = createNativePromisePlugin(cap)
+    return cachedPlugin
+  }
+
+  return null
 }
 
 export function isNativeNotificationsAvailable(): boolean {
   return isBloomoraNativeApp() && !!getPlugin()
+}
+
+function getAlarmPlugin(): BloomoraAlarmPlugin | null {
+  if (cachedAlarmPlugin) return cachedAlarmPlugin
+  const cap = getCapacitor()
+  if (!cap) return null
+  if (typeof cap.isNativePlatform === 'function' && !cap.isNativePlatform()) {
+    return null
+  }
+  if (cap.Plugins?.BloomoraAlarm) {
+    cachedAlarmPlugin = cap.Plugins.BloomoraAlarm
+    return cachedAlarmPlugin
+  }
+  if (typeof cap.registerPlugin === 'function') {
+    try {
+      cachedAlarmPlugin = cap.registerPlugin<BloomoraAlarmPlugin>('BloomoraAlarm')
+      return cachedAlarmPlugin
+    } catch (err) {
+      console.warn('[bloomora-native] registerPlugin BloomoraAlarm', err)
+    }
+  }
+  if (typeof cap.nativePromise === 'function') {
+    cachedAlarmPlugin = {
+      schedule: (opts) =>
+        cap.nativePromise!('BloomoraAlarm', 'schedule', opts as never) as Promise<{
+          scheduled?: number
+        }>,
+      cancel: (opts) =>
+        cap.nativePromise!('BloomoraAlarm', 'cancel', opts as never) as Promise<void>,
+      canScheduleExact: () =>
+        cap.nativePromise!('BloomoraAlarm', 'canScheduleExact') as Promise<{
+          value: boolean
+        }>,
+      openExactAlarmSettings: () =>
+        cap.nativePromise!('BloomoraAlarm', 'openExactAlarmSettings') as Promise<void>,
+      openFullScreenIntentSettings: () =>
+        cap.nativePromise!(
+          'BloomoraAlarm',
+          'openFullScreenIntentSettings',
+        ) as Promise<void>,
+    }
+    return cachedAlarmPlugin
+  }
+  return null
+}
+
+async function scheduleDeskClockAlarms(
+  group: NativePushGroup | 'test',
+  items: Array<{
+    id: number
+    title: string
+    body: string
+    at: number
+    url?: string
+  }>,
+): Promise<void> {
+  if (!NATIVE_ALARM_GROUPS.has(group)) return
+  const alarm = getAlarmPlugin()
+  if (!alarm) {
+    console.warn('[bloomora-native] BloomoraAlarm plugin ausente')
+    return
+  }
+  try {
+    const exact = await alarm.canScheduleExact?.()
+    if (exact && exact.value === false) {
+      console.info('[bloomora-native] sin permiso exact alarm; intentando igual')
+    }
+  } catch {
+    /* opcional */
+  }
+  try {
+    const result = await alarm.schedule({
+      alarms: items.map((item) => ({
+        id: item.id,
+        at: item.at,
+        title: item.title.slice(0, 120),
+        body: item.body.slice(0, 240),
+        url: item.url ?? '/app',
+        kind: group,
+      })),
+    })
+    console.info(
+      `[bloomora-native] AlarmManager ${result?.scheduled ?? items.length} (${group})`,
+    )
+  } catch (err) {
+    console.warn('[bloomora-native] AlarmManager schedule falló', err)
+  }
+}
+
+async function cancelDeskClockAlarms(ids: number[]): Promise<void> {
+  if (!ids.length) return
+  const alarm = getAlarmPlugin()
+  if (!alarm) return
+  try {
+    await alarm.cancel({ ids })
+  } catch (err) {
+    console.warn('[bloomora-native] AlarmManager cancel falló', err)
+  }
 }
 
 async function requestDisplayPermission(
@@ -118,16 +343,30 @@ async function requestDisplayPermission(
 }
 
 async function ensureChannels(plugin: LocalNotificationsPlugin): Promise<void> {
+  // Borrar canales rotos (sound=raw/default inexistente).
+  for (const id of LEGACY_CHANNELS) {
+    try {
+      await plugin.deleteChannel?.({ id })
+    } catch {
+      /* puede no existir */
+    }
+  }
+
+  const base = {
+    importance: 5 as const,
+    visibility: 1 as const,
+    vibration: true,
+    lights: true,
+    lightColor: '#C2417A',
+    // Sin `sound`: Android usa el tono del sistema. No inventar raw/default.
+  }
+
   try {
     await plugin.createChannel({
       id: CHANNEL_ALERTS,
       name: 'Avisos de Bloomora',
       description: 'Agenda, timers y recordatorios',
-      importance: 5,
-      visibility: 1,
-      vibration: true,
-      lights: true,
-      lightColor: '#C2417A',
+      ...base,
     })
   } catch (err) {
     console.warn('[bloomora-native] canal avisos no creado', err)
@@ -136,13 +375,8 @@ async function ensureChannels(plugin: LocalNotificationsPlugin): Promise<void> {
     await plugin.createChannel({
       id: CHANNEL_ALARMS,
       name: 'Alarmas de Bloomora',
-      description: 'Recordatorios de metas y rutinas (tipo alarma)',
-      importance: 5,
-      visibility: 1,
-      vibration: true,
-      lights: true,
-      lightColor: '#C2417A',
-      sound: 'default',
+      description: 'Recordatorios de metas y rutinas',
+      ...base,
     })
   } catch (err) {
     console.warn('[bloomora-native] canal alarmas no creado', err)
@@ -187,7 +421,25 @@ export function ensureNativeNotificationsReady(): Promise<boolean> {
 export async function openExactAlarmSettings(): Promise<void> {
   if (!isBloomoraNativeApp()) return
   try {
+    await getAlarmPlugin()?.openExactAlarmSettings?.()
+  } catch {
+    /* el usuario puede cancelar */
+  }
+  try {
     await getPlugin()?.changeExactNotificationSetting?.()
+  } catch {
+    /* el usuario puede cancelar */
+  }
+}
+
+/**
+ * Abre Ajustes para permitir notificaciones a pantalla completa
+ * (necesaria para que la alarma se sobreponga con la app cerrada / pantalla bloqueada).
+ */
+export async function openFullScreenIntentSettings(): Promise<void> {
+  if (!isBloomoraNativeApp()) return
+  try {
+    await getAlarmPlugin()?.openFullScreenIntentSettings?.()
   } catch {
     /* el usuario puede cancelar */
   }
@@ -214,10 +466,10 @@ function extraFromItem(
     const dayIdx = rest.search(/\d{4}-\d{2}-\d{2}$/)
     if (dayIdx > 1) extra.goalId = rest.slice(0, dayIdx - 1)
   }
-  // tag: bloomora-rutina-${id}-...
+  // tag: bloomora-rutina-${id}-before|same|after|intra-...
   if (item.tag?.startsWith('bloomora-rutina-')) {
-    const parts = item.tag.split('-')
-    if (parts.length >= 3) extra.rutinaId = parts[2]
+    const m = /^bloomora-rutina-(\d+)-/.exec(item.tag)
+    if (m) extra.rutinaId = m[1]
   }
   return extra
 }
@@ -238,9 +490,13 @@ function toNativeNotification(
     title: item.title.slice(0, 120),
     body: item.body.slice(0, 240),
     channelId: channelForGroup(group),
+    // Capacitor parsea at con formato UTC ISO (yyyy-MM-dd'T'HH:mm:ss.SSS'Z').
     schedule: { at: new Date(item.at), allowWhileIdle: true },
     extra: extraFromItem(group, item),
-    sound: 'default',
+    // Aviso pequeño fiable en bandeja (app cerrada). Sin ongoing: algunos OEM lo ocultan.
+    ongoing: false,
+    autoCancel: true,
+    foreground: true,
   }
 }
 
@@ -272,11 +528,9 @@ export function scheduleNativeGroup(
   if (!isBloomoraNativeApp()) return Promise.resolve()
   return enqueue(group, async () => {
     const plugin = getPlugin()
-    if (!plugin) return
-
-    const oldIds = await pendingIdsForGroup(plugin, group)
-    if (oldIds.length) {
-      await plugin.cancel({ notifications: oldIds.map((id) => ({ id })) })
+    if (!plugin) {
+      console.warn('[bloomora-native] schedule: sin plugin LocalNotifications')
+      return
     }
 
     const now = Date.now()
@@ -284,23 +538,47 @@ export function scheduleNativeGroup(
       .filter((i) => i.sendAt > now + 1000)
       .sort((a, b) => a.sendAt - b.sendAt)
       .slice(0, MAX_ITEMS)
+
+    // Importante: si no hay nada que programar, NO cancelar lo existente
+    // (evita borrar alarmas en una carrera de carga con lista vacía).
     if (upcoming.length === 0) return
-    if (!(await ensureNativeNotificationsReady())) return
+
+    if (!(await ensureNativeNotificationsReady())) {
+      console.warn('[bloomora-native] schedule: sin permiso de notificaciones')
+      return
+    }
+
+    try {
+      const oldIds = await pendingIdsForGroup(plugin, group)
+      if (oldIds.length) {
+        await plugin.cancel({ notifications: oldIds.map((id) => ({ id })) })
+        await cancelDeskClockAlarms(oldIds)
+      }
+    } catch (err) {
+      console.warn('[bloomora-native] cancel previos', err)
+    }
 
     const base = ID_BASE[group]
     const salt = Math.floor(now / 1000) % 10_000
-    await plugin.schedule({
-      notifications: upcoming.map((item, index) =>
-        toNativeNotification(group, {
-          id: base + ((salt * MAX_ITEMS + index) % ID_SPAN),
-          title: item.title,
-          body: item.body,
-          at: item.sendAt,
-          tag: item.tag,
-          url: item.url,
-        }),
-      ),
-    })
+    const planned = upcoming.map((item, index) => ({
+      id: base + ((salt * MAX_ITEMS + index) % ID_SPAN),
+      title: item.title,
+      body: item.body,
+      at: item.sendAt,
+      tag: item.tag,
+      url: item.url,
+    }))
+    try {
+      await plugin.schedule({
+        notifications: planned.map((item) => toNativeNotification(group, item)),
+      })
+      console.info(
+        `[bloomora-native] programados ${planned.length} avisos (${group})`,
+      )
+    } catch (err) {
+      console.warn('[bloomora-native] schedule falló', err)
+    }
+    await scheduleDeskClockAlarms(group, planned)
   })
 }
 
@@ -312,11 +590,12 @@ export function cancelNativeGroup(group: NativePushGroup): Promise<void> {
     const ids = await pendingIdsForGroup(plugin, group)
     if (ids.length) {
       await plugin.cancel({ notifications: ids.map((id) => ({ id })) })
+      await cancelDeskClockAlarms(ids)
     }
   })
 }
 
-/** Programa un aviso de prueba en N segundos (canal alarmas). */
+/** Programa un aviso de prueba en N segundos (canal alarmas + AlarmManager). */
 export async function scheduleNativeTestNotification(
   delaySec = 5,
 ): Promise<boolean> {
@@ -324,17 +603,31 @@ export async function scheduleNativeTestNotification(
   if (!(await ensureNativeNotificationsReady())) return false
   const plugin = getPlugin()
   if (!plugin) return false
+  const id = ID_BASE.test + (Math.floor(Date.now() / 1000) % 100_000)
+  const at = Date.now() + delaySec * 1000
   await plugin.schedule({
     notifications: [
-      toNativeNotification('test', {
-        id: ID_BASE.test + (Math.floor(Date.now() / 1000) % 100_000),
-        title: 'Bloomora',
-        body: 'Aviso nativo de prueba: ¡las notificaciones funcionan! 🔔',
-        at: Date.now() + delaySec * 1000,
-        tag: 'bloomora-test',
-      }),
+      {
+        ...toNativeNotification('test', {
+          id,
+          title: '¡Recuerda!',
+          body: 'Prueba de alarma Bloomora',
+          at,
+          tag: 'bloomora-test',
+        }),
+        extra: { kind: 'test', tag: 'bloomora-test', url: '/app' },
+      },
     ],
   })
+  await scheduleDeskClockAlarms('test', [
+    {
+      id,
+      title: '¡Recuerda!',
+      body: 'Prueba de alarma Bloomora',
+      at,
+      url: '/app',
+    },
+  ])
   return true
 }
 

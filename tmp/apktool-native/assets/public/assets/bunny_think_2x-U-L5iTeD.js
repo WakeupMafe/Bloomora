@@ -1,0 +1,1 @@
+var e=`/assets/bunny_think_1x-CrnAW0rU.webp`,t=`/assets/bunny_think_2x-CQb3eOyD.webp`;export{e as n,t};

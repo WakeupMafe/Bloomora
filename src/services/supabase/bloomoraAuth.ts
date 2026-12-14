@@ -45,6 +45,19 @@ export async function createFirstPassword(
   return signInIfOk(sb, await callAuth(sb, { action: 'set_password', id, password }), password)
 }
 
+export async function resetPasswordWithIdentity(
+  sb: SupabaseClient,
+  input: { cedula: string; phone: string; password: string },
+): Promise<BloomoraAuthResult> {
+  const result = await callAuth(sb, {
+    action: 'reset_password',
+    cedula: input.cedula,
+    phone: input.phone,
+    password: input.password,
+  })
+  return signInIfOk(sb, result, input.password)
+}
+
 export async function registerAccount(
   sb: SupabaseClient,
   input: { cedula: string; phone: string; fullName: string; password: string },
@@ -59,14 +72,21 @@ export async function registerAccount(
   return signInIfOk(sb, result, input.password)
 }
 
-export function authErrorFromResult(result: BloomoraAuthResult): Error {
+export function authErrorFromResult(
+  result: BloomoraAuthResult,
+  context: 'login' | 'recover' = 'login',
+): Error {
   switch (result.status) {
     case 'not_found':
       return new Error(
         'No hay perfil con ese dato. Revisa cédula o celular, o crea tu cuenta en Registrarme.',
       )
     case 'invalid':
-      return new Error('Contraseña incorrecta. Inténtalo de nuevo.')
+      return new Error(
+        context === 'recover'
+          ? 'No pudimos verificar tus datos. Revisa cédula y celular e inténtalo de nuevo.'
+          : 'Contraseña incorrecta. Inténtalo de nuevo.',
+      )
     case 'blocked':
       return new Error('Demasiados intentos. Espera 15 minutos e inténtalo de nuevo.')
     case 'already_set':

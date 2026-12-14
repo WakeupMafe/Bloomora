@@ -5,7 +5,7 @@ import { getCompletedDaysForMonth } from '@/features/goals/goalTrackerUtils'
 import { addLocalDays, startOfLocalDay, toDateKeyLocal } from '@/utils/agendaTime'
 
 /** Minutos de gracia tras la hora: el alarm sigue pudiendo aparecer si la app estaba en segundo plano. */
-export const GOAL_ALARM_GRACE_MIN = 10
+export const GOAL_ALARM_GRACE_MIN = 20
 
 function isoWeekday(now: Date): number {
   const js = now.getDay()

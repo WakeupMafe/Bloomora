@@ -19,9 +19,12 @@ import {
   authErrorFromResult,
   createFirstPassword,
   loginWithPassword,
+  resetPasswordWithIdentity,
 } from '@/services/supabase/bloomoraAuth'
 import { getSupabaseBrowserClient } from '@/services/supabase/client'
 import '@/styles/auth-flow.css'
+
+type Mode = 'login' | 'createPassword' | 'recover'
 
 export function QuickEntryPage() {
   const navigate = useNavigate()
@@ -29,15 +32,22 @@ export function QuickEntryPage() {
   const { alert } = useBloomoraAlert()
   const { setSession, phone } = useUserPhone()
   const [raw, setRaw] = useState('')
+  const [cedulaRaw, setCedulaRaw] = useState('')
+  const [phoneRaw, setPhoneRaw] = useState('')
   const [password, setPassword] = useState('')
   const [passwordConfirm, setPasswordConfirm] = useState('')
-  const [mode, setMode] = useState<'login' | 'createPassword'>('login')
+  const [mode, setMode] = useState<Mode>('login')
   const [error, setError] = useState<FormattedAuthError | null>(null)
   const [loading, setLoading] = useState(false)
   const [idFocused, setIdFocused] = useState(false)
+  const [cedulaFocused, setCedulaFocused] = useState(false)
+  const [phoneFocused, setPhoneFocused] = useState(false)
 
   const digits = normalizePhone(raw)
+  const cedulaDigits = normalizePhone(cedulaRaw)
+  const phoneDigits = normalizePhone(phoneRaw)
   const isCreate = mode === 'createPassword'
+  const isRecover = mode === 'recover'
 
   useEffect(() => {
     if (phone) navigate('/app', { replace: true })
@@ -47,9 +57,77 @@ export function QuickEntryPage() {
     setError({ message, isSystem: false, fullText: message })
   }
 
+  const resetToLogin = () => {
+    setMode('login')
+    setPassword('')
+    setPasswordConfirm('')
+    setCedulaRaw('')
+    setPhoneRaw('')
+    setError(null)
+  }
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setError(null)
+
+    const sb = getSupabaseBrowserClient()
+    if (!sb) {
+      presentAuthError(
+        new Error(
+          'Falta configurar Supabase (VITE_SUPABASE_URL y VITE_SUPABASE_ANON_KEY).',
+        ),
+        { setError, showToast, alert },
+      )
+      return
+    }
+
+    if (mode === 'recover') {
+      if (!isValidCedula(cedulaDigits)) {
+        setUserError('Escribe tu cédula (6 a 12 dígitos), solo números.')
+        return
+      }
+      if (!isValidPhone(phoneDigits)) {
+        setUserError('Escribe tu celular (10 a 15 dígitos), solo números.')
+        return
+      }
+      if (password.length < PROFILE_PASSWORD_MIN_LENGTH) {
+        setUserError(
+          `La contraseña debe tener al menos ${PROFILE_PASSWORD_MIN_LENGTH} caracteres.`,
+        )
+        return
+      }
+      if (password !== passwordConfirm) {
+        setUserError(
+          'Las contraseñas no coinciden. Revísalas e inténtalo de nuevo.',
+        )
+        return
+      }
+
+      setLoading(true)
+      try {
+        const result = await resetPasswordWithIdentity(sb, {
+          cedula: cedulaDigits,
+          phone: phoneDigits,
+          password,
+        })
+        if (result.status !== 'ok') {
+          presentAuthError(authErrorFromResult(result, 'recover'), {
+            setError,
+            showToast,
+            alert,
+          })
+          return
+        }
+        showToast('¡Contraseña actualizada! Bienvenida.')
+        setSession(result.numero_celular, result.cedula)
+        navigate('/app', { replace: true })
+      } catch (err) {
+        presentAuthError(err, { setError, showToast, alert })
+      } finally {
+        setLoading(false)
+      }
+      return
+    }
 
     const d = digits
     if (!d) {
@@ -59,17 +137,6 @@ export function QuickEntryPage() {
     if (!isValidPhone(d) && !isValidCedula(d)) {
       setUserError(
         'Usa un celular (10 a 15 dígitos) o una cédula (6 a 12 dígitos), solo números.',
-      )
-      return
-    }
-
-    const sb = getSupabaseBrowserClient()
-    if (!sb) {
-      presentAuthError(
-        new Error(
-          'Falta configurar Supabase (VITE_SUPABASE_URL y VITE_SUPABASE_ANON_KEY).',
-        ),
-        { setError, showToast, alert },
       )
       return
     }
@@ -130,6 +197,18 @@ export function QuickEntryPage() {
 
   if (phone) return null
 
+  const primaryLabel = loading
+    ? isRecover
+      ? 'Guardando…'
+      : isCreate
+        ? 'Guardando…'
+        : 'Entrando…'
+    : isRecover
+      ? 'Guardar y entrar'
+      : isCreate
+        ? 'Guardar y entrar'
+        : 'Entrar'
+
   return (
     <RegisterShell
       backTo="/"
@@ -141,24 +220,13 @@ export function QuickEntryPage() {
             className="auth-flow__btn auth-flow__btn--pri"
             disabled={loading}
           >
-            {loading
-              ? isCreate
-                ? 'Guardando…'
-                : 'Entrando…'
-              : isCreate
-                ? 'Guardar y entrar'
-                : 'Entrar'}
+            {primaryLabel}
           </button>
-          {isCreate ? (
+          {isCreate || isRecover ? (
             <button
               type="button"
               className="auth-flow__btn auth-flow__btn--ghost"
-              onClick={() => {
-                setMode('login')
-                setPassword('')
-                setPasswordConfirm('')
-                setError(null)
-              }}
+              onClick={resetToLogin}
             >
               Volver
             </button>
@@ -175,11 +243,123 @@ export function QuickEntryPage() {
         onSubmit={handleSubmit}
         className="flex flex-1 flex-col pb-2"
       >
-        {!isCreate ? (
+        {isRecover ? (
+          <>
+            <BloomyPose pose="think" sizePx={140} priority />
+            <h1 className="auth-flow__title">Recuperar contraseña</h1>
+            <p className="auth-flow__sub">
+              Confirma tu cédula y celular registrados para crear una nueva
+              contraseña.
+            </p>
+
+            <label className="auth-flow__label" htmlFor="recover-cedula">
+              Cédula
+            </label>
+            <div
+              className={`auth-flow__field ${cedulaFocused ? 'auth-flow__field--focus' : ''}`}
+            >
+              <input
+                id="recover-cedula"
+                type="text"
+                inputMode="numeric"
+                autoComplete="username"
+                value={cedulaRaw}
+                onFocus={() => setCedulaFocused(true)}
+                onBlur={() => setCedulaFocused(false)}
+                onChange={(e) => setCedulaRaw(e.target.value)}
+                placeholder="1234567890"
+              />
+            </div>
+
+            <label className="auth-flow__label mt-3" htmlFor="recover-phone">
+              Celular
+            </label>
+            <div
+              className={`auth-flow__field ${phoneFocused ? 'auth-flow__field--focus' : ''}`}
+            >
+              <input
+                id="recover-phone"
+                type="text"
+                inputMode="numeric"
+                autoComplete="tel"
+                value={phoneRaw}
+                onFocus={() => setPhoneFocused(true)}
+                onBlur={() => setPhoneFocused(false)}
+                onChange={(e) => setPhoneRaw(e.target.value)}
+                placeholder="300 123 4567"
+              />
+            </div>
+
+            <div className="mt-2">
+              <BunnyPassword
+                value={password}
+                onChange={setPassword}
+                id="recover-password"
+                label={`Nueva contraseña (mín. ${PROFILE_PASSWORD_MIN_LENGTH})`}
+                autoComplete="new-password"
+                bunnySizePx={160}
+                showBunny
+              />
+            </div>
+            <PasswordConfirmField
+              id="recover-password-confirm"
+              value={passwordConfirm}
+              onChange={setPasswordConfirm}
+            />
+          </>
+        ) : !isCreate ? (
           <>
             <BloomyPose pose="wave" sizePx={140} priority />
             <h1 className="auth-flow__title">¡Qué bueno verte!</h1>
             <p className="auth-flow__sub">Entra con tu celular o cédula.</p>
+
+            <label className="auth-flow__label" htmlFor="entrar-id">
+              Celular o cédula
+            </label>
+            <div
+              className={`auth-flow__field ${idFocused ? 'auth-flow__field--focus' : ''}`}
+            >
+              <input
+                id="entrar-id"
+                type="text"
+                inputMode="numeric"
+                autoComplete="username"
+                value={raw}
+                onFocus={() => setIdFocused(true)}
+                onBlur={() => setIdFocused(false)}
+                onChange={(e) => setRaw(e.target.value)}
+                placeholder="300 123 4567"
+              />
+            </div>
+
+            <div className="mt-2">
+              <BunnyPassword
+                value={password}
+                onChange={setPassword}
+                id="entrar-password"
+                label="Contraseña"
+                autoComplete="current-password"
+                bunnySizePx={140}
+                showBunny={false}
+              />
+            </div>
+
+            <p className="mt-4 text-right text-base font-bold text-bloomora-deep">
+              <button
+                type="button"
+                className="underline decoration-2 underline-offset-4"
+                onClick={() => {
+                  setMode('recover')
+                  setPassword('')
+                  setPasswordConfirm('')
+                  setError(null)
+                  if (isValidCedula(digits)) setCedulaRaw(raw)
+                  else if (isValidPhone(digits)) setPhoneRaw(raw)
+                }}
+              >
+                ¿La olvidaste?
+              </button>
+            </p>
           </>
         ) : (
           <>
@@ -189,65 +369,48 @@ export function QuickEntryPage() {
               sistema. Por favor crea tu contraseña, porque detectamos que aún no
               tienes una (mín. {PROFILE_PASSWORD_MIN_LENGTH} caracteres).
             </p>
-          </>
-        )}
 
-        <label className="auth-flow__label" htmlFor="entrar-id">
-          Celular o cédula
-        </label>
-        <div
-          className={`auth-flow__field ${idFocused ? 'auth-flow__field--focus' : ''}`}
-        >
-          <input
-            id="entrar-id"
-            type="text"
-            inputMode="numeric"
-            autoComplete="username"
-            value={raw}
-            readOnly={isCreate}
-            onFocus={() => setIdFocused(true)}
-            onBlur={() => setIdFocused(false)}
-            onChange={(e) => {
-              setRaw(e.target.value)
-              if (isCreate) {
-                setMode('login')
-                setPasswordConfirm('')
-              }
-            }}
-            placeholder="300 123 4567"
-          />
-        </div>
+            <label className="auth-flow__label" htmlFor="entrar-id">
+              Celular o cédula
+            </label>
+            <div
+              className={`auth-flow__field ${idFocused ? 'auth-flow__field--focus' : ''}`}
+            >
+              <input
+                id="entrar-id"
+                type="text"
+                inputMode="numeric"
+                autoComplete="username"
+                value={raw}
+                readOnly
+                onFocus={() => setIdFocused(true)}
+                onBlur={() => setIdFocused(false)}
+                onChange={(e) => {
+                  setRaw(e.target.value)
+                  setMode('login')
+                  setPasswordConfirm('')
+                }}
+                placeholder="300 123 4567"
+              />
+            </div>
 
-        <div className="mt-2">
-          <BunnyPassword
-            value={password}
-            onChange={setPassword}
-            id="entrar-password"
-            label={
-              isCreate
-                ? `Nueva contraseña (mín. ${PROFILE_PASSWORD_MIN_LENGTH})`
-                : 'Contraseña'
-            }
-            autoComplete={isCreate ? 'new-password' : 'current-password'}
-            bunnySizePx={isCreate ? 160 : 140}
-            showBunny={isCreate}
-          />
-        </div>
-
-        {isCreate ? (
-          <>
+            <div className="mt-2">
+              <BunnyPassword
+                value={password}
+                onChange={setPassword}
+                id="entrar-password"
+                label={`Nueva contraseña (mín. ${PROFILE_PASSWORD_MIN_LENGTH})`}
+                autoComplete="new-password"
+                bunnySizePx={160}
+                showBunny
+              />
+            </div>
             <PasswordConfirmField
               id="entrar-password-confirm"
               value={passwordConfirm}
               onChange={setPasswordConfirm}
             />
           </>
-        ) : (
-          <p className="mt-4 text-right text-base font-bold text-bloomora-deep">
-            <span className="underline decoration-2 underline-offset-4 opacity-60">
-              ¿La olvidaste?
-            </span>
-          </p>
         )}
 
         <div className="mt-3">
