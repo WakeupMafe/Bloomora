@@ -10,5 +10,9 @@
 	{
 		"pkg": "BloomoraAlarm",
 		"classpath": "co.bloomora.app.BloomoraAlarmPlugin"
+	},
+	{
+		"pkg": "BloomoraTts",
+		"classpath": "co.bloomora.app.BloomoraTtsPlugin"
 	}
 ]

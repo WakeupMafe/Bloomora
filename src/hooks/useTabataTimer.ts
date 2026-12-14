@@ -22,6 +22,14 @@ import {
   enableBloomoraPush,
   schedulePushGroup,
 } from '@/lib/push/bloomoraPush'
+import {
+  armNativeTabata,
+  consumeNativeTabataStop,
+  disarmNativeTabata,
+  isNativeTabataAvailable,
+  setNativeTabataMuted,
+  type NativeTabataEvent,
+} from '@/lib/push/nativeNotifications'
 
 export type TabataRunStatus = 'idle' | 'running' | 'paused' | 'finished'
 
@@ -80,6 +88,74 @@ function buildNextPhaseAnnouncement(
   }
 }
 
+/** C18 · true mientras el servicio nativo maneja avisos y voz (JS no habla). */
+let nativeTabataArmed = false
+
+function buildNativeTabataEvents(
+  plan: TabataPhase[],
+  fromIndex: number,
+  currentEndsAt: number,
+  name: string,
+  now: number,
+): NativeTabataEvent[] {
+  const events: NativeTabataEvent[] = buildTabataPushItems(
+    plan,
+    fromIndex,
+    currentEndsAt,
+    name,
+  ).map((item) => ({ at: item.sendAt, title: item.title, body: item.body }))
+  let endsAt = currentEndsAt
+  let startsAt = now
+  for (let i = fromIndex; i < plan.length; i += 1) {
+    const phase = plan[i]
+    if (!phase || phase.kind === 'fin' || phase.durationSec <= 0) break
+    if (i > fromIndex) {
+      startsAt = endsAt
+      endsAt += phase.durationSec * 1000
+    }
+    events.push({
+      at: Math.max(now, startsAt),
+      block: phase.label || 'Tabata',
+      blockEndsAt: endsAt,
+    })
+    events.push({
+      at: Math.max(startsAt + 300, endsAt - VOICE_ANNOUNCE_AT_SEC * 1000),
+      speak: buildNextPhaseAnnouncement(plan[i + 1] ?? null, false),
+    })
+  }
+  return events.filter((e) => e.at >= now).sort((a, b) => a.at - b.at)
+}
+
+function scheduleTabataAlerts(
+  plan: TabataPhase[],
+  fromIndex: number,
+  endsAt: number,
+  name: string,
+  muted: boolean,
+): void {
+  if (!isNativeTabataAvailable()) {
+    void schedulePushGroup('tabata', buildTabataPushItems(plan, fromIndex, endsAt, name))
+    return
+  }
+  nativeTabataArmed = true
+  void cancelPushGroup('tabata')
+  void armNativeTabata(
+    buildNativeTabataEvents(plan, fromIndex, endsAt, name, Date.now()),
+    name,
+    muted,
+  ).then((ok) => {
+    if (ok) return
+    nativeTabataArmed = false
+    void schedulePushGroup('tabata', buildTabataPushItems(plan, fromIndex, endsAt, name))
+  })
+}
+
+function cancelTabataAlerts(): void {
+  nativeTabataArmed = false
+  void cancelPushGroup('tabata')
+  disarmNativeTabata()
+}
+
 export function useTabataTimer() {
   const [active, setActive] = useState<Tabata | null>(null)
   const [phases, setPhases] = useState<TabataPhase[]>([])
@@ -121,6 +197,7 @@ export function useTabataTimer() {
   const setMuted = useCallback((next: boolean) => {
     setMutedState(next)
     if (next) cancelTabataSpeech()
+    setNativeTabataMuted(next)
     try {
       localStorage.setItem(MUTE_KEY, next ? '1' : '0')
     } catch {
@@ -155,7 +232,7 @@ export function useTabataTimer() {
 
     if (result.finished) {
       cancelTabataSpeech()
-      void cancelPushGroup('tabata')
+      cancelTabataAlerts()
       setPhaseIndex(result.phaseIndex)
       setPhaseEndsAt(null)
       setRemainingMs(0)
@@ -199,7 +276,9 @@ export function useTabataTimer() {
       lastAnnouncedPhaseRef.current = idx
       const next = phasesRef.current[idx + 1] ?? null
       // Frase completa siempre (“Tu próxima sesión es…”). Si la fase dura ≤15 s, sale al inicio.
-      speakTabata(buildNextPhaseAnnouncement(next, false), mutedRef.current)
+      if (!nativeTabataArmed) {
+        speakTabata(buildNextPhaseAnnouncement(next, false), mutedRef.current)
+      }
     }
     // No pitar en el mismo segundo de la voz, para que no se pisen en fases cortas.
     if (
@@ -277,10 +356,7 @@ export function useTabataTimer() {
     lastBeepSecRef.current = null
     lastAnnouncedPhaseRef.current = null
     activeNameRef.current = tabata.nombre
-    void schedulePushGroup(
-      'tabata',
-      buildTabataPushItems(plan, idx, now + durationMs, tabata.nombre),
-    )
+    scheduleTabataAlerts(plan, idx, now + durationMs, tabata.nombre, mutedRef.current)
     await requestTabataWakeLock()
     playPhaseChangeBeep(mutedRef.current)
   }, [])
@@ -288,7 +364,7 @@ export function useTabataTimer() {
   const pause = useCallback(() => {
     if (statusRef.current !== 'running' || phaseEndsAtRef.current == null) return
     cancelTabataSpeech()
-    void cancelPushGroup('tabata')
+    cancelTabataAlerts()
     const left = Math.max(0, phaseEndsAtRef.current - Date.now())
     setRemainingMs(left)
     setPhaseEndsAt(null)
@@ -310,14 +386,12 @@ export function useTabataTimer() {
     const left = remainingMsRef.current
     setPhaseEndsAt(now + left)
     setStatus('running')
-    void schedulePushGroup(
-      'tabata',
-      buildTabataPushItems(
-        phasesRef.current,
-        phaseIndexRef.current,
-        now + left,
-        activeNameRef.current,
-      ),
+    scheduleTabataAlerts(
+      phasesRef.current,
+      phaseIndexRef.current,
+      now + left,
+      activeNameRef.current,
+      mutedRef.current,
     )
     await requestTabataWakeLock()
   }, [])
@@ -332,7 +406,7 @@ export function useTabataTimer() {
     }
     if (idx >= plan.length || plan[idx].kind === 'fin') {
       cancelTabataSpeech()
-      void cancelPushGroup('tabata')
+      cancelTabataAlerts()
       setPhaseIndex(plan.length - 1)
       setPhaseEndsAt(null)
       setRemainingMs(0)
@@ -356,16 +430,13 @@ export function useTabataTimer() {
       const now = Date.now()
       setPhaseEndsAt(now + dur)
       setRemainingMs(dur)
-      void schedulePushGroup(
-        'tabata',
-        buildTabataPushItems(plan, idx, now + dur, activeNameRef.current),
-      )
+      scheduleTabataAlerts(plan, idx, now + dur, activeNameRef.current, mutedRef.current)
     }
   }, [totalMs])
 
   const stop = useCallback(() => {
     cancelTabataSpeech()
-    void cancelPushGroup('tabata')
+    cancelTabataAlerts()
     setStatus('idle')
     setActive(null)
     setPhases([])
@@ -380,6 +451,25 @@ export function useTabataTimer() {
     lastAnnouncedPhaseRef.current = null
     void releaseTabataWakeLock()
   }, [])
+
+  // C18 · Si el usuario tocó "Terminar" en la notificación nativa, reflejarlo al volver.
+  useEffect(() => {
+    if (!isNativeTabataAvailable()) return
+    const check = () => {
+      if (document.visibilityState !== 'visible') return
+      if (statusRef.current !== 'running' && statusRef.current !== 'paused') return
+      void consumeNativeTabataStop().then((stoppedAt) => {
+        if (stoppedAt != null) stop()
+      })
+    }
+    check()
+    document.addEventListener('visibilitychange', check)
+    window.addEventListener('focus', check)
+    return () => {
+      document.removeEventListener('visibilitychange', check)
+      window.removeEventListener('focus', check)
+    }
+  }, [stop])
 
   const restart = useCallback(async () => {
     const tabata = active

@@ -32,7 +32,6 @@ export function AlarmWakeHost() {
     const kind = extra.kind
     if (
       kind !== 'goals-alarm' &&
-      kind !== 'agenda' &&
       kind !== 'rutinas' &&
       kind !== 'test' &&
       !String(extra.tag || '').includes('bloomora-test')

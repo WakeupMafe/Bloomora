@@ -5,7 +5,7 @@ import {
   useMemo,
   useState,
 } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { defaultNewBlockDurationMin } from "@/data/dashboardMock";
 import { EmptyDayState } from "@/components/auth/EmptyDayState";
 import { DashboardCard } from "@/components/dashboard/DashboardCard";
@@ -163,6 +163,32 @@ export function AgendaCard({ className }: AgendaCardProps) {
     () => [...tasks].sort((a, b) => a.startMin - b.startMin),
     [tasks],
   );
+
+  // Notificación de tarea → /app?tarea=<id>: ir a hoy, llevar la tarea a la vista y resaltarla.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const focusTaskId = searchParams.get("tarea");
+  const [highlightTaskId, setHighlightTaskId] = useState<string | null>(null);
+  useEffect(() => {
+    if (!focusTaskId) return;
+    if (!isViewingToday) {
+      setCursorDate(startOfLocalDay(new Date()));
+      return;
+    }
+    if (isLoading) return;
+    const el = document.getElementById(`tarea-${focusTaskId}`);
+    if (el) {
+      el.scrollIntoView({ behavior: "smooth", block: "center" });
+      setHighlightTaskId(focusTaskId);
+    }
+    const next = new URLSearchParams(searchParams);
+    next.delete("tarea");
+    setSearchParams(next, { replace: true });
+  }, [focusTaskId, isViewingToday, isLoading, sortedTasks, searchParams, setSearchParams]);
+  useEffect(() => {
+    if (!highlightTaskId) return;
+    const id = window.setTimeout(() => setHighlightTaskId(null), 4000);
+    return () => window.clearTimeout(id);
+  }, [highlightTaskId]);
 
   const { blockEndPrompt, dismissBlockEndPrompt } = useAgendaBlockEndAlerts(
     dayKey,
@@ -631,7 +657,15 @@ export function AgendaCard({ className }: AgendaCardProps) {
           <div className="shrink-0 overflow-hidden rounded-xl border border-[color:var(--bloomora-border)]">
             <ul className="divide-y divide-bloomora-line/30">
               {sortedTasks.map((task) => (
-                <li key={task.id} className="flex flex-col">
+                <li
+                  key={task.id}
+                  id={`tarea-${task.id}`}
+                  className={cn(
+                    "flex scroll-mt-24 flex-col transition-colors duration-700",
+                    highlightTaskId === task.id &&
+                      "bg-[color:var(--bloomora-surface-2)]",
+                  )}
+                >
                   <AgendaTaskRow
                     title={task.title}
                     startLabel={formatMinutes12h(task.startMin)}

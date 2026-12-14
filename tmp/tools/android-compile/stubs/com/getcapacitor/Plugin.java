@@ -7,4 +7,8 @@ public class Plugin {
   public Context getContext() {
     return null;
   }
+
+  public void load() {}
+
+  protected void handleOnDestroy() {}
 }

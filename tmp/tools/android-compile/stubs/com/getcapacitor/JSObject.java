@@ -45,4 +45,20 @@ public class JSObject extends JSONObject {
     }
     return this;
   }
+
+  public Integer getInteger(String key) {
+    try {
+      return getInt(key);
+    } catch (Exception e) {
+      return null;
+    }
+  }
+
+  public String getString(String key) {
+    try {
+      return optString(key, null);
+    } catch (Exception e) {
+      return null;
+    }
+  }
 }

@@ -7,6 +7,14 @@ import {
   type PomodoroPhase,
   type PomodoroSettings,
 } from '@/features/pomodoro/pomodoroSettings'
+import { buildPomodoroPushItems } from '@/features/pomodoro/pomodoroPush'
+import { isBloomoraNativeApp } from '@/lib/nativePlatform'
+import {
+  cancelPushGroup,
+  enableBloomoraPush,
+  schedulePushGroup,
+} from '@/lib/push/bloomoraPush'
+import { addNativeNotificationListeners } from '@/lib/push/nativeNotifications'
 import {
   notifyPomodoroComplete,
   playPomodoroAlarm,
@@ -19,7 +27,46 @@ export type PomodoroStatus = 'idle' | 'running' | 'paused' | 'alarm'
 
 export type PomodoroTimerController = ReturnType<typeof usePomodoroTimer>
 
+const SESSION_KEY = 'bloomora:pomodoroSession'
+
+type PersistedSession = {
+  phase: PomodoroPhase
+  status: Exclude<PomodoroStatus, 'idle'>
+  endsAt: number | null
+  remainingMs: number
+  completedFocusSessions: number
+}
+
+function loadSession(): PersistedSession | null {
+  try {
+    const raw = localStorage.getItem(SESSION_KEY)
+    if (!raw) return null
+    return JSON.parse(raw) as PersistedSession
+  } catch {
+    return null
+  }
+}
+
+function saveSession(session: PersistedSession | null): void {
+  try {
+    if (!session) localStorage.removeItem(SESSION_KEY)
+    else localStorage.setItem(SESSION_KEY, JSON.stringify(session))
+  } catch {
+    /* ignore */
+  }
+}
+
+function schedulePhaseEnd(phase: PomodoroPhase, endsAt: number): void {
+  void enableBloomoraPush()
+  void schedulePushGroup('pomodoro', buildPomodoroPushItems(phase, endsAt))
+}
+
+function cancelPhaseEnd(): void {
+  void cancelPushGroup('pomodoro')
+}
+
 export function usePomodoroTimer() {
+  const restored = useRef(false)
   const [settings, setSettings] = useState<PomodoroSettings>(() =>
     loadPomodoroSettings(),
   )
@@ -37,6 +84,8 @@ export function usePomodoroTimer() {
   const endsAtRef = useRef(endsAt)
   const alarmFiredRef = useRef(false)
   const remainingMsRef = useRef(remainingMs)
+  const completedFocusSessionsRef = useRef(completedFocusSessions)
+  const ownedSessionRef = useRef(false)
 
   useLayoutEffect(() => {
     settingsRef.current = settings
@@ -44,7 +93,77 @@ export function usePomodoroTimer() {
     phaseRef.current = phase
     statusRef.current = status
     endsAtRef.current = endsAt
-  }, [settings, remainingMs, phase, status, endsAt])
+    completedFocusSessionsRef.current = completedFocusSessions
+  }, [settings, remainingMs, phase, status, endsAt, completedFocusSessions])
+
+  // Restaurar sesión (p. ej. tras matar la app) y rearmar el aviso nativo si sigue corriendo.
+  useEffect(() => {
+    if (restored.current) return
+    restored.current = true
+    const saved = loadSession()
+    if (!saved) return
+
+    setPhase(saved.phase)
+    setCompletedFocusSessions(saved.completedFocusSessions)
+
+    if (saved.status === 'running' && saved.endsAt != null) {
+      const left = saved.endsAt - Date.now()
+      if (left <= 0) {
+        ownedSessionRef.current = true
+        alarmFiredRef.current = true
+        setEndsAt(null)
+        setRemainingMs(0)
+        setStatus('alarm')
+        if (!isBloomoraNativeApp()) void playPomodoroAlarm()
+        return
+      }
+      ownedSessionRef.current = true
+      alarmFiredRef.current = false
+      setEndsAt(saved.endsAt)
+      setRemainingMs(left)
+      setStatus('running')
+      schedulePhaseEnd(saved.phase, saved.endsAt)
+      return
+    }
+
+    if (saved.status === 'paused') {
+      ownedSessionRef.current = true
+      setEndsAt(null)
+      setRemainingMs(Math.max(0, saved.remainingMs))
+      setStatus('paused')
+      return
+    }
+
+    if (saved.status === 'alarm') {
+      ownedSessionRef.current = true
+      alarmFiredRef.current = true
+      setEndsAt(null)
+      setRemainingMs(0)
+      setStatus('alarm')
+      void playPomodoroAlarm()
+    }
+  }, [])
+
+  // Persistir para sobrevivir a proceso matado / WebView reiniciado.
+  // Solo la instancia que inició/posee la sesión puede borrarla al volver a idle
+  // (evita que WorkspaceToolsHost idle pise la sesión de /app/pomodoro).
+  useEffect(() => {
+    if (status === 'idle') {
+      if (ownedSessionRef.current) {
+        ownedSessionRef.current = false
+        saveSession(null)
+      }
+      return
+    }
+    ownedSessionRef.current = true
+    saveSession({
+      phase,
+      status,
+      endsAt,
+      remainingMs,
+      completedFocusSessions,
+    })
+  }, [phase, status, endsAt, remainingMs, completedFocusSessions])
 
   const updateSettings = useCallback((patch: Partial<PomodoroSettings>) => {
     const next = { ...settingsRef.current, ...patch }
@@ -72,15 +191,24 @@ export function usePomodoroTimer() {
   const fireAlarm = useCallback(() => {
     if (alarmFiredRef.current) return
     alarmFiredRef.current = true
+    const native = isBloomoraNativeApp()
+    // En la APK el aviso de fin lo entrega Android (AlarmManager). Si el JS llega
+    // primero y lo cancela, se pierde la notificación: solo cancelar en web.
+    if (!native) cancelPhaseEnd()
     setStatus('alarm')
     setRemainingMs(0)
+    setEndsAt(null)
     const p = phaseRef.current
-    void playPomodoroAlarm()
+    // En la APK con la app en segundo plano suena la notificación del sistema.
+    if (!native || document.visibilityState === 'visible') void playPomodoroAlarm()
     notifyPomodoroComplete({
-      title: `${phaseLabel(p)} terminado`,
+      title:
+        p === 'focus'
+          ? '¡Bloque de trabajo terminado! 🍅'
+          : `${phaseLabel(p)} terminado`,
       body:
         p === 'focus'
-          ? '¡Buen trabajo! Toca la app para detener la alarma.'
+          ? 'Has completado tu sesión de concentración. ¡Es momento de descansar!'
           : 'Descanso listo. Toca la app para continuar.',
     })
   }, [])
@@ -125,8 +253,30 @@ export function usePomodoroTimer() {
     }
   }, [tick])
 
+  // Si la notificación nativa llega con la app viva (o al abrirla), entrar en alarma.
+  useEffect(() => {
+    if (!isBloomoraNativeApp()) return
+    return addNativeNotificationListeners({
+      onReceived: (extra) => {
+        if (extra?.kind !== 'pomodoro') return
+        if (
+          statusRef.current === 'running' ||
+          statusRef.current === 'paused' ||
+          statusRef.current === 'idle'
+        ) {
+          fireAlarm()
+        }
+      },
+      onAction: (extra) => {
+        if (extra?.kind !== 'pomodoro') return
+        if (statusRef.current !== 'alarm') fireAlarm()
+      },
+    })
+  }, [fireAlarm])
+
   const start = useCallback(async () => {
     unlockPomodoroAlarm()
+    void enableBloomoraPush()
     await requestPomodoroNotificationPermission()
 
     const s = settingsRef.current
@@ -140,13 +290,16 @@ export function usePomodoroTimer() {
 
     alarmFiredRef.current = false
     stopPomodoroAlarm()
-    setEndsAt(Date.now() + duration)
+    const nextEndsAt = Date.now() + duration
+    setEndsAt(nextEndsAt)
     setRemainingMs(duration)
     setStatus('running')
+    schedulePhaseEnd(p, nextEndsAt)
   }, [])
 
   const pause = useCallback(() => {
     if (statusRef.current !== 'running' || endsAtRef.current == null) return
+    cancelPhaseEnd()
     const left = Math.max(0, endsAtRef.current - Date.now())
     setRemainingMs(left)
     setEndsAt(null)
@@ -154,6 +307,7 @@ export function usePomodoroTimer() {
   }, [])
 
   const reset = useCallback(() => {
+    cancelPhaseEnd()
     stopPomodoroAlarm()
     alarmFiredRef.current = false
     setEndsAt(null)
@@ -162,6 +316,7 @@ export function usePomodoroTimer() {
   }, [syncRemainingFromPhase])
 
   const stopAlarm = useCallback(() => {
+    cancelPhaseEnd()
     stopPomodoroAlarm()
     alarmFiredRef.current = false
     setStatus('idle')
@@ -172,7 +327,7 @@ export function usePomodoroTimer() {
     let nextPhase: PomodoroPhase = 'focus'
 
     if (p === 'focus') {
-      const sessions = completedFocusSessions + 1
+      const sessions = completedFocusSessionsRef.current + 1
       setCompletedFocusSessions(sessions)
       nextPhase =
         sessions > 0 && sessions % s.longBreakEvery === 0
@@ -181,30 +336,35 @@ export function usePomodoroTimer() {
       if (s.autoStartBreaks) {
         setPhase(nextPhase)
         const dur = phaseDurationMs(nextPhase, s)
+        const nextEndsAt = Date.now() + dur
         setRemainingMs(dur)
         alarmFiredRef.current = false
-        setEndsAt(Date.now() + dur)
+        setEndsAt(nextEndsAt)
         setStatus('running')
+        schedulePhaseEnd(nextPhase, nextEndsAt)
         return
       }
     } else if (s.autoStartFocus) {
       nextPhase = 'focus'
       setPhase(nextPhase)
       const dur = phaseDurationMs('focus', s)
+      const nextEndsAt = Date.now() + dur
       setRemainingMs(dur)
       alarmFiredRef.current = false
-      setEndsAt(Date.now() + dur)
+      setEndsAt(nextEndsAt)
       setStatus('running')
+      schedulePhaseEnd(nextPhase, nextEndsAt)
       return
     }
 
     setPhase(nextPhase)
     syncRemainingFromPhase(nextPhase, s)
-  }, [completedFocusSessions, syncRemainingFromPhase])
+  }, [syncRemainingFromPhase])
 
   const selectPhase = useCallback(
     (p: PomodoroPhase) => {
       if (statusRef.current === 'running' || statusRef.current === 'alarm') return
+      cancelPhaseEnd()
       stopPomodoroAlarm()
       alarmFiredRef.current = false
       setPhase(p)
@@ -216,6 +376,7 @@ export function usePomodoroTimer() {
   )
 
   const skipToNext = useCallback(() => {
+    cancelPhaseEnd()
     stopPomodoroAlarm()
     alarmFiredRef.current = false
     setEndsAt(null)
@@ -224,7 +385,7 @@ export function usePomodoroTimer() {
     const s = settingsRef.current
     let next: PomodoroPhase = 'focus'
     if (phaseRef.current === 'focus') {
-      const sessions = completedFocusSessions + 1
+      const sessions = completedFocusSessionsRef.current + 1
       setCompletedFocusSessions(sessions)
       next =
         sessions > 0 && sessions % s.longBreakEvery === 0
@@ -233,7 +394,7 @@ export function usePomodoroTimer() {
     }
     setPhase(next)
     syncRemainingFromPhase(next, s)
-  }, [completedFocusSessions, syncRemainingFromPhase])
+  }, [syncRemainingFromPhase])
 
   const totalMs = phaseDurationMs(phase, settings)
   const progress =

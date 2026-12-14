@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
+import { isAuthRetryableFetchError } from '@supabase/supabase-js'
 import { useNavigate } from 'react-router-dom'
 import { useBloomoraToast } from '@/contexts/BloomoraToastContext'
 import { useUserPhone } from '@/contexts/UserPhoneContext'
@@ -24,14 +25,44 @@ export function RequirePhone({ children }: { children: ReactNode }) {
       return
     }
     let active = true
-    void sb.auth.getSession().then(({ data }) => {
-      if (active) setAuthState(data.session ? 'in' : 'out')
-    })
-    const { data: sub } = sb.auth.onAuthStateChange((_event, session) => {
-      if (active) setAuthState(session ? 'in' : 'out')
+    let retryId: number | undefined
+    const check = async () => {
+      window.clearTimeout(retryId)
+      const { data, error } = await sb.auth.getSession()
+      if (!active) return
+      if (data.session) {
+        setAuthState('in')
+        return
+      }
+      if (error && (isAuthRetryableFetchError(error) || !navigator.onLine)) {
+        // Falla de red al renovar el token: NO es cierre de sesión. Se conserva y se reintenta.
+        setAuthState((prev) => (prev === 'loading' ? 'in' : prev))
+        retryId = window.setTimeout(() => void check(), 15000)
+        return
+      }
+      setAuthState('out')
+    }
+    void check()
+    const onWake = () => {
+      if (document.visibilityState !== 'visible') return
+      void sb.auth.startAutoRefresh()
+      void check()
+    }
+    const onOnline = () => {
+      void check()
+    }
+    document.addEventListener('visibilitychange', onWake)
+    window.addEventListener('online', onOnline)
+    const { data: sub } = sb.auth.onAuthStateChange((event, session) => {
+      if (!active) return
+      if (session) setAuthState('in')
+      else if (event === 'SIGNED_OUT') setAuthState('out')
     })
     return () => {
       active = false
+      window.clearTimeout(retryId)
+      document.removeEventListener('visibilitychange', onWake)
+      window.removeEventListener('online', onOnline)
       sub.subscription.unsubscribe()
     }
   }, [])

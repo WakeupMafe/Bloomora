@@ -1,6 +1,58 @@
 let currentUtterance: SpeechSynthesisUtterance | null = null
 let retryTimer: ReturnType<typeof setTimeout> | null = null
 let audioEl: HTMLAudioElement | null = null
+let speakToken = 0
+
+type NativeCapacitor = {
+  isNativePlatform?: () => boolean
+  nativePromise?: (
+    plugin: string,
+    method: string,
+    options?: Record<string, unknown>,
+  ) => Promise<unknown>
+}
+
+/** Capacitor global (solo existe dentro de la app Android nativa). */
+function nativeCapacitor(): NativeCapacitor | null {
+  if (typeof window === 'undefined') return null
+  const cap = (window as unknown as { Capacitor?: NativeCapacitor }).Capacitor
+  if (!cap || typeof cap.nativePromise !== 'function') return null
+  if (typeof cap.isNativePlatform === 'function' && !cap.isNativePlatform()) {
+    return null
+  }
+  return cap
+}
+
+/** Voz nativa de Android (plugin BloomoraTts). false si no pudo sonar. */
+function speakNative(text: string): Promise<boolean> {
+  const cap = nativeCapacitor()
+  if (!cap) return Promise.resolve(false)
+  return new Promise<boolean>((resolve) => {
+    let settled = false
+    const timer = setTimeout(() => {
+      void cap.nativePromise?.('BloomoraTts', 'stop', {})?.catch(() => undefined)
+      finish(false)
+    }, 2500)
+    function finish(ok: boolean) {
+      if (settled) return
+      settled = true
+      clearTimeout(timer)
+      resolve(ok)
+    }
+    try {
+      cap.nativePromise!('BloomoraTts', 'speak', {
+        text: text.slice(0, 400),
+        lang: 'en-US',
+        rate: 0.95,
+      }).then(
+        () => finish(true),
+        () => finish(false),
+      )
+    } catch {
+      finish(false)
+    }
+  })
+}
 
 function pickEnglishVoice(
   voices: SpeechSynthesisVoice[],
@@ -29,43 +81,7 @@ if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
   })
 }
 
-type NativeCapacitor = {
-  isNativePlatform?: () => boolean
-  nativePromise?: (
-    plugin: string,
-    method: string,
-    options?: Record<string, unknown>,
-  ) => Promise<unknown>
-}
-
-/** Capacitor global (solo existe dentro de la app Android nativa). */
-function nativeCapacitor(): NativeCapacitor | null {
-  if (typeof window === 'undefined') return null
-  const cap = (window as unknown as { Capacitor?: NativeCapacitor }).Capacitor
-  if (!cap || typeof cap.nativePromise !== 'function') return null
-  if (typeof cap.isNativePlatform === 'function' && !cap.isNativePlatform()) {
-    return null
-  }
-  return cap
-}
-
-/** Voz nativa de Android (plugin BloomoraTts). Devuelve false si no pudo sonar. */
-function speakNative(text: string): Promise<boolean> {
-  const cap = nativeCapacitor()
-  if (!cap?.nativePromise) return Promise.resolve(false)
-  return cap
-    .nativePromise('BloomoraTts', 'speak', {
-      text,
-      lang: 'en-US',
-      rate: 0.95,
-    })
-    .then(
-      () => true,
-      () => false,
-    )
-}
-
-/** TTS por audio (funciona en WebView Android aunque speechSynthesis falle). */
+/** TTS por audio (respaldo si speechSynthesis no suena). */
 function speakViaAudio(text: string): Promise<boolean> {
   if (typeof window === 'undefined') return Promise.resolve(false)
   try {
@@ -88,52 +104,68 @@ function speakViaAudio(text: string): Promise<boolean> {
   }
 }
 
-function startUtterance(text: string): void {
-  const synth = window.speechSynthesis
-  const utterance = new SpeechSynthesisUtterance(text)
-  utterance.lang = 'en-US'
-  utterance.rate = 0.95
-  utterance.volume = 1
-  const voice = pickEnglishVoice(loadVoices())
-  if (voice) utterance.voice = voice
-  utterance.onend = () => {
-    if (currentUtterance === utterance) currentUtterance = null
-  }
-  utterance.onerror = () => {
-    if (currentUtterance === utterance) currentUtterance = null
-  }
-  currentUtterance = utterance
-  synth.speak(utterance)
-  if (synth.paused) synth.resume()
-}
-
-function waitForVoices(ms = 800): Promise<SpeechSynthesisVoice[]> {
-  const existing = loadVoices()
-  if (existing.length > 0) return Promise.resolve(existing)
+/** speechSynthesis inmediato; true solo si la voz realmente empezó (onstart). */
+function speakViaSynth(text: string): Promise<boolean> {
   if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
-    return Promise.resolve([])
+    return Promise.resolve(false)
   }
-  return new Promise((resolve) => {
-    const done = () => {
-      window.speechSynthesis.removeEventListener('voiceschanged', onChange)
-      resolve(loadVoices())
+  return new Promise<boolean>((resolve) => {
+    let settled = false
+    const finish = (ok: boolean) => {
+      if (settled) return
+      settled = true
+      if (retryTimer != null) {
+        clearTimeout(retryTimer)
+        retryTimer = null
+      }
+      resolve(ok)
     }
-    const onChange = () => done()
-    window.speechSynthesis.addEventListener('voiceschanged', onChange)
-    window.setTimeout(done, ms)
+    try {
+      const synth = window.speechSynthesis
+      synth.cancel()
+      const utterance = new SpeechSynthesisUtterance(text)
+      utterance.lang = 'en-US'
+      utterance.rate = 0.95
+      utterance.volume = 1
+      const voice = pickEnglishVoice(loadVoices())
+      if (voice) utterance.voice = voice
+      utterance.onstart = () => finish(true)
+      utterance.onend = () => {
+        if (currentUtterance === utterance) currentUtterance = null
+        finish(true)
+      }
+      utterance.onerror = (event) => {
+        if (currentUtterance === utterance) currentUtterance = null
+        const err = (event as SpeechSynthesisErrorEvent).error
+        finish(err === 'canceled' || err === 'interrupted')
+      }
+      currentUtterance = utterance
+      synth.speak(utterance)
+      if (synth.paused) synth.resume()
+      retryTimer = setTimeout(() => {
+        retryTimer = null
+        if (!settled) {
+          try {
+            synth.cancel()
+          } catch {
+            /* ignore */
+          }
+        }
+        finish(false)
+      }, 1500)
+    } catch {
+      finish(false)
+    }
   })
 }
 
 /** Detiene cualquier pronunciación en curso (nativa, audio o web). */
 export function stopSpeaking(): void {
   if (typeof window === 'undefined') return
+  speakToken += 1
   if (retryTimer != null) {
     clearTimeout(retryTimer)
     retryTimer = null
-  }
-  const cap = nativeCapacitor()
-  if (cap?.nativePromise) {
-    void cap.nativePromise('BloomoraTts', 'stop', {}).catch(() => undefined)
   }
   if (audioEl) {
     try {
@@ -143,6 +175,10 @@ export function stopSpeaking(): void {
       /* ignore */
     }
     audioEl = null
+  }
+  const cap = nativeCapacitor()
+  if (cap?.nativePromise) {
+    void cap.nativePromise('BloomoraTts', 'stop', {}).catch(() => undefined)
   }
   if ('speechSynthesis' in window) window.speechSynthesis.cancel()
 }
@@ -154,43 +190,22 @@ export function shouldAutoSpeak(text: string): boolean {
   return !/[áéíóúñ¿¡]/i.test(t)
 }
 
-async function speakWebReliable(trimmed: string): Promise<void> {
-  if (typeof window === 'undefined') return
-
-  // 1) Intentar speechSynthesis con voces listas.
-  if ('speechSynthesis' in window) {
-    await waitForVoices()
-    const synth = window.speechSynthesis
-    if (retryTimer != null) {
-      clearTimeout(retryTimer)
-      retryTimer = null
-    }
-    synth.cancel()
-    await new Promise((r) => setTimeout(r, 60))
-    startUtterance(trimmed)
-
-    const ok = await new Promise<boolean>((resolve) => {
-      retryTimer = setTimeout(() => {
-        retryTimer = null
-        resolve(synth.speaking || synth.pending)
-      }, 280)
-    })
-    if (ok) return
-  }
-
-  // 2) Fallback audio TTS (APK WebView suele necesitar esto).
-  await speakViaAudio(trimmed)
-}
-
-/** Pronuncia `text` en inglés. Seguro de llamar desde un click del usuario. */
+/** Pronuncia `text` en inglés. Nativo primero en la APK; en web, igual que C16. */
 export function speakEnglishWord(text: string): void {
   const trimmed = text.trim()
   if (!trimmed) return
+  speakToken += 1
+  const token = speakToken
+  const speakWeb = () => {
+    void speakViaSynth(trimmed).then((ok) => {
+      if (!ok && token === speakToken) void speakViaAudio(trimmed)
+    })
+  }
   if (nativeCapacitor()) {
     void speakNative(trimmed).then((ok) => {
-      if (!ok) void speakWebReliable(trimmed)
+      if (!ok && token === speakToken) speakWeb()
     })
     return
   }
-  void speakWebReliable(trimmed)
+  speakWeb()
 }

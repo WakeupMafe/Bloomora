@@ -42,6 +42,10 @@ public class PluginCall {
     return null;
   }
 
+  public JSObject getData() {
+    return new JSObject();
+  }
+
   public void resolve() {}
 
   public void resolve(JSObject data) {}

@@ -89,6 +89,9 @@ const ID_BASE: Record<NativePushGroup | 'test', number> = {
 }
 const ID_SPAN = 999_999
 const MAX_ITEMS = 150
+/** Id fijo del aviso de fin de Pomodoro (fuera del rango de LocalNotifications). */
+const POMODORO_ALARM_ID = ID_BASE.pomodoro + ID_SPAN
+
 
 const queues = new Map<string, Promise<void>>()
 let readyPromise: Promise<boolean> | null = null
@@ -99,7 +102,7 @@ let cachedAlarmPlugin: BloomoraAlarmPlugin | null | undefined
 const NATIVE_ALARM_GROUPS = new Set<NativePushGroup | 'test'>([
   'goals-alarm',
   'rutinas',
-  'agenda',
+  'pomodoro',
   'test',
 ])
 
@@ -118,6 +121,21 @@ type BloomoraAlarmPlugin = {
   canScheduleExact?: () => Promise<{ value: boolean }>
   openExactAlarmSettings?: () => Promise<void>
   openFullScreenIntentSettings?: () => Promise<void>
+  /** Foreground service + end alarm (sobrevive swipe/force-kill en OEM agresivos). */
+  armTimer?: (opts: {
+    id: number
+    at: number
+    title: string
+    body: string
+    endTitle: string
+    endBody: string
+    kind?: string
+    url?: string
+  }) => Promise<{ armed?: boolean }>
+  disarmTimer?: (opts: { id?: number; ids?: number[] }) => Promise<void>
+  isIgnoringBatteryOptimizations?: () => Promise<{ value: boolean }>
+  requestIgnoreBatteryOptimizations?: () => Promise<void>
+  openAppSettings?: () => Promise<void>
 }
 
 type CapacitorBridge = {
@@ -269,6 +287,23 @@ function getAlarmPlugin(): BloomoraAlarmPlugin | null {
           'BloomoraAlarm',
           'openFullScreenIntentSettings',
         ) as Promise<void>,
+      armTimer: (opts) =>
+        cap.nativePromise!('BloomoraAlarm', 'armTimer', opts as never) as Promise<{
+          armed?: boolean
+        }>,
+      disarmTimer: (opts) =>
+        cap.nativePromise!('BloomoraAlarm', 'disarmTimer', opts as never) as Promise<void>,
+      isIgnoringBatteryOptimizations: () =>
+        cap.nativePromise!('BloomoraAlarm', 'isIgnoringBatteryOptimizations') as Promise<{
+          value: boolean
+        }>,
+      requestIgnoreBatteryOptimizations: () =>
+        cap.nativePromise!(
+          'BloomoraAlarm',
+          'requestIgnoreBatteryOptimizations',
+        ) as Promise<void>,
+      openAppSettings: () =>
+        cap.nativePromise!('BloomoraAlarm', 'openAppSettings') as Promise<void>,
     }
     return cachedAlarmPlugin
   }
@@ -299,6 +334,30 @@ async function scheduleDeskClockAlarms(
   } catch {
     /* opcional */
   }
+
+  // Pomodoro: servicio en primer plano + alarma final (anti force-stop Infinix/XOS).
+  if (group === 'pomodoro' && typeof alarm.armTimer === 'function') {
+    const item = items[0]
+    if (!item) return
+    try {
+      await alarm.disarmTimer?.({ ids: items.map((i) => i.id) })
+      await alarm.armTimer({
+        id: item.id,
+        at: item.at,
+        title: 'Pomodoro en curso',
+        body: 'Bloomora sigue contando aunque cierres la app',
+        endTitle: item.title.slice(0, 120),
+        endBody: item.body.slice(0, 240),
+        kind: 'pomodoro',
+        url: item.url ?? '/app/pomodoro',
+      })
+      console.info(`[bloomora-native] TimerService armado (${group}) id=${item.id}`)
+      return
+    } catch (err) {
+      console.warn('[bloomora-native] armTimer falló; fallback AlarmManager', err)
+    }
+  }
+
   try {
     const result = await alarm.schedule({
       alarms: items.map((item) => ({
@@ -318,11 +377,19 @@ async function scheduleDeskClockAlarms(
   }
 }
 
-async function cancelDeskClockAlarms(ids: number[]): Promise<void> {
-  if (!ids.length) return
+async function cancelDeskClockAlarms(
+  ids: number[],
+  opts?: { stopTimerService?: boolean },
+): Promise<void> {
   const alarm = getAlarmPlugin()
   if (!alarm) return
   try {
+    // Solo Pomodoro usa el FGS; no detenerlo al reprogramar agenda/metas.
+    if (opts?.stopTimerService && typeof alarm.disarmTimer === 'function') {
+      await alarm.disarmTimer({ ids })
+      return
+    }
+    if (!ids.length) return
     await alarm.cancel({ ids })
   } catch (err) {
     console.warn('[bloomora-native] AlarmManager cancel falló', err)
@@ -445,8 +512,54 @@ export async function openFullScreenIntentSettings(): Promise<void> {
   }
 }
 
+/** Permisos que hacen llegar los avisos con la app cerrada (true = OK o no aplica). */
+export async function getNativeAlarmHealth(): Promise<{
+  exact: boolean
+  battery: boolean
+}> {
+  const alarm = getAlarmPlugin()
+  let exact = true
+  let battery = true
+  try {
+    const r = await alarm?.canScheduleExact?.()
+    if (r && r.value === false) exact = false
+  } catch {
+    /* opcional */
+  }
+  try {
+    const r = await alarm?.isIgnoringBatteryOptimizations?.()
+    if (r && r.value === false) battery = false
+  } catch {
+    /* APK anterior sin el método */
+  }
+  return { exact, battery }
+}
+
+/** Pide a Android quitar la optimización de batería para Bloomora. */
+export async function openBatteryOptimizationSettings(): Promise<void> {
+  if (!isBloomoraNativeApp()) return
+  try {
+    await getAlarmPlugin()?.requestIgnoreBatteryOptimizations?.()
+  } catch {
+    /* el usuario puede cancelar */
+  }
+}
+
+/** Abre la ficha de Bloomora en Ajustes (inicio automático, batería, notificaciones). */
+export async function openNativeAppSettings(): Promise<void> {
+  if (!isBloomoraNativeApp()) return
+  try {
+    await getAlarmPlugin()?.openAppSettings?.()
+  } catch {
+    /* el usuario puede cancelar */
+  }
+}
+
 function channelForGroup(group: NativePushGroup | 'test'): string {
-  return group === 'goals-alarm' || group === 'rutinas' || group === 'test'
+  return group === 'goals-alarm' ||
+    group === 'rutinas' ||
+    group === 'pomodoro' ||
+    group === 'test'
     ? CHANNEL_ALARMS
     : CHANNEL_ALERTS
 }
@@ -539,9 +652,22 @@ export function scheduleNativeGroup(
       .sort((a, b) => a.sendAt - b.sendAt)
       .slice(0, MAX_ITEMS)
 
-    // Importante: si no hay nada que programar, NO cancelar lo existente
-    // (evita borrar alarmas en una carrera de carga con lista vacía).
-    if (upcoming.length === 0) return
+    // Lista vacía: en agenda (ya cargada) significa "no quedan tareas" → cancelar sus avisos.
+    // Los demás grupos conservan lo existente (evita borrar alarmas en una carrera de carga).
+    if (upcoming.length === 0) {
+      if (group === 'agenda') {
+        try {
+          const staleIds = await pendingIdsForGroup(plugin, group)
+          if (staleIds.length) {
+            await plugin.cancel({ notifications: staleIds.map((id) => ({ id })) })
+            await cancelDeskClockAlarms(staleIds)
+          }
+        } catch (err) {
+          console.warn('[bloomora-native] cancel agenda vacía', err)
+        }
+      }
+      return
+    }
 
     if (!(await ensureNativeNotificationsReady())) {
       console.warn('[bloomora-native] schedule: sin permiso de notificaciones')
@@ -552,10 +678,29 @@ export function scheduleNativeGroup(
       const oldIds = await pendingIdsForGroup(plugin, group)
       if (oldIds.length) {
         await plugin.cancel({ notifications: oldIds.map((id) => ({ id })) })
-        await cancelDeskClockAlarms(oldIds)
+        await cancelDeskClockAlarms(oldIds, {
+          stopTimerService: group === 'pomodoro',
+        })
+      } else if (group === 'pomodoro') {
+        await cancelDeskClockAlarms([], { stopTimerService: true })
       }
     } catch (err) {
       console.warn('[bloomora-native] cancel previos', err)
+    }
+
+    // Pomodoro: UN solo aviso nativo (setAlarmClock + servicio del temporizador), id fijo.
+    if (group === 'pomodoro') {
+      const first = upcoming[0]!
+      await scheduleDeskClockAlarms('pomodoro', [
+        {
+          id: POMODORO_ALARM_ID,
+          title: first.title,
+          body: first.body,
+          at: first.sendAt,
+          url: first.url ?? '/app/pomodoro',
+        },
+      ])
+      return
     }
 
     const base = ID_BASE[group]
@@ -590,9 +735,81 @@ export function cancelNativeGroup(group: NativePushGroup): Promise<void> {
     const ids = await pendingIdsForGroup(plugin, group)
     if (ids.length) {
       await plugin.cancel({ notifications: ids.map((id) => ({ id })) })
-      await cancelDeskClockAlarms(ids)
+    }
+    await cancelDeskClockAlarms(
+      group === 'pomodoro' ? [...ids, POMODORO_ALARM_ID] : ids,
+      { stopTimerService: group === 'pomodoro' },
+    )
+  })
+}
+
+/** C18 · Tabata nativo (servicio en primer plano): avisos, voz y notificación fija. */
+export type NativeTabataEvent = {
+  at: number
+  title?: string
+  body?: string
+  speak?: string
+  block?: string
+  blockEndsAt?: number
+}
+
+let tabataChain: Promise<unknown> = Promise.resolve()
+
+export function isNativeTabataAvailable(): boolean {
+  return isBloomoraNativeApp() && typeof getCapacitor()?.nativePromise === 'function'
+}
+
+export function armNativeTabata(
+  events: NativeTabataEvent[],
+  name: string,
+  muted: boolean,
+): Promise<boolean> {
+  if (!isNativeTabataAvailable() || events.length === 0) return Promise.resolve(false)
+  const run = tabataChain.then(async () => {
+    try {
+      await ensureNativeNotificationsReady()
+      await getCapacitor()!.nativePromise!('BloomoraAlarm', 'armTabata', {
+        events,
+        name,
+        muted,
+      })
+      return true
+    } catch (err) {
+      console.warn('[bloomora-native] armTabata falló', err)
+      return false
     }
   })
+  tabataChain = run.catch(() => undefined)
+  return run
+}
+
+export function disarmNativeTabata(): void {
+  if (!isNativeTabataAvailable()) return
+  tabataChain = tabataChain
+    .then(() => getCapacitor()!.nativePromise!('BloomoraAlarm', 'disarmTabata', {}))
+    .catch(() => undefined)
+}
+
+export function setNativeTabataMuted(muted: boolean): void {
+  if (!isNativeTabataAvailable()) return
+  tabataChain = tabataChain
+    .then(() => getCapacitor()!.nativePromise!('BloomoraAlarm', 'setTabataMuted', { muted }))
+    .catch(() => undefined)
+}
+
+/** Hora (ms) en que se tocó "Terminar" en la notificación, o null. La borra al leerla. */
+export async function consumeNativeTabataStop(): Promise<number | null> {
+  if (!isNativeTabataAvailable()) return null
+  try {
+    const res = (await getCapacitor()!.nativePromise!(
+      'BloomoraAlarm',
+      'consumeTabataStop',
+      {},
+    )) as { stoppedAt?: number } | null
+    return res?.stoppedAt && res.stoppedAt > 0 ? res.stoppedAt : null
+  } catch {
+    return null
+  }
 }
 
 /** Programa un aviso de prueba en N segundos (canal alarmas + AlarmManager). */

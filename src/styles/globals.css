@@ -190,6 +190,33 @@
     transform: rotateY(180deg);
   }
 
+  /* C17 · botón altavoz flashcards: feedback al presionar y estado "hablando" */
+  .bloomora-speaker-btn {
+    position: relative;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: transform 0.15s ease, background-color 0.2s ease, box-shadow 0.2s ease;
+  }
+
+  .bloomora-speaker-btn:active {
+    transform: scale(0.9);
+    background-color: var(--bloomora-surface-3);
+  }
+
+  .bloomora-speaker-btn--speaking {
+    background-color: var(--bloomora-surface-3);
+    animation: bloomora-speaker-halo 1.2s ease-out;
+  }
+
+  @keyframes bloomora-speaker-halo {
+    0% {
+      box-shadow: 0 0 0 0 color-mix(in srgb, var(--bloomora-accent) 45%, transparent);
+    }
+    100% {
+      box-shadow: 0 0 0 clamp(8px, 2.4vw, 12px) color-mix(in srgb, var(--bloomora-accent) 0%, transparent);
+    }
+  }
+
   .flashcard-deck-face {
     backface-visibility: hidden;
     -webkit-backface-visibility: hidden;

@@ -93,14 +93,7 @@ public final class BloomoraAlarmScheduler {
 
   private static PendingIntent showPendingIntent(
       Context context, int id, String title, String body, String url, String kind) {
-    Intent intent = new Intent(context, BloomoraAlarmActivity.class);
-    intent.setAction("show_next_alarm");
-    intent.putExtra(BloomoraAlarmActivity.EXTRA_ALARM_ID, id);
-    intent.putExtra(BloomoraAlarmActivity.EXTRA_TITLE, title);
-    intent.putExtra(BloomoraAlarmActivity.EXTRA_BODY, body);
-    if (url != null) intent.putExtra(BloomoraAlarmActivity.EXTRA_URL, url);
-    if (kind != null) intent.putExtra(BloomoraAlarmActivity.EXTRA_KIND, kind);
-    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+    Intent intent = BloomoraAlarmReceiver.openAppIntent(context, url);
     int flags = PendingIntent.FLAG_UPDATE_CURRENT;
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
       flags |= PendingIntent.FLAG_IMMUTABLE;

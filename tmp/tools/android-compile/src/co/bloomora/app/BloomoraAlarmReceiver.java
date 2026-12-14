@@ -36,6 +36,13 @@ public class BloomoraAlarmReceiver extends BroadcastReceiver {
     wakeCpu(context);
     ensureChannel(context);
     postAlarmNotification(context, id, title, body, url, kind);
+    // End the ongoing Pomodoro foreground service once the alarm fires.
+    if (kind == null || "pomodoro".equals(kind) || "tabata".equals(kind) || "test".equals(kind)) {
+      try {
+        BloomoraTimerService.stop(context);
+      } catch (Exception ignored) {
+      }
+    }
   }
 
   private static void wakeCpu(Context context) {
@@ -81,6 +88,11 @@ public class BloomoraAlarmReceiver extends BroadcastReceiver {
     NotificationManager nm =
         (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
     if (nm == null) return;
+
+    if ("pomodoro".equals(kind) || "tabata".equals(kind)) {
+      postTimerEndNotification(context, nm, id, title, body, url);
+      return;
+    }
 
     Intent fullScreen = new Intent(context, BloomoraAlarmActivity.class);
     fullScreen.setAction("fullscreen_activity");
@@ -143,5 +155,62 @@ public class BloomoraAlarmReceiver extends BroadcastReceiver {
       context.startActivity(fullScreen);
     } catch (Exception ignored) {
     }
+  }
+
+  /**
+   * Intent explícito a MainActivity con deep link bloomora://open/<ruta>.
+   * @capacitor/app lo entrega a JS como "appUrlOpen" (también en arranque en frío).
+   */
+  static Intent openAppIntent(Context context, String url) {
+    String path = url == null ? "" : url.trim();
+    if (path.isEmpty()) path = "/app";
+    if (!path.startsWith("/")) path = "/" + path;
+    Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse("bloomora://open" + path));
+    intent.setClassName(context, "co.bloomora.app.MainActivity");
+    intent.addFlags(
+        Intent.FLAG_ACTIVITY_NEW_TASK
+            | Intent.FLAG_ACTIVITY_CLEAR_TOP
+            | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+    return intent;
+  }
+
+  /** Fin de Pomodoro/Tabata: notificación heads-up con sonido, sin pantalla completa. */
+  private static void postTimerEndNotification(
+      Context context, NotificationManager nm, int id, String title, String body, String url) {
+    int flags = PendingIntent.FLAG_UPDATE_CURRENT;
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+      flags |= PendingIntent.FLAG_IMMUTABLE;
+    }
+    String target = (url == null || url.trim().isEmpty()) ? "/app/pomodoro" : url;
+    PendingIntent contentPi =
+        PendingIntent.getActivity(
+            context, id + 1_200_000_000, openAppIntent(context, target), flags);
+
+    int icon = context.getApplicationInfo().icon;
+    if (icon == 0) icon = android.R.drawable.ic_lock_idle_alarm;
+
+    Notification.Builder builder;
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+      builder = new Notification.Builder(context, CHANNEL_ID);
+    } else {
+      builder = new Notification.Builder(context);
+    }
+    builder
+        .setSmallIcon(icon)
+        .setContentTitle(title)
+        .setContentText(body)
+        .setStyle(new Notification.BigTextStyle().bigText(body))
+        .setCategory(Notification.CATEGORY_ALARM)
+        .setPriority(Notification.PRIORITY_MAX)
+        .setVisibility(Notification.VISIBILITY_PUBLIC)
+        .setAutoCancel(true)
+        .setOngoing(false)
+        .setShowWhen(true)
+        .setWhen(System.currentTimeMillis())
+        .setContentIntent(contentPi);
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+      builder.setColor(0xFFC2417A);
+    }
+    nm.notify(id, builder.build());
   }
 }

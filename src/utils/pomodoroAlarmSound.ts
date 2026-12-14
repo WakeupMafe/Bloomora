@@ -1,4 +1,5 @@
 import alarmSrc from '@/assets/soundalarmcute.mp3'
+import { isBloomoraNativeApp } from '@/lib/nativePlatform'
 
 let alarmAudio: HTMLAudioElement | null = null
 let unlockRegistered = false
@@ -97,6 +98,8 @@ export function isPomodoroAlarmPlaying(): boolean {
 export async function requestPomodoroNotificationPermission(): Promise<
   NotificationPermission | 'unsupported'
 > {
+  // En APK el permiso real lo pide Capacitor LocalNotifications / enableBloomoraPush.
+  if (isBloomoraNativeApp()) return 'granted'
   if (typeof Notification === 'undefined') return 'unsupported'
   if (Notification.permission === 'granted') return 'granted'
   if (Notification.permission === 'denied') return 'denied'
@@ -111,6 +114,8 @@ export function notifyPomodoroComplete(options: {
   title: string
   body: string
 }): void {
+  // En nativo el aviso de bandeja lo dispara AlarmManager / LocalNotifications.
+  if (isBloomoraNativeApp()) return
   if (typeof Notification === 'undefined') return
   if (Notification.permission !== 'granted') return
   try {

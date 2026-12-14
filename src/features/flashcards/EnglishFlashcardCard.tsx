@@ -1,4 +1,4 @@
-import { memo, useCallback } from "react";
+import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { FlashcardImageFrame } from "@/features/flashcards/FlashcardImageFrame";
 import {
   isGrammarCategory,
@@ -61,8 +61,20 @@ export const EnglishFlashcardCard = memo(function EnglishFlashcardCard({
   const quickPending =
     isQuickFlashcardDraft(card) && !isQuickFlashcardComplete(card);
 
+  const [speaking, setSpeaking] = useState(false);
+  const speakingTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(
+    () => () => {
+      if (speakingTimer.current) clearTimeout(speakingTimer.current);
+    },
+    [],
+  );
+
   const speak = useCallback(() => {
     speakEnglishWord(primaryEnglishDisplay(card.englishWord, card.category));
+    setSpeaking(true);
+    if (speakingTimer.current) clearTimeout(speakingTimer.current);
+    speakingTimer.current = setTimeout(() => setSpeaking(false), 1200);
   }, [card.category, card.englishWord]);
 
   const exampleBlock = card.exampleEnglish || card.exampleSpanish;
@@ -141,10 +153,12 @@ export const EnglishFlashcardCard = memo(function EnglishFlashcardCard({
               speak();
             }}
             className={cn(
-              "inline-flex size-8 items-center justify-center rounded-full transition",
+              "bloomora-speaker-btn inline-flex size-[37px] items-center justify-center rounded-full",
               theme.speakerClass,
+              speaking && "bloomora-speaker-btn--speaking",
             )}
             aria-label="Escuchar pronunciación"
+            aria-pressed={speaking}
           >
             <SpeakerIcon />
           </button>

@@ -23,7 +23,7 @@ import {
   toDateKeyLocal,
 } from '@/utils/agendaTime'
 
-/** Convierte las tareas de un día en avisos push: inicio −2 min y fin de bloque. */
+/** Convierte las tareas de un día en avisos push: inicio −1 min y fin de bloque. */
 function buildAgendaPushItems(dayKey: string, tasks: AgendaTask[]): PushItem[] {
   const [y, m, d] = dayKey.split('-').map(Number)
   const midnight = new Date(y, m - 1, d).getTime()
@@ -31,18 +31,18 @@ function buildAgendaPushItems(dayKey: string, tasks: AgendaTask[]): PushItem[] {
     .filter((t) => !t.completed)
     .flatMap((t) => [
       {
-        sendAt: midnight + (t.startMin - 2) * 60_000,
-        title: '¡Recuerda!',
-        body: `En 2 minutos empieza «${t.title}» · ${formatMinutes12h(t.startMin)}`,
+        sendAt: midnight + (t.startMin - 1) * 60_000,
+        title: `Empieza «${t.title}»`,
+        body: `En 1 minuto · ${formatMinutes12h(t.startMin)}. Toca para abrir la tarea.`,
         tag: `bloomora-agenda-start-${dayKey}-${t.id}`,
-        url: '/app/agenda',
+        url: `/app?tarea=${encodeURIComponent(t.id)}`,
       },
       {
         sendAt: midnight + t.endMin * 60_000,
         title: 'Bloomora · Agenda',
         body: `Terminó el bloque «${t.title}» · ${formatMinutes12h(t.endMin)}`,
         tag: `bloomora-agenda-end-${dayKey}-${t.id}`,
-        url: '/app/agenda',
+        url: `/app?tarea=${encodeURIComponent(t.id)}`,
       },
     ])
 }
@@ -218,19 +218,6 @@ export function AgendaStartSoonHost() {
           title: 'tu bloque de agenda',
           startMin: 0,
         })
-      },
-      onAction: (extra) => {
-        if (extra?.kind !== 'agenda') return
-        const tag = typeof extra.tag === 'string' ? extra.tag : ''
-        if (!tag.includes('agenda-start-')) return
-        const task = tasks.find((t) => tag.endsWith(`-${t.id}`) && !t.completed)
-        if (task) {
-          setForced({
-            taskId: task.id,
-            title: task.title,
-            startMin: task.startMin,
-          })
-        }
       },
     })
   }, [tasks])

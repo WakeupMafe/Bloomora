@@ -1,4 +1,4 @@
-import { useCallback } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { FlashcardImageFrame } from "@/features/flashcards/FlashcardImageFrame";
 import {
   isGrammarCategory,
@@ -45,8 +45,20 @@ export function FlashcardDeckCard({
   const isGrammar = isGrammarCategory(card.category);
   const grammarExplanation = isGrammar ? card.shortMeaning?.trim() : null;
 
+  const [speaking, setSpeaking] = useState(false);
+  const speakingTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(
+    () => () => {
+      if (speakingTimer.current) clearTimeout(speakingTimer.current);
+    },
+    [],
+  );
+
   const speak = useCallback(() => {
     speakEnglishWord(primaryEnglishDisplay(card.englishWord, card.category));
+    setSpeaking(true);
+    if (speakingTimer.current) clearTimeout(speakingTimer.current);
+    speakingTimer.current = setTimeout(() => setSpeaking(false), 1200);
   }, [card.category, card.englishWord]);
 
   return (
@@ -109,14 +121,16 @@ export function FlashcardDeckCard({
               <span
                 role="button"
                 aria-label="Escuchar pronunciación"
+                aria-pressed={speaking}
                 onClick={(e) => {
                   e.stopPropagation();
                   speak();
                 }}
                 onKeyDown={(e) => e.stopPropagation()}
                 className={cn(
-                  "inline-flex size-8 items-center justify-center rounded-full transition",
+                  "bloomora-speaker-btn inline-flex size-[37px] items-center justify-center rounded-full",
                   theme.speakerClass,
+                  speaking && "bloomora-speaker-btn--speaking",
                 )}
               >
                 <SpeakerIcon />

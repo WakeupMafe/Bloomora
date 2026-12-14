@@ -7,6 +7,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
 import android.media.AudioAttributes;
 import android.media.Ringtone;
 import android.media.RingtoneManager;
@@ -16,16 +17,24 @@ import android.os.Bundle;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.os.VibratorManager;
+import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.widget.Button;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.Locale;
+
 /**
  * DeskClock-style full-screen alarm UI: shows over lock screen and turns screen on.
+ * Visual language matches Bloomora web (pastel lavender / rose).
  */
 public class BloomoraAlarmActivity extends Activity {
   public static final String EXTRA_ALARM_ID = "bloomora_alarm_id";
@@ -33,6 +42,19 @@ public class BloomoraAlarmActivity extends Activity {
   public static final String EXTRA_BODY = "bloomora_alarm_body";
   public static final String EXTRA_URL = "bloomora_alarm_url";
   public static final String EXTRA_KIND = "bloomora_alarm_kind";
+
+  // Bloomora brand tokens (globals.css)
+  private static final int COLOR_SNOW = 0xFFFAF8FF;
+  private static final int COLOR_MIST = 0xFFF3F0FB;
+  private static final int COLOR_BLUSH = 0xFFFDEEF4;
+  private static final int COLOR_ROSE = 0xFFF4B8D0;
+  private static final int COLOR_ROSE_DEEP = 0xFFE89BB8;
+  private static final int COLOR_VIOLET = 0xFF7C6BB5;
+  private static final int COLOR_DEEP = 0xFF5B4A8C;
+  private static final int COLOR_TEXT = 0xFF4A3F6B;
+  private static final int COLOR_MUTED = 0xFF8B7FB0;
+  private static final int COLOR_WHITE = 0xFFFFFFFF;
+  private static final int COLOR_CARD = 0xFFFFFFF8;
 
   private Ringtone ringtone;
   private Vibrator vibrator;
@@ -43,6 +65,7 @@ public class BloomoraAlarmActivity extends Activity {
     super.onCreate(savedInstanceState);
     setVolumeControlStream(android.media.AudioManager.STREAM_ALARM);
     applyLockScreenFlags();
+    tintSystemBars();
     readExtras(getIntent());
     setContentView(buildUi());
     startAlert();
@@ -61,6 +84,20 @@ public class BloomoraAlarmActivity extends Activity {
   protected void onDestroy() {
     stopAlert();
     super.onDestroy();
+  }
+
+  private void tintSystemBars() {
+    try {
+      getWindow().setStatusBarColor(COLOR_SNOW);
+      getWindow().setNavigationBarColor(COLOR_BLUSH);
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+        View decor = getWindow().getDecorView();
+        int flags = decor.getSystemUiVisibility();
+        flags |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+        decor.setSystemUiVisibility(flags);
+      }
+    } catch (Exception ignored) {
+    }
   }
 
   private void applyLockScreenFlags() {
@@ -92,67 +129,106 @@ public class BloomoraAlarmActivity extends Activity {
 
   private View buildUi() {
     Intent intent = getIntent();
-    String title =
-        intent != null ? intent.getStringExtra(EXTRA_TITLE) : null;
+    String title = intent != null ? intent.getStringExtra(EXTRA_TITLE) : null;
     String body = intent != null ? intent.getStringExtra(EXTRA_BODY) : null;
     if (title == null || title.trim().isEmpty()) title = "¡Recuerda!";
     if (body == null) body = "";
 
+    String kind = intent != null ? intent.getStringExtra(EXTRA_KIND) : null;
+    boolean isTimer = "pomodoro".equals(kind) || "tabata".equals(kind);
+    String headline = isTimer ? title : "¡Recuerda!";
+    String detail = body;
+    // Avoid duplicating "¡Recuerda!" when the notification title is the same.
+    if (!isTimer && !TextUtils.isEmpty(title) && !title.trim().equalsIgnoreCase("¡Recuerda!")) {
+      if (TextUtils.isEmpty(detail)) {
+        detail = title;
+      } else if (!detail.contains(title)) {
+        detail = title + "\n" + detail;
+      }
+    }
+
+    FrameLayout shell = new FrameLayout(this);
+    shell.setBackground(softBackground());
+
     LinearLayout root = new LinearLayout(this);
     root.setOrientation(LinearLayout.VERTICAL);
     root.setGravity(Gravity.CENTER_HORIZONTAL);
-    root.setBackgroundColor(Color.parseColor("#0F1A14"));
     int pad = dp(28);
-    root.setPadding(pad, dp(56), pad, pad);
+    root.setPadding(pad, dp(48), pad, pad);
 
     TextView brand = new TextView(this);
     brand.setText("Bloomora");
-    brand.setTextColor(Color.parseColor("#7CFFB2"));
-    brand.setTextSize(18);
-    brand.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+    brand.setTextColor(COLOR_VIOLET);
+    brand.setTextSize(20);
+    brand.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
     brand.setGravity(Gravity.CENTER_HORIZONTAL);
+    brand.setLetterSpacing(0.04f);
     root.addView(brand);
 
-    TextView headline = new TextView(this);
-    headline.setText("¡Recuerda!");
-    headline.setTextColor(Color.WHITE);
-    headline.setTextSize(36);
-    headline.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
-    headline.setGravity(Gravity.CENTER_HORIZONTAL);
-    LinearLayout.LayoutParams hl =
+    TextView clock = new TextView(this);
+    clock.setText(currentClockLabel());
+    clock.setTextColor(COLOR_DEEP);
+    clock.setTextSize(42);
+    clock.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
+    clock.setGravity(Gravity.CENTER_HORIZONTAL);
+    LinearLayout.LayoutParams clockLp =
         new LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-    hl.topMargin = dp(24);
-    headline.setLayoutParams(hl);
-    root.addView(headline);
+    clockLp.topMargin = dp(28);
+    clock.setLayoutParams(clockLp);
+    root.addView(clock);
 
-    TextView titleView = new TextView(this);
-    titleView.setText(title);
-    titleView.setTextColor(Color.parseColor("#E8FFF2"));
-    titleView.setTextSize(22);
-    titleView.setGravity(Gravity.CENTER_HORIZONTAL);
-    LinearLayout.LayoutParams tl =
+    LinearLayout card = new LinearLayout(this);
+    card.setOrientation(LinearLayout.VERTICAL);
+    card.setGravity(Gravity.CENTER_HORIZONTAL);
+    card.setBackground(cardBackground());
+    int cardPad = dp(22);
+    card.setPadding(cardPad, cardPad, cardPad, cardPad);
+    LinearLayout.LayoutParams cardLp =
         new LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-    tl.topMargin = dp(20);
-    titleView.setLayoutParams(tl);
-    root.addView(titleView);
+    cardLp.topMargin = dp(28);
+    card.setLayoutParams(cardLp);
 
-    if (!body.isEmpty() && !body.equals(title)) {
-      TextView bodyView = new TextView(this);
-      bodyView.setText(body);
-      bodyView.setTextColor(Color.parseColor("#A8C4B4"));
-      bodyView.setTextSize(16);
-      bodyView.setGravity(Gravity.CENTER_HORIZONTAL);
-      LinearLayout.LayoutParams bl =
+    TextView headlineView = new TextView(this);
+    headlineView.setText(headline);
+    headlineView.setTextColor(COLOR_DEEP);
+    headlineView.setTextSize(28);
+    headlineView.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
+    headlineView.setGravity(Gravity.CENTER_HORIZONTAL);
+    card.addView(headlineView);
+
+    if (!TextUtils.isEmpty(detail)) {
+      TextView detailView = new TextView(this);
+      detailView.setText(detail);
+      detailView.setTextColor(COLOR_TEXT);
+      detailView.setTextSize(17);
+      detailView.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+      detailView.setGravity(Gravity.CENTER_HORIZONTAL);
+      detailView.setLineSpacing(dp(4), 1f);
+      LinearLayout.LayoutParams dl =
           new LinearLayout.LayoutParams(
               LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-      bl.topMargin = dp(12);
-      bodyView.setLayoutParams(bl);
-      root.addView(bodyView);
+      dl.topMargin = dp(12);
+      detailView.setLayoutParams(dl);
+      card.addView(detailView);
     }
 
-    LinearLayout spacer = new LinearLayout(this);
+    TextView hint = new TextView(this);
+    hint.setText(isTimer ? "Bloomora · Pomodoro" : "Tu recordatorio Bloomora");
+    hint.setTextColor(COLOR_MUTED);
+    hint.setTextSize(13);
+    hint.setGravity(Gravity.CENTER_HORIZONTAL);
+    LinearLayout.LayoutParams hintLp =
+        new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+    hintLp.topMargin = dp(14);
+    hint.setLayoutParams(hintLp);
+    card.addView(hint);
+
+    root.addView(card);
+
+    View spacer = new View(this);
     LinearLayout.LayoutParams sp =
         new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f);
     spacer.setLayoutParams(sp);
@@ -161,37 +237,89 @@ public class BloomoraAlarmActivity extends Activity {
     Button stop = new Button(this);
     stop.setText("Detener");
     stop.setAllCaps(false);
-    stop.setTextSize(18);
-    stop.setTextColor(Color.parseColor("#0F1A14"));
-    stop.setBackgroundColor(Color.parseColor("#7CFFB2"));
+    stop.setTextSize(17);
+    stop.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+    stop.setTextColor(COLOR_WHITE);
+    stop.setBackground(pillButton(COLOR_ROSE_DEEP, COLOR_ROSE));
     stop.setOnClickListener(v -> dismissAlarm(false));
     LinearLayout.LayoutParams stopLp =
         new LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-    stopLp.height = dp(52);
+    stopLp.height = dp(54);
     stop.setLayoutParams(stopLp);
+    stop.setStateListAnimator(null);
     root.addView(stop);
 
     Button open = new Button(this);
     open.setText("Abrir Bloomora");
     open.setAllCaps(false);
     open.setTextSize(16);
-    open.setTextColor(Color.parseColor("#7CFFB2"));
-    open.setBackgroundColor(Color.TRANSPARENT);
+    open.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+    open.setTextColor(COLOR_VIOLET);
+    open.setBackground(outlinePill());
     open.setOnClickListener(v -> dismissAlarm(true));
     LinearLayout.LayoutParams openLp =
         new LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
     openLp.topMargin = dp(12);
-    openLp.height = dp(48);
+    openLp.height = dp(50);
     open.setLayoutParams(openLp);
+    open.setStateListAnimator(null);
     root.addView(open);
 
     ScrollView scroll = new ScrollView(this);
     scroll.setFillViewport(true);
-    scroll.setBackgroundColor(Color.parseColor("#0F1A14"));
-    scroll.addView(root);
-    return scroll;
+    scroll.setBackgroundColor(Color.TRANSPARENT);
+    scroll.addView(
+        root,
+        new ViewGroup.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+    shell.addView(
+        scroll,
+        new FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+    return shell;
+  }
+
+  private GradientDrawable softBackground() {
+    GradientDrawable bg =
+        new GradientDrawable(
+            GradientDrawable.Orientation.TL_BR,
+            new int[] {COLOR_SNOW, COLOR_BLUSH, COLOR_MIST});
+    bg.setGradientType(GradientDrawable.LINEAR_GRADIENT);
+    return bg;
+  }
+
+  private GradientDrawable cardBackground() {
+    GradientDrawable card = new GradientDrawable();
+    card.setColor(COLOR_CARD);
+    card.setCornerRadius(dp(28));
+    card.setStroke(dp(1), 0x1F5B4A8C);
+    return card;
+  }
+
+  private GradientDrawable pillButton(int from, int to) {
+    GradientDrawable btn =
+        new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, new int[] {from, to});
+    btn.setCornerRadius(dp(999));
+    return btn;
+  }
+
+  private GradientDrawable outlinePill() {
+    GradientDrawable btn = new GradientDrawable();
+    btn.setColor(COLOR_WHITE);
+    btn.setCornerRadius(dp(999));
+    btn.setStroke(dp(2), 0x66B8A8E8);
+    return btn;
+  }
+
+  private String currentClockLabel() {
+    try {
+      SimpleDateFormat fmt = new SimpleDateFormat("h:mm a", Locale.getDefault());
+      return fmt.format(new Date()).toUpperCase(Locale.getDefault());
+    } catch (Exception e) {
+      return "";
+    }
   }
 
   private void startAlert() {
@@ -266,18 +394,8 @@ public class BloomoraAlarmActivity extends Activity {
     }
 
     if (openApp) {
-      Intent launch = getPackageManager().getLaunchIntentForPackage(getPackageName());
-      if (launch == null) {
-        launch = new Intent(Intent.ACTION_MAIN);
-        launch.setPackage(getPackageName());
-        launch.addCategory(Intent.CATEGORY_LAUNCHER);
-      }
-      launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
       String url = getIntent() != null ? getIntent().getStringExtra(EXTRA_URL) : null;
-      if (url != null && !url.isEmpty()) {
-        launch.putExtra("bloomora_open_url", url);
-      }
-      startActivity(launch);
+      startActivity(BloomoraAlarmReceiver.openAppIntent(this, url));
     }
     finish();
   }

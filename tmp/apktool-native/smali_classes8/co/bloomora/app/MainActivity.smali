@@ -77,6 +77,10 @@
 
     invoke-virtual {p0, v0}, Lco/bloomora/app/MainActivity;->registerPlugin(Ljava/lang/Class;)V
 
+    const-class v0, Lco/bloomora/app/BloomoraTtsPlugin;
+
+    invoke-virtual {p0, v0}, Lco/bloomora/app/MainActivity;->registerPlugin(Ljava/lang/Class;)V
+
     .line 14
     invoke-super {p0, p1}, Lcom/getcapacitor/BridgeActivity;->onCreate(Landroid/os/Bundle;)V
 

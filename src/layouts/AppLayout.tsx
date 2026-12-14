@@ -7,6 +7,7 @@ import { GoalAlarmHost } from '@/features/goals/GoalAlarmHost'
 import { GoalSadPushHost } from '@/features/goals/GoalSadPushHost'
 import { AlarmWakeHost } from '@/features/push/AlarmWakeHost'
 import { NativeNotificationsHost } from '@/features/push/NativeNotificationsHost'
+import { NotificationRouteHost } from '@/features/push/NotificationRouteHost'
 import { RutinasPushHost } from '@/features/rutinas/RutinasPushHost'
 import { AppUpdateBanner } from '@/features/pwa/AppUpdateBanner'
 import { InstallBloomoraPrompt } from '@/features/pwa/InstallBloomoraPrompt'
@@ -31,6 +32,7 @@ export function AppLayout() {
             <FlashcardsPipProvider>
               <ProPaywallProvider>
                 <RequirePhone>
+                  <NotificationRouteHost />
                   <DashboardShellNav />
                   <div className="app-shell-content">
                     <Outlet />

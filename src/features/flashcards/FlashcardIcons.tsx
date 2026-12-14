@@ -120,7 +120,7 @@ export function HeartFilledIcon({ className }: IconProps) {
 
 export function SpeakerIcon({ className }: IconProps) {
   return (
-    <svg className={cn('size-[18px]', className)} viewBox="0 0 24 24" fill="none" aria-hidden>
+    <svg className={cn('size-[23px]', className)} viewBox="0 0 24 24" fill="none" aria-hidden>
       <path
         d="M11 5L6 9H3v6h3l5 4V5zm4.5 2.5a6 6 0 010 9"
         stroke="currentColor"
