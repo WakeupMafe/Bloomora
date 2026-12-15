@@ -53,6 +53,7 @@ export type FieldIconName =
   | 'chevronUp'
   | 'clock'
   | 'noClock'
+  | 'alarm'
   | 'range'
   | 'spark'
   | 'flower'
@@ -107,6 +108,12 @@ const ICON_PATHS: Record<FieldIconName, ReactNode> = {
     <>
       <circle cx="12" cy="12" r="8.5" />
       <path d="M12 7.5V12l3 2M4.5 4.5l15 15" />
+    </>
+  ),
+  alarm: (
+    <>
+      <circle cx="12" cy="13" r="7" />
+      <path d="M12 10v3.2l2.2 1.3M9 3.8 6.6 6.2M15 3.8l2.4 2.4" />
     </>
   ),
   range: (
@@ -488,41 +495,55 @@ export function RangeModePicker({
   )
 }
 
-/** Interruptor "Con horario" / "Sin horario". */
+/** Modo de horario: rango, sin hora, o alarma puntual. */
+export type TimeMode = 'timed' | 'none' | 'alarm'
+
+/** Interruptor Con / Sin / Alarma (intradía: solo Con / Sin). */
 export function TimeModeSwitch({
-  hasTime,
+  mode,
   onChange,
+  allowAlarm = true,
 }: {
-  hasTime: boolean
-  onChange: (hasTime: boolean) => void
+  mode: TimeMode
+  onChange: (mode: TimeMode) => void
+  allowAlarm?: boolean
 }) {
-  const options: { on: boolean; label: string; icon: FieldIconName }[] = [
-    { on: true, label: 'Con horario', icon: 'clock' },
-    { on: false, label: 'Sin horario', icon: 'noClock' },
-  ]
+  const options: { id: TimeMode; label: string; icon: FieldIconName }[] = allowAlarm
+    ? [
+        { id: 'timed', label: 'Con horario', icon: 'clock' },
+        { id: 'none', label: 'Sin horario', icon: 'noClock' },
+        { id: 'alarm', label: 'Alarma', icon: 'alarm' },
+      ]
+    : [
+        { id: 'timed', label: 'Con horario', icon: 'clock' },
+        { id: 'none', label: 'Sin horario', icon: 'noClock' },
+      ]
   return (
     <div
       role="group"
       aria-label="Horario"
-      className="grid grid-cols-2 gap-1 rounded-pill border border-[color:var(--bloomora-border)] bg-[color:var(--bloomora-surface-2)] p-1"
+      className={cn(
+        'grid gap-0.5 rounded-pill border border-[color:var(--bloomora-border)] bg-[color:var(--bloomora-surface-2)] p-1',
+        allowAlarm ? 'grid-cols-3' : 'grid-cols-2',
+      )}
     >
       {options.map((o) => {
-        const active = hasTime === o.on
+        const active = mode === o.id
         return (
           <button
-            key={o.label}
+            key={o.id}
             type="button"
             aria-pressed={active}
-            onClick={() => onChange(o.on)}
+            onClick={() => onChange(o.id)}
             className={cn(
-              'inline-flex min-h-[38px] items-center justify-center gap-2 whitespace-nowrap rounded-pill border px-[13px] text-sm font-bold transition',
+              'inline-flex min-h-[36px] min-w-0 items-center justify-center gap-1 whitespace-nowrap rounded-pill border px-[clamp(0.2rem,1.2vw,0.65rem)] text-[clamp(0.65rem,2.7vw,0.8125rem)] font-bold transition',
               active
                 ? onGradient
                 : 'border-transparent text-[color:var(--bloomora-accent)] hover:bg-[color:var(--bloomora-surface-3)]',
             )}
           >
-            <FieldIcon name={o.icon} className="size-4" />
-            {o.label}
+            <FieldIcon name={o.icon} className="size-[1.05em] shrink-0" />
+            <span className="truncate">{o.label}</span>
           </button>
         )
       })}

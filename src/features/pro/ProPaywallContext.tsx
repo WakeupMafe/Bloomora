@@ -6,7 +6,7 @@ import {
   useState,
   type ReactNode,
 } from 'react'
-import { useBloomoraPro, type ProFeatureKey } from '@/hooks/useBloomoraPro'
+import { type ProFeatureKey } from '@/hooks/useBloomoraPro'
 
 const MERCADO_PAGO_PRO_URL = 'https://mpago.li/25qWj7B'
 const WHATSAPP_RECEIPT_URL =
@@ -108,7 +108,6 @@ export function useProPaywall(): ProPaywallContextValue {
 }
 
 export function ProPaywallProvider({ children }: { children: ReactNode }) {
-  const { isAdmin, previewFree, setPreviewFree } = useBloomoraPro()
   const [feature, setFeature] = useState<ProFeatureKey | null>(null)
 
   const openPaywall = useCallback((next: ProFeatureKey) => {
@@ -237,20 +236,6 @@ export function ProPaywallProvider({ children }: { children: ReactNode }) {
             </div>
           </div>
         </div>
-      ) : null}
-
-      {isAdmin ? (
-        <button
-          type="button"
-          onClick={() => setPreviewFree(!previewFree)}
-          className={
-            previewFree
-              ? 'fixed bottom-4 left-4 z-[10080] inline-flex items-center gap-2 rounded-full bg-amber-500 px-3.5 py-2 text-xs font-bold text-white shadow-lg transition hover:bg-amber-600'
-              : 'fixed bottom-4 left-4 z-[10080] inline-flex items-center gap-2 rounded-full border border-bloomora-line bg-bloomora-white/95 px-3.5 py-2 text-xs font-bold text-bloomora-deep shadow-md backdrop-blur-sm transition hover:bg-bloomora-mist'
-          }
-        >
-          {previewFree ? 'Viendo como gratis · Volver a Pro' : 'Probar vista gratis'}
-        </button>
       ) : null}
     </ProPaywallContext.Provider>
   )

@@ -15,11 +15,30 @@ import {
   modeFromRutina,
   type FrequencyMode,
   type IntervalMinOption,
+  type TimeMode,
 } from '@/features/rutinas/RutinaFormFields'
 import { useBodyScrollLock } from '@/hooks/useBodyScrollLock'
 import type { RutinaFrequency, RutinaInput, RutinaRow } from '@/types/rutinas'
-import { minutesFromTimeInput, toDateKeyLocal, toTimeInputValue } from '@/utils/agendaTime'
+import {
+  formatMinutes12h,
+  minutesFromTimeInput,
+  toDateKeyLocal,
+  toTimeInputValue,
+} from '@/utils/agendaTime'
 import { cn } from '@/utils/cn'
+
+const DEFAULT_SAME_DAY_MIN = 7 * 60
+
+function timeModeFromRutina(r: RutinaRow | null): TimeMode {
+  if (!r) return 'none'
+  if (r.alarm_min != null) return 'alarm'
+  if (r.start_min != null) return 'timed'
+  return 'none'
+}
+
+function hintAmPm(totalMinutes: number): string {
+  return formatMinutes12h(totalMinutes).replace(' AM', ' am').replace(' PM', ' pm')
+}
 
 type RutinaFormModalProps = {
   /** null = crear nueva. Montar con `key` distinto para reiniciar el formulario. */
@@ -84,12 +103,18 @@ export function RutinaFormModal({
   )
   const [showTour, setShowTour] = useState(() => initial === null && !isRutinaCreateTourSeen())
   const [monthDay, setMonthDay] = useState(String(initial?.month_day ?? new Date().getDate()))
-  const [hasTime, setHasTime] = useState(initial?.start_min != null)
+  const [timeMode, setTimeMode] = useState<TimeMode>(() => timeModeFromRutina(initial))
   const [startTime, setStartTime] = useState(
     initial?.start_min != null ? toTimeInputValue(initial.start_min) : '07:00',
   )
   const [endTime, setEndTime] = useState(
     initial?.end_min != null ? toTimeInputValue(initial.end_min) : '08:00',
+  )
+  const [sameDayTime, setSameDayTime] = useState(
+    toTimeInputValue(initial?.same_day_min ?? DEFAULT_SAME_DAY_MIN),
+  )
+  const [alarmTime, setAlarmTime] = useState(
+    toTimeInputValue(initial?.alarm_min ?? DEFAULT_SAME_DAY_MIN),
   )
   const [startsOn, setStartsOn] = useState(initial?.starts_on ?? toDateKeyLocal(new Date()))
   const [hasEnd, setHasEnd] = useState(initial?.ends_on != null)
@@ -136,6 +161,12 @@ export function RutinaFormModal({
     setError(null)
     if (next === 'daily') setWeekdays(ALL_WEEKDAYS)
     else if ((next === 'days' || next === 'biweekly') && weekdays.length === 7) setWeekdays([])
+    if (next === 'intraday' && timeMode === 'alarm') setTimeMode('none')
+  }
+
+  const changeTimeMode = (next: TimeMode) => {
+    setTimeMode(next)
+    setError(null)
   }
 
   const handleSubmit = (e: FormEvent) => {
@@ -150,14 +181,23 @@ export function RutinaFormModal({
     if (frequency === 'monthly' && !isFlex && (!Number.isInteger(md) || md < 1 || md > 31)) {
       return setError('El día del mes debe estar entre 1 y 31.')
     }
+    const effectiveTimeMode: TimeMode =
+      mode === 'intraday' && timeMode === 'alarm' ? 'none' : timeMode
     let startMin: number | null = null
     let endMin: number | null = null
-    if (hasTime) {
+    let sameDayMin: number | null = null
+    let alarmMin: number | null = null
+    if (effectiveTimeMode === 'timed') {
       startMin = minutesFromTimeInput(startTime)
       endMin = minutesFromTimeInput(endTime)
       if (startMin == null || endMin == null || endMin <= startMin) {
         return setError('La hora de fin debe ser después de la hora de inicio.')
       }
+    } else if (effectiveTimeMode === 'alarm') {
+      alarmMin = minutesFromTimeInput(alarmTime)
+      if (alarmMin == null) return setError('Elige la hora de la alarma.')
+    } else if (remindSameDay) {
+      sameDayMin = minutesFromTimeInput(sameDayTime) ?? DEFAULT_SAME_DAY_MIN
     }
     if (!startsOn) return setError('Elige desde cuándo empieza.')
     if (hasEnd && (!endsOn || endsOn < startsOn)) {
@@ -176,10 +216,17 @@ export function RutinaFormModal({
       interval_min: frequency === 'intraday' ? intervalMin : null,
       start_min: startMin,
       end_min: endMin,
+      same_day_min: sameDayMin,
+      alarm_min: alarmMin,
       starts_on: startsOn,
       ends_on: hasEnd ? endsOn : null,
       remind_before: frequency === 'intraday' ? false : remindBefore,
-      remind_same_day: remindSameDay,
+      remind_same_day:
+        frequency === 'intraday'
+          ? remindSameDay
+          : effectiveTimeMode === 'alarm'
+            ? false
+            : remindSameDay,
       remind_after: frequency === 'intraday' ? false : remindAfter,
       auto_to_hoy: isFlex ? false : autoToHoy,
       is_active: initial?.is_active ?? true,
@@ -333,8 +380,12 @@ export function RutinaFormModal({
         </FormCard>
 
         <FormCard icon="clock" title="Horario" dataTour="time">
-          <TimeModeSwitch hasTime={hasTime} onChange={setHasTime} />
-          {hasTime ? (
+          <TimeModeSwitch
+            mode={mode === 'intraday' && timeMode === 'alarm' ? 'none' : timeMode}
+            onChange={changeTimeMode}
+            allowAlarm={mode !== 'intraday'}
+          />
+          {timeMode === 'timed' ? (
             <div className={autoGrid}>
               <div className="grid gap-1">
                 <span className="text-sm font-semibold text-bloomora-deep">Desde</span>
@@ -345,14 +396,26 @@ export function RutinaFormModal({
                 <Time12hPicker value={endTime} onChange={setEndTime} minuteStep={5} />
               </div>
             </div>
-          ) : (
+          ) : null}
+          {timeMode === 'alarm' && mode !== 'intraday' ? (
+            <div className="grid gap-2">
+              <div className="grid max-w-[12rem] gap-1">
+                <span className="text-sm font-semibold text-bloomora-deep">Hora</span>
+                <Time12hPicker value={alarmTime} onChange={setAlarmTime} minuteStep={5} />
+              </div>
+              <p className="text-xs font-semibold text-[color:var(--bloomora-text-muted)]">
+                Suena una sola vez ese día. Puedes posponerla 5 min hasta 3 veces.
+              </p>
+            </div>
+          ) : null}
+          {timeMode === 'none' ? (
             <p className="text-xs font-semibold text-[color:var(--bloomora-text-muted)]">
               {mode === 'intraday'
                 ? 'Sin horario: los avisos van de 7:00 am a 10:00 pm.'
                 : 'Solo te recuerdo ese día, sin hora.'}
             </p>
-          )}
-          {mode === 'intraday' && hasTime ? (
+          ) : null}
+          {mode === 'intraday' && timeMode === 'timed' ? (
             <p className="text-xs font-semibold text-[color:var(--bloomora-text-muted)]">
               En intradía, este horario es la ventana donde se repiten los avisos.
             </p>
@@ -371,12 +434,26 @@ export function RutinaFormModal({
           ) : (
             <>
               <CheckRow checked={remindBefore} onChange={setRemindBefore} label="Un día antes" hint="Resumen a las 7:00 pm" />
-              <CheckRow
-                checked={remindSameDay}
-                onChange={setRemindSameDay}
-                label="El mismo día"
-                hint={hasTime ? '30 min antes de empezar' : 'Resumen a las 7:00 am'}
-              />
+              {timeMode !== 'alarm' ? (
+                <>
+                  <CheckRow
+                    checked={remindSameDay}
+                    onChange={setRemindSameDay}
+                    label="El mismo día"
+                    hint={
+                      timeMode === 'timed'
+                        ? '30 min antes de empezar'
+                        : `Resumen a las ${hintAmPm(minutesFromTimeInput(sameDayTime) ?? DEFAULT_SAME_DAY_MIN)}`
+                    }
+                  />
+                  {timeMode === 'none' && remindSameDay ? (
+                    <div className="grid max-w-[12rem] gap-1 pl-1">
+                      <span className="text-sm font-semibold text-bloomora-deep">Hora del aviso</span>
+                      <Time12hPicker value={sameDayTime} onChange={setSameDayTime} minuteStep={5} />
+                    </div>
+                  ) : null}
+                </>
+              ) : null}
               <CheckRow checked={remindAfter} onChange={setRemindAfter} label="Un día después" hint="9:00 am, solo si no la marcaste como hecha" />
             </>
           )}

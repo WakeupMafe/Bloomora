@@ -23,6 +23,8 @@ export type PushItem = {
   body: string
   tag?: string
   url?: string
+  /** Tipo nativo (p. ej. 'rutina-alarm'); si falta, se usa el grupo. */
+  kind?: string
 }
 
 const SW_URL = '/bloomora-sw.js'

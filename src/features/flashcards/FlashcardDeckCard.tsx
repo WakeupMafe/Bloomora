@@ -66,7 +66,7 @@ export function FlashcardDeckCard({
       type="button"
       onClick={onFlip}
       className={cn(
-        "flashcard-deck-flip group relative h-full w-full",
+        "flashcard-deck-flip group relative !h-auto w-full min-h-[min(68dvh,28rem)] max-h-[min(78dvh,28rem)]",
         isGrammar ? "text-left" : "text-center",
         flipped && "flashcard-deck-flip--flipped",
       )}
@@ -74,8 +74,8 @@ export function FlashcardDeckCard({
         flipped ? "Ver frente de la carta" : "Ver reverso de la carta"
       }
     >
-      <div className="flashcard-deck-flip-inner h-full w-full">
-        <div className="flashcard-deck-face absolute inset-0 flex flex-col overflow-hidden rounded-[1.35rem] bg-[color:var(--bloomora-surface-1)] text-[color:var(--bloomora-text)] shadow-[0_12px_40px_-8px_rgba(91,74,140,0.22)] ring-1 ring-[color:var(--bloomora-border)]">
+      <div className="flashcard-deck-flip-inner relative !h-auto w-full min-h-[min(68dvh,28rem)]">
+        <div className="flashcard-deck-face relative flex min-h-[min(68dvh,28rem)] max-h-[min(78dvh,28rem)] w-full flex-col overflow-hidden rounded-[1.35rem] bg-[color:var(--bloomora-surface-1)] text-[color:var(--bloomora-text)] shadow-[0_12px_40px_-8px_rgba(91,74,140,0.22)] ring-1 ring-[color:var(--bloomora-border)]">
           <FlashcardImageFrame
             src={card.imageUrl}
             size="deck"
@@ -85,68 +85,75 @@ export function FlashcardDeckCard({
           />
           <div
             className={cn(
-              "flex flex-1 flex-col px-5 pb-5 pt-4",
+              "flex min-h-0 flex-1 flex-col px-5 pb-5 pt-4",
               !isGrammar && "items-center",
             )}
           >
-            <span
-              className={cn(
-                "inline-flex w-fit rounded-full px-2.5 py-0.5 text-[10px] font-bold tracking-wide",
-                theme.badgeClass,
-                !isGrammar && "mx-auto",
-              )}
-            >
-              {theme.badge}
-            </span>
-            <h3
-              className={cn(
-                "mt-2 text-[clamp(1.5rem,1.2rem+1vw,1.85rem)] font-bold leading-tight",
-                theme.accentText,
-                !isGrammar && "max-w-md",
-              )}
-            >
-              {title}
-            </h3>
             <div
               className={cn(
-                "mt-2 flex flex-wrap items-center gap-2",
-                !isGrammar && "justify-center",
+                "flex min-h-0 w-full flex-1 flex-col overflow-y-auto",
+                !isGrammar && "items-center",
               )}
             >
-              {card.pronunciation ? (
-                <span className="text-sm text-bloomora-text-muted">
-                  {card.pronunciation}
-                </span>
-              ) : null}
               <span
-                role="button"
-                aria-label="Escuchar pronunciación"
-                aria-pressed={speaking}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  speak();
-                }}
-                onKeyDown={(e) => e.stopPropagation()}
                 className={cn(
-                  "bloomora-speaker-btn inline-flex size-[37px] items-center justify-center rounded-full",
-                  theme.speakerClass,
-                  speaking && "bloomora-speaker-btn--speaking",
+                  "inline-flex w-fit rounded-full px-2.5 py-0.5 text-[10px] font-bold tracking-wide",
+                  theme.badgeClass,
+                  !isGrammar && "mx-auto",
                 )}
               >
-                <SpeakerIcon />
+                {theme.badge}
               </span>
-            </div>
-            {!isGrammar && card.shortMeaning ? (
-              <div className="mt-3 w-full max-w-md">
-                <p className="text-[10px] font-bold uppercase tracking-wide text-bloomora-violet/80">
-                  Pista
-                </p>
-                <p className="mt-1 text-sm font-semibold text-bloomora-violet">
-                  {card.shortMeaning}
-                </p>
+              <h3
+                className={cn(
+                  "mt-2 text-[clamp(1.5rem,1.2rem+1vw,1.85rem)] font-bold leading-tight",
+                  theme.accentText,
+                  !isGrammar && "max-w-md",
+                )}
+              >
+                {title}
+              </h3>
+              <div
+                className={cn(
+                  "mt-2 flex flex-wrap items-center gap-2",
+                  !isGrammar && "justify-center",
+                )}
+              >
+                {card.pronunciation ? (
+                  <span className="text-sm text-bloomora-text-muted">
+                    {card.pronunciation}
+                  </span>
+                ) : null}
+                <span
+                  role="button"
+                  aria-label="Escuchar pronunciación"
+                  aria-pressed={speaking}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    speak();
+                  }}
+                  onKeyDown={(e) => e.stopPropagation()}
+                  className={cn(
+                    "bloomora-speaker-btn inline-flex size-[37px] items-center justify-center rounded-full",
+                    theme.speakerClass,
+                    speaking && "bloomora-speaker-btn--speaking",
+                  )}
+                >
+                  <SpeakerIcon />
+                </span>
               </div>
-            ) : null}
-            <p className="mt-auto pt-4 text-center text-xs font-semibold text-bloomora-text-muted/80">
+              {!isGrammar && card.shortMeaning ? (
+                <div className="mt-3 w-full max-w-md">
+                  <p className="text-[10px] font-bold uppercase tracking-wide text-bloomora-violet/80">
+                    Pista
+                  </p>
+                  <p className="mt-1 text-sm font-semibold text-bloomora-violet">
+                    {card.shortMeaning}
+                  </p>
+                </div>
+              ) : null}
+            </div>
+            <p className="mt-auto shrink-0 pt-4 text-center text-xs font-semibold text-bloomora-text-muted/80">
               Toca la carta para ver el significado
             </p>
           </div>

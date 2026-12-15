@@ -12,6 +12,7 @@ import {
   useIsAdmin,
   useSetAdminUserPro,
 } from '@/hooks/useAdmin'
+import { useBloomoraPro } from '@/hooks/useBloomoraPro'
 
 const PAGE_SIZE = 20
 
@@ -59,6 +60,7 @@ function errorText(err: unknown): string {
 
 export function AdminPage() {
   const { data: isAdmin, isLoading: checking } = useIsAdmin()
+  const { previewFree, setPreviewFree } = useBloomoraPro()
   const { showToast } = useBloomoraToast()
   const [page, setPage] = useState(0)
   const [searchInput, setSearchInput] = useState('')
@@ -105,6 +107,30 @@ export function AdminPage() {
         Datos enmascarados: no se muestra el contenido de tareas ni notas.
         Puedes activar o desactivar el nivel Pro (30 días) de cada usuario.
       </p>
+
+      <section aria-label="Vista de prueba" className="mt-6">
+        <Card className="p-[clamp(0.875rem,3vw,1.25rem)]">
+          <h2 className="text-[clamp(1rem,3.5vw,1.125rem)] font-bold text-bloomora-deep">
+            Vista de prueba
+          </h2>
+          <p className="mt-1 text-sm text-bloomora-text-muted">
+            {previewFree
+              ? 'Viendo como gratis · Volver a Pro'
+              : 'Ver la app como usuario gratis'}
+          </p>
+          <Button
+            type="button"
+            size="sm"
+            variant={previewFree ? 'outline' : 'secondary'}
+            className="mt-3 w-[min(100%,20rem)]"
+            onClick={() => setPreviewFree(!previewFree)}
+          >
+            {previewFree
+              ? 'Viendo como gratis · Volver a Pro'
+              : 'Ver la app como usuario gratis'}
+          </Button>
+        </Card>
+      </section>
 
       {summary.isError ? (
         <p className="mt-6 text-sm text-bloomora-text-muted">

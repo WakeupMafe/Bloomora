@@ -42,6 +42,8 @@ public class BloomoraAlarmActivity extends Activity {
   public static final String EXTRA_BODY = "bloomora_alarm_body";
   public static final String EXTRA_URL = "bloomora_alarm_url";
   public static final String EXTRA_KIND = "bloomora_alarm_kind";
+  public static final String EXTRA_SNOOZE_COUNT = "bloomora_alarm_snooze_count";
+  public static final String EXTRA_RUTINA_ID = "bloomora_alarm_rutina_id";
 
   // Bloomora brand tokens (globals.css)
   private static final int COLOR_SNOW = 0xFFFAF8FF;
@@ -59,6 +61,9 @@ public class BloomoraAlarmActivity extends Activity {
   private Ringtone ringtone;
   private Vibrator vibrator;
   private int alarmId = -1;
+  private int snoozeCount = 0;
+  private int rutinaId = 0;
+  private String alarmKind = null;
 
   @Override
   protected void onCreate(Bundle savedInstanceState) {
@@ -125,6 +130,13 @@ public class BloomoraAlarmActivity extends Activity {
   private void readExtras(Intent intent) {
     if (intent == null) return;
     alarmId = intent.getIntExtra(EXTRA_ALARM_ID, -1);
+    snoozeCount = intent.getIntExtra(EXTRA_SNOOZE_COUNT, 0);
+    rutinaId = intent.getIntExtra(EXTRA_RUTINA_ID, 0);
+    alarmKind = intent.getStringExtra(EXTRA_KIND);
+  }
+
+  private boolean isRutinaAlarm() {
+    return "rutina-alarm".equals(alarmKind);
   }
 
   private View buildUi() {
@@ -134,7 +146,7 @@ public class BloomoraAlarmActivity extends Activity {
     if (title == null || title.trim().isEmpty()) title = "¡Recuerda!";
     if (body == null) body = "";
 
-    String kind = intent != null ? intent.getStringExtra(EXTRA_KIND) : null;
+    String kind = alarmKind;
     boolean isTimer = "pomodoro".equals(kind) || "tabata".equals(kind);
     String headline = isTimer ? title : "¡Recuerda!";
     String detail = body;
@@ -215,7 +227,12 @@ public class BloomoraAlarmActivity extends Activity {
     }
 
     TextView hint = new TextView(this);
-    hint.setText(isTimer ? "Bloomora · Pomodoro" : "Tu recordatorio Bloomora");
+    hint.setText(
+        isTimer
+            ? "Bloomora · Pomodoro"
+            : isRutinaAlarm()
+                ? "Alarma de rutina"
+                : "Tu recordatorio Bloomora");
     hint.setTextColor(COLOR_MUTED);
     hint.setTextSize(13);
     hint.setGravity(Gravity.CENTER_HORIZONTAL);
@@ -234,6 +251,25 @@ public class BloomoraAlarmActivity extends Activity {
     spacer.setLayoutParams(sp);
     root.addView(spacer);
 
+    if (isRutinaAlarm() && snoozeCount < BloomoraAlarmReceiver.MAX_SNOOZES) {
+      int remaining = BloomoraAlarmReceiver.MAX_SNOOZES - snoozeCount;
+      Button snooze = new Button(this);
+      snooze.setText("Posponer 5 min (quedan " + remaining + ")");
+      snooze.setAllCaps(false);
+      snooze.setTextSize(16);
+      snooze.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+      snooze.setTextColor(COLOR_VIOLET);
+      snooze.setBackground(outlinePill());
+      snooze.setOnClickListener(v -> snoozeAlarm());
+      LinearLayout.LayoutParams snoozeLp =
+          new LinearLayout.LayoutParams(
+              LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+      snoozeLp.height = dp(50);
+      snooze.setLayoutParams(snoozeLp);
+      snooze.setStateListAnimator(null);
+      root.addView(snooze);
+    }
+
     Button stop = new Button(this);
     stop.setText("Detener");
     stop.setAllCaps(false);
@@ -245,6 +281,7 @@ public class BloomoraAlarmActivity extends Activity {
     LinearLayout.LayoutParams stopLp =
         new LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+    stopLp.topMargin = dp(12);
     stopLp.height = dp(54);
     stop.setLayoutParams(stopLp);
     stop.setStateListAnimator(null);
@@ -381,9 +418,30 @@ public class BloomoraAlarmActivity extends Activity {
     }
   }
 
+  private void snoozeAlarm() {
+    stopAlert();
+    Intent intent = getIntent();
+    String title = intent != null ? intent.getStringExtra(EXTRA_TITLE) : "¡Recuerda!";
+    String body = intent != null ? intent.getStringExtra(EXTRA_BODY) : "";
+    String url = intent != null ? intent.getStringExtra(EXTRA_URL) : "/app/routines";
+    if (title == null) title = "¡Recuerda!";
+    if (body == null) body = "";
+    BloomoraAlarmScheduler.snoozeRutinaAlarm(
+        this, alarmId, title, body, url, snoozeCount, rutinaId);
+    try {
+      NotificationManager nm =
+          (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+      if (nm != null && alarmId > 0) nm.cancel(alarmId);
+    } catch (Exception ignored) {
+    }
+    finish();
+  }
+
   private void dismissAlarm(boolean openApp) {
     stopAlert();
-    if (alarmId > 0) {
+    if (isRutinaAlarm()) {
+      BloomoraAlarmScheduler.cancelRutinaAlarmAndSnoozes(this, alarmId, rutinaId);
+    } else if (alarmId > 0) {
       try {
         NotificationManager nm =
             (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);

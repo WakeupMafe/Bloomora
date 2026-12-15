@@ -118,6 +118,7 @@ export function itemsForDay(
 }
 
 export function formatTimeRange(r: RutinaRow): string | null {
+  if (r.alarm_min != null) return formatMinutes12h(r.alarm_min)
   if (r.start_min == null || r.end_min == null) return null
   return `${formatMinutes12h(r.start_min)} – ${formatMinutes12h(r.end_min)}`
 }

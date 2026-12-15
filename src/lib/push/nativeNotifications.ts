@@ -15,6 +15,81 @@ export type NativePushItem = {
   body: string
   tag?: string
   url?: string
+  /** Tipo nativo (p. ej. 'rutina-alarm'); si falta, se usa el grupo. */
+  kind?: string
+}
+
+/** Ids planificados de alarmas de rutina (AlarmManager only). Fuera del rango salt de 'rutinas'. */
+const RUTINA_ALARM_PLANNED_BASE = 8_100_000
+const RUTINA_ALARM_PLANNED_SPAN = 90_000
+/** Id de pospuesto activo por rutina — el reprogramado JS no cancela este rango. */
+const RUTINA_ALARM_SNOOZE_BASE = 8_200_000
+const RUTINA_ALARM_IDS_KEY = 'bloomora-rutina-alarm-native-ids'
+const RUTINA_ALARM_RUTINA_IDS_KEY = 'bloomora-rutina-alarm-rutina-ids'
+
+export function rutinaAlarmPlannedId(rutinaId: number, dayKey: string): number {
+  let h = rutinaId | 0
+  for (let i = 0; i < dayKey.length; i += 1) {
+    h = (Math.imul(h, 31) + dayKey.charCodeAt(i)) | 0
+  }
+  return RUTINA_ALARM_PLANNED_BASE + (Math.abs(h) % RUTINA_ALARM_PLANNED_SPAN)
+}
+
+export function rutinaAlarmSnoozeId(rutinaId: number): number {
+  return RUTINA_ALARM_SNOOZE_BASE + (Math.abs(rutinaId) % 299_999)
+}
+
+function readRutinaAlarmPlannedIds(): number[] {
+  try {
+    const raw = window.localStorage.getItem(RUTINA_ALARM_IDS_KEY)
+    const parsed: unknown = raw ? JSON.parse(raw) : []
+    return Array.isArray(parsed)
+      ? parsed.map(Number).filter((n) => Number.isFinite(n) && n > 0)
+      : []
+  } catch {
+    return []
+  }
+}
+
+function writeRutinaAlarmPlannedIds(ids: number[]): void {
+  try {
+    window.localStorage.setItem(RUTINA_ALARM_IDS_KEY, JSON.stringify(ids))
+  } catch {
+    /* sin storage */
+  }
+}
+
+function readKnownAlarmRutinaIds(): number[] {
+  try {
+    const raw = window.localStorage.getItem(RUTINA_ALARM_RUTINA_IDS_KEY)
+    const parsed: unknown = raw ? JSON.parse(raw) : []
+    return Array.isArray(parsed)
+      ? parsed.map(Number).filter((n) => Number.isFinite(n) && n > 0)
+      : []
+  } catch {
+    return []
+  }
+}
+
+function writeKnownAlarmRutinaIds(ids: number[]): void {
+  try {
+    window.localStorage.setItem(RUTINA_ALARM_RUTINA_IDS_KEY, JSON.stringify(ids))
+  } catch {
+    /* sin storage */
+  }
+}
+
+function rutinaIdFromAlarmTag(tag?: string): number | null {
+  if (!tag) return null
+  const m = /^bloomora-rutina-(\d+)-alarm-/.exec(tag)
+  return m ? Number(m[1]) : null
+}
+
+/** Cancela pospuestos nativos de las rutinas indicadas (hecho / edit / borrar). */
+export function cancelRutinaAlarmSnoozes(rutinaIds: number[]): Promise<void> {
+  if (!isBloomoraNativeApp() || rutinaIds.length === 0) return Promise.resolve()
+  const ids = [...new Set(rutinaIds.map(rutinaAlarmSnoozeId))]
+  return enqueue('rutinas', () => cancelDeskClockAlarms(ids))
 }
 
 export type NativeNotificationExtra = {
@@ -98,11 +173,12 @@ let readyPromise: Promise<boolean> | null = null
 let cachedPlugin: LocalNotificationsPlugin | null | undefined
 let cachedAlarmPlugin: BloomoraAlarmPlugin | null | undefined
 
-/** Grupos que usan AlarmManager nativo (estilo Reloj) además de LocalNotifications. */
+/** Grupos que usan AlarmManager nativo (estilo Reloj). Agenda (C20) usa SOLO este camino. */
 const NATIVE_ALARM_GROUPS = new Set<NativePushGroup | 'test'>([
   'goals-alarm',
   'rutinas',
   'pomodoro',
+  'agenda',
   'test',
 ])
 
@@ -115,6 +191,8 @@ type BloomoraAlarmPlugin = {
       body: string
       url?: string
       kind?: string
+      snoozeCount?: number
+      rutinaId?: number
     }>
   }) => Promise<{ scheduled?: number }>
   cancel: (opts: { ids: number[] }) => Promise<void>
@@ -318,6 +396,9 @@ async function scheduleDeskClockAlarms(
     body: string
     at: number
     url?: string
+    kind?: string
+    snoozeCount?: number
+    rutinaId?: number
   }>,
 ): Promise<void> {
   if (!NATIVE_ALARM_GROUPS.has(group)) return
@@ -366,7 +447,9 @@ async function scheduleDeskClockAlarms(
         title: item.title.slice(0, 120),
         body: item.body.slice(0, 240),
         url: item.url ?? '/app',
-        kind: group,
+        kind: item.kind ?? group,
+        snoozeCount: item.snoozeCount ?? 0,
+        rutinaId: item.rutinaId,
       })),
     })
     console.info(
@@ -613,6 +696,29 @@ function toNativeNotification(
   }
 }
 
+/** C20 · ids de los avisos nativos de agenda (AlarmManager), para poder cancelarlos al reprogramar. */
+const AGENDA_IDS_KEY = 'bloomora-agenda-native-ids'
+
+function readAgendaNativeIds(): number[] {
+  try {
+    const raw = window.localStorage.getItem(AGENDA_IDS_KEY)
+    const parsed: unknown = raw ? JSON.parse(raw) : []
+    return Array.isArray(parsed)
+      ? parsed.map(Number).filter((n) => Number.isFinite(n) && n > 0)
+      : []
+  } catch {
+    return []
+  }
+}
+
+function writeAgendaNativeIds(ids: number[]): void {
+  try {
+    window.localStorage.setItem(AGENDA_IDS_KEY, JSON.stringify(ids))
+  } catch {
+    /* sin storage */
+  }
+}
+
 function enqueue(group: string, task: () => Promise<void>): Promise<void> {
   const prev = queues.get(group) ?? Promise.resolve()
   const next = prev.then(task).catch((err) => {
@@ -660,11 +766,18 @@ export function scheduleNativeGroup(
           const staleIds = await pendingIdsForGroup(plugin, group)
           if (staleIds.length) {
             await plugin.cancel({ notifications: staleIds.map((id) => ({ id })) })
-            await cancelDeskClockAlarms(staleIds)
           }
+          const nativeIds = [...new Set([...staleIds, ...readAgendaNativeIds()])]
+          if (nativeIds.length) await cancelDeskClockAlarms(nativeIds)
+          writeAgendaNativeIds([])
         } catch (err) {
           console.warn('[bloomora-native] cancel agenda vacía', err)
         }
+      }
+      if (group === 'rutinas') {
+        const prevPlanned = readRutinaAlarmPlannedIds()
+        if (prevPlanned.length) await cancelDeskClockAlarms(prevPlanned)
+        writeRutinaAlarmPlannedIds([])
       }
       return
     }
@@ -688,6 +801,12 @@ export function scheduleNativeGroup(
       console.warn('[bloomora-native] cancel previos', err)
     }
 
+    if (group === 'agenda') {
+      const storedIds = readAgendaNativeIds()
+      if (storedIds.length) await cancelDeskClockAlarms(storedIds)
+      writeAgendaNativeIds([])
+    }
+
     // Pomodoro: UN solo aviso nativo (setAlarmClock + servicio del temporizador), id fijo.
     if (group === 'pomodoro') {
       const first = upcoming[0]!
@@ -703,16 +822,78 @@ export function scheduleNativeGroup(
       return
     }
 
+    // C21 · Separar alarmas de rutina (solo AlarmManager, ids deterministas) del resto.
+    const alarmOnly =
+      group === 'rutinas'
+        ? upcoming.filter((i) => i.kind === 'rutina-alarm')
+        : []
+    const regularUpcoming =
+      group === 'rutinas'
+        ? upcoming.filter((i) => i.kind !== 'rutina-alarm')
+        : upcoming
+
+    if (group === 'rutinas') {
+      // Solo cancela ids planificados. Los pospuestos usan RUTINA_ALARM_SNOOZE_BASE y sobreviven.
+      const prevPlanned = readRutinaAlarmPlannedIds()
+      if (prevPlanned.length) await cancelDeskClockAlarms(prevPlanned)
+      writeRutinaAlarmPlannedIds([])
+
+      if (alarmOnly.length) {
+        const plannedAlarms = alarmOnly.map((item) => {
+          const rutinaId = rutinaIdFromAlarmTag(item.tag) ?? 0
+          const dayMatch = item.tag?.match(/(\d{4}-\d{2}-\d{2})$/)
+          const dayKey = dayMatch?.[1] ?? toDayKeyFallback(item.sendAt)
+          const id =
+            rutinaId > 0
+              ? rutinaAlarmPlannedId(rutinaId, dayKey)
+              : RUTINA_ALARM_PLANNED_BASE +
+                (Math.floor(item.sendAt / 1000) % RUTINA_ALARM_PLANNED_SPAN)
+          return {
+            id,
+            title: item.title,
+            body: item.body,
+            at: item.sendAt,
+            url: item.url ?? '/app/routines',
+            kind: 'rutina-alarm',
+            snoozeCount: 0,
+            rutinaId: rutinaId > 0 ? rutinaId : undefined,
+          }
+        })
+        writeRutinaAlarmPlannedIds(plannedAlarms.map((p) => p.id))
+        const known = new Set(readKnownAlarmRutinaIds())
+        for (const a of plannedAlarms) {
+          if (a.rutinaId) known.add(a.rutinaId)
+        }
+        writeKnownAlarmRutinaIds([...known])
+        await scheduleDeskClockAlarms('rutinas', plannedAlarms)
+      }
+    }
+
+    if (regularUpcoming.length === 0) {
+      if (group === 'rutinas') return
+    }
+
     const base = ID_BASE[group]
     const salt = Math.floor(now / 1000) % 10_000
-    const planned = upcoming.map((item, index) => ({
+    const planned = regularUpcoming.map((item, index) => ({
       id: base + ((salt * MAX_ITEMS + index) % ID_SPAN),
       title: item.title,
       body: item.body,
       at: item.sendAt,
       tag: item.tag,
       url: item.url,
+      kind: item.kind,
     }))
+    // C20 · Agenda: solo AlarmManager nativo (exacto aun con el celular dormido) y aviso normal con sonido.
+    // Sin LocalNotifications para no duplicar ni retrasar.
+    if (group === 'agenda') {
+      writeAgendaNativeIds(planned.map((p) => p.id))
+      await scheduleDeskClockAlarms('agenda', planned)
+      return
+    }
+
+    if (planned.length === 0) return
+
     try {
       await plugin.schedule({
         notifications: planned.map((item) => toNativeNotification(group, item)),
@@ -727,6 +908,14 @@ export function scheduleNativeGroup(
   })
 }
 
+function toDayKeyFallback(ms: number): string {
+  const d = new Date(ms)
+  const y = d.getFullYear()
+  const mo = String(d.getMonth() + 1).padStart(2, '0')
+  const day = String(d.getDate()).padStart(2, '0')
+  return `${y}-${mo}-${day}`
+}
+
 export function cancelNativeGroup(group: NativePushGroup): Promise<void> {
   if (!isBloomoraNativeApp()) return Promise.resolve()
   return enqueue(group, async () => {
@@ -736,8 +925,23 @@ export function cancelNativeGroup(group: NativePushGroup): Promise<void> {
     if (ids.length) {
       await plugin.cancel({ notifications: ids.map((id) => ({ id })) })
     }
+    const agendaIds = group === 'agenda' ? readAgendaNativeIds() : []
+    if (group === 'agenda') writeAgendaNativeIds([])
+    const rutinaAlarmIds =
+      group === 'rutinas'
+        ? [
+            ...readRutinaAlarmPlannedIds(),
+            ...readKnownAlarmRutinaIds().map(rutinaAlarmSnoozeId),
+          ]
+        : []
+    if (group === 'rutinas') {
+      writeRutinaAlarmPlannedIds([])
+      writeKnownAlarmRutinaIds([])
+    }
     await cancelDeskClockAlarms(
-      group === 'pomodoro' ? [...ids, POMODORO_ALARM_ID] : ids,
+      group === 'pomodoro'
+        ? [...ids, POMODORO_ALARM_ID]
+        : [...ids, ...agendaIds, ...rutinaAlarmIds],
       { stopTimerService: group === 'pomodoro' },
     )
   })

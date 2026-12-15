@@ -25,12 +25,22 @@ public class BloomoraAlarmPlugin extends Plugin {
       String body = call.getString("body", "");
       String url = call.getString("url", "");
       String kind = call.getString("kind", "");
+      int snoozeCount = readInt(call.getData(), "snoozeCount", 0);
+      int rutinaId = readInt(call.getData(), "rutinaId", 0);
       if (id == null || at == null) {
         call.reject("id and at required");
         return;
       }
       BloomoraAlarmScheduler.schedule(
-          getContext(), id, at.longValue(), title, body, url, kind);
+          getContext(),
+          id,
+          at.longValue(),
+          title,
+          body,
+          url,
+          kind,
+          snoozeCount,
+          rutinaId);
       JSObject ret = new JSObject();
       ret.put("scheduled", 1);
       call.resolve(ret);
@@ -47,7 +57,10 @@ public class BloomoraAlarmPlugin extends Plugin {
         String body = item.optString("body", "");
         String url = item.optString("url", "");
         String kind = item.optString("kind", "");
-        BloomoraAlarmScheduler.schedule(getContext(), id, at, title, body, url, kind);
+        int snoozeCount = item.optInt("snoozeCount", 0);
+        int rutinaId = item.optInt("rutinaId", 0);
+        BloomoraAlarmScheduler.schedule(
+            getContext(), id, at, title, body, url, kind, snoozeCount, rutinaId);
         count++;
       } catch (Exception e) {
         // skip bad item

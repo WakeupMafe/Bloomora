@@ -20,6 +20,16 @@ export type RutinaRow = {
   interval_min: RutinaIntervalMin | null
   start_min: number | null
   end_min: number | null
+  /**
+   * Minutos desde medianoche del aviso «El mismo día» (solo Sin horario).
+   * null = 7:00 am.
+   */
+  same_day_min: number | null
+  /**
+   * Minutos desde medianoche del modo Alarma (una sola hora ese día).
+   * null = no usa modo alarma.
+   */
+  alarm_min: number | null
   starts_on: string
   ends_on: string | null
   remind_before: boolean

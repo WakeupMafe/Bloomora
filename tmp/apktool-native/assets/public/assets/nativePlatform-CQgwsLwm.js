@@ -1,0 +1,1 @@
+function e(){if(typeof window>`u`)return!1;let e=window.Capacitor;return!(!e||typeof e.nativePromise!=`function`||typeof e.isNativePlatform==`function`&&!e.isNativePlatform())}export{e as t};

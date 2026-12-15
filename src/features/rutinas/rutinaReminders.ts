@@ -9,7 +9,8 @@ import {
 } from '@/utils/agendaTime'
 
 const DAY_BEFORE_MIN = 19 * 60 // 7:00 PM
-const SAME_DAY_NO_TIME_MIN = 7 * 60 // 7:00 AM
+/** Default si same_day_min es null (Sin horario). */
+export const SAME_DAY_NO_TIME_MIN = 7 * 60 // 7:00 AM
 const DAY_AFTER_MIN = 9 * 60 // 9:00 AM
 const INTRADAY_DEFAULT_START = 7 * 60
 const INTRADAY_DEFAULT_END = 22 * 60
@@ -17,6 +18,15 @@ const INTRADAY_DEFAULT_END = 22 * 60
 function midnightMs(dayKey: string): number {
   const [y, m, d] = dayKey.split('-').map(Number)
   return new Date(y, m - 1, d).getTime()
+}
+
+function isClosed(
+  rutinaId: number,
+  dayKey: string,
+  occurrences: Map<string, RutinaOccurrenceRow>,
+): boolean {
+  const occ = occurrences.get(`${rutinaId}|${dayKey}`)
+  return occ?.status === 'done' || occ?.status === 'skipped'
 }
 
 function isDone(
@@ -30,7 +40,7 @@ function isDone(
 
 /**
  * Avisos de rutinas según remind_before / remind_same_day / remind_after
- * (y repeticiones intradía). Pensado para LocalNotifications nativas.
+ * (y repeticiones intradía / modo alarma). Pensado para LocalNotifications nativas.
  */
 export function buildRutinaPushItems(
   rutinas: RutinaRow[],
@@ -86,10 +96,25 @@ export function buildRutinaPushItems(
         }
       }
 
-      // Mismo día → a la hora de inicio (alarma tipo Bloomy).
-      if (r.remind_same_day) {
+      // Modo Alarma → un solo aviso a alarm_min (AlarmManager nativo / modal web).
+      if (r.alarm_min != null) {
+        if (!isClosed(r.id, dayKey, occurrences)) {
+          const sendAt = mid + r.alarm_min * 60_000
+          if (sendAt > nowMs + 1000) {
+            items.push({
+              sendAt,
+              title: '¡Recuerda!',
+              body: `Alarma: ${label}`,
+              tag: `bloomora-rutina-${r.id}-alarm-${dayKey}`,
+              url: '/app/routines',
+              kind: 'rutina-alarm',
+            })
+          }
+        }
+      } else if (r.remind_same_day) {
+        // Mismo día → hora de inicio, o same_day_min / 7:00 am sin horario.
         const minute =
-          r.start_min != null ? r.start_min : SAME_DAY_NO_TIME_MIN
+          r.start_min != null ? r.start_min : (r.same_day_min ?? SAME_DAY_NO_TIME_MIN)
         const sendAt = mid + minute * 60_000
         if (sendAt > nowMs + 1000) {
           items.push({

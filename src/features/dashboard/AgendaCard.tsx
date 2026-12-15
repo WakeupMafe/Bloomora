@@ -45,6 +45,8 @@ import {
   toDateKeyLocal,
   toTimeInputValue,
 } from "@/utils/agendaTime";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
+import { isBloomoraNativeApp } from "@/lib/nativePlatform";
 import { cn } from "@/utils/cn";
 
 /** Sugerencia por defecto para el primer bloque en días que no son hoy. */
@@ -83,6 +85,8 @@ export function AgendaCard({ className }: AgendaCardProps) {
   const { openBlockCountdown } = useTaskBlockCountdown();
   const { showToast } = useBloomoraToast();
   const { cedula, phone } = useUserPhone();
+  const isCompactSurface =
+    useMediaQuery("(max-width: 599px)") || isBloomoraNativeApp();
   const { data: profile } = useBloomoraProfile(phone);
   const agendaBlockNotifyOn =
     profile == null || profile.notify_agenda_block_end !== false;
@@ -437,7 +441,14 @@ export function AgendaCard({ className }: AgendaCardProps) {
   return (
     <DashboardCard
       className={cn(
-        "dashboard-day-card flex h-full min-h-0 flex-col bg-bloomora-white p-5 max-[599px]:p-5 min-[600px]:p-7",
+        "dashboard-day-card flex h-full min-h-0 flex-col bg-bloomora-white",
+        // Full-bleed en angosto: cancela padding del shell (~20px); en ancho el clamp cae a 0.
+        "relative max-w-none mx-[calc(-1*clamp(0px,599px-100vw,1.25rem))] w-[calc(100%+2*clamp(0px,599px-100vw,1.25rem))]",
+        // Padding y radio → mínimo/0 en angosto; en escritorio ~p-7 / 28px.
+        // ! en rounded para ganar a max-[599px]:rounded-[24px] de DashboardCard.
+        "px-[clamp(0.5rem,100vw-599px,1.75rem)] py-[clamp(0.75rem,100vw-599px,1.75rem)]",
+        "!rounded-[clamp(0px,100vw-599px,28px)]",
+        isCompactSurface && "border-0 shadow-none",
         className,
       )}
     >
@@ -654,7 +665,15 @@ export function AgendaCard({ className }: AgendaCardProps) {
         ) : null}
 
         {!isLoading && sortedTasks.length > 0 ? (
-          <div className="shrink-0 overflow-hidden rounded-xl border border-[color:var(--bloomora-border)]">
+          <div
+            className={cn(
+              "shrink-0 overflow-hidden",
+              "rounded-[clamp(0px,100vw-599px,0.75rem)]",
+              isCompactSurface
+                ? "border-0"
+                : "border border-[color:var(--bloomora-border)]",
+            )}
+          >
             <ul className="divide-y divide-bloomora-line/30">
               {sortedTasks.map((task) => (
                 <li

@@ -263,7 +263,7 @@ export function FlashcardDeckReview({
                 <ChevronLeftIcon className="size-6" />
               </button>
 
-              <div className="relative h-[min(68vh,28rem)] w-full min-w-0 max-w-[18.5rem] flex-1">
+              <div className="relative w-full min-w-0 max-w-[18.5rem] flex-1">
                 {Array.from({ length: stackBehind }, (_, i) => {
                   const layer = stackBehind - i;
                   return (
@@ -283,7 +283,7 @@ export function FlashcardDeckReview({
                 })}
 
                 <div
-                  className="absolute inset-0 z-10"
+                  className="relative z-10 w-full min-h-[min(68dvh,28rem)] max-h-[min(78dvh,28rem)]"
                   style={{ perspective: "1200px" }}
                 >
                   {card ? (
@@ -324,10 +324,6 @@ export function FlashcardDeckReview({
               onWrong={answerWrong}
               onRight={answerRight}
             />
-            <p className="mt-3 text-xs text-white/70">
-              Check si la sabías · X si te equivocaste · Flechas para avanzar ·
-              Espacio para voltear
-            </p>
           </>
         )}
       </div>

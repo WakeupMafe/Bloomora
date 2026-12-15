@@ -2,13 +2,17 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { BloomyAlarmModal } from '@/components/BloomyAlarmModal'
 import { useUserPhone } from '@/contexts/UserPhoneContext'
 import { indexOccurrences, occursOn } from '@/features/rutinas/rutinaRecurrence'
-import { buildRutinaPushItems } from '@/features/rutinas/rutinaReminders'
+import {
+  SAME_DAY_NO_TIME_MIN,
+  buildRutinaPushItems,
+} from '@/features/rutinas/rutinaReminders'
 import { useRutinaMutations, useRutinaOccurrences, useRutinas } from '@/hooks/useRutinas'
 import { startGoalAlarmLoop, stopGoalAlarmLoop } from '@/lib/goalAlarmSounds'
 import { isBloomoraNativeApp } from '@/lib/nativePlatform'
 import { enableBloomoraPush, schedulePushGroup } from '@/lib/push/bloomoraPush'
 import {
   addNativeNotificationListeners,
+  cancelRutinaAlarmSnoozes,
   ensureNativeNotificationsReady,
 } from '@/lib/push/nativeNotifications'
 import type { RutinaRow } from '@/types/rutinas'
@@ -22,13 +26,16 @@ import {
 const GRACE_MIN = 45
 const INTRADAY_DEFAULT_START = 7 * 60
 const INTRADAY_DEFAULT_END = 22 * 60
-const SAME_DAY_NO_TIME_MIN = 7 * 60
+const MAX_ALARM_SNOOZES = 3
 
 type ActiveAlarm = {
   rutinaId: number
   title: string
   occurrenceDate: string
   slotKey: string
+  /** Modo Alarma (web): contador de pospuestos ya usados. */
+  isAlarm?: boolean
+  snoozeCount?: number
 }
 
 type Snooze = ActiveAlarm & { dueAt: number }
@@ -53,6 +60,35 @@ function markFired(slotKey: string): void {
   }
 }
 
+function alarmSnoozeStorageKey(rutinaId: number, dayKey: string): string {
+  return `bloomora:rutina-alarm-snooze-count:${rutinaId}:${dayKey}`
+}
+
+function readAlarmSnoozeCount(rutinaId: number, dayKey: string): number {
+  try {
+    const n = Number(localStorage.getItem(alarmSnoozeStorageKey(rutinaId, dayKey)))
+    return Number.isFinite(n) && n > 0 ? Math.min(n, MAX_ALARM_SNOOZES) : 0
+  } catch {
+    return 0
+  }
+}
+
+function writeAlarmSnoozeCount(rutinaId: number, dayKey: string, count: number): void {
+  try {
+    localStorage.setItem(alarmSnoozeStorageKey(rutinaId, dayKey), String(count))
+  } catch {
+    /* ignore */
+  }
+}
+
+function clearAlarmSnoozeCount(rutinaId: number, dayKey: string): void {
+  try {
+    localStorage.removeItem(alarmSnoozeStorageKey(rutinaId, dayKey))
+  } catch {
+    /* ignore */
+  }
+}
+
 function labelOf(r: RutinaRow): string {
   return r.emoji ? `${r.emoji} ${r.title}` : r.title
 }
@@ -70,6 +106,26 @@ function dueSlotsForRutina(
 
   const out: ActiveAlarm[] = []
   const title = labelOf(r)
+
+  // C21 · En APK el modo Alarma lo hace sonar solo el nativo (AlarmManager).
+  if (r.alarm_min != null) {
+    if (isBloomoraNativeApp()) return out
+    const minute = r.alarm_min
+    if (nowMin >= minute && nowMin < minute + GRACE_MIN) {
+      const slotKey = `${r.id}:alarm:${todayKey}`
+      if (!hasFired(slotKey)) {
+        out.push({
+          rutinaId: r.id,
+          title,
+          occurrenceDate: todayKey,
+          slotKey,
+          isAlarm: true,
+          snoozeCount: readAlarmSnoozeCount(r.id, todayKey),
+        })
+      }
+    }
+    return out
+  }
 
   if (r.frequency === 'intraday') {
     if (!r.remind_same_day || !r.interval_min) return out
@@ -91,9 +147,8 @@ function dueSlotsForRutina(
 
   if (r.remind_same_day) {
     const minute =
-      r.start_min != null ? r.start_min : SAME_DAY_NO_TIME_MIN
-    const end =
-      r.end_min != null ? r.end_min : minute + GRACE_MIN
+      r.start_min != null ? r.start_min : (r.same_day_min ?? SAME_DAY_NO_TIME_MIN)
+    const end = r.end_min != null ? r.end_min : minute + GRACE_MIN
     // A la hora de inicio, o si el bloque sigue en curso y aún no sonó.
     if (nowMin >= minute && nowMin < end) {
       const slotKey = `${r.id}:same:${todayKey}`
@@ -122,6 +177,7 @@ export function RutinasPushHost() {
   const { setStatus } = useRutinaMutations(cedula)
   const lastSigRef = useRef<string | null>(null)
   const ringingRef = useRef(false)
+  const knownAlarmIdsRef = useRef<Set<number>>(new Set())
 
   const [active, setActive] = useState<ActiveAlarm | null>(null)
   const [snoozes, setSnoozes] = useState<Snooze[]>([])
@@ -197,11 +253,32 @@ export function RutinasPushHost() {
     if (rutinas.length === 0) return
     const items = buildRutinaPushItems(rutinas, occMap, new Date(), 7)
     const sig = JSON.stringify(
-      items.map((i) => [i.sendAt, i.tag, i.body]).sort(),
+      items.map((i) => [i.sendAt, i.tag, i.body, i.kind]).sort(),
     )
     if (sig === lastSigRef.current) return
     lastSigRef.current = sig
+
+    const dayKey = toDateKeyLocal(new Date())
+    const activeAlarmIds = new Set(
+      rutinas
+        .filter((r) => r.alarm_min != null && r.is_active)
+        .map((r) => r.id),
+    )
+    const snoozeCancel: number[] = []
+    for (const id of knownAlarmIdsRef.current) {
+      if (!activeAlarmIds.has(id)) snoozeCancel.push(id)
+    }
+    for (const r of rutinas) {
+      if (r.alarm_min == null) continue
+      const st = occMap.get(`${r.id}|${dayKey}`)?.status
+      if (!r.is_active || st === 'done' || st === 'skipped') {
+        snoozeCancel.push(r.id)
+      }
+    }
+    knownAlarmIdsRef.current = activeAlarmIds
+
     void (async () => {
+      if (snoozeCancel.length) await cancelRutinaAlarmSnoozes(snoozeCancel)
       await enableBloomoraPush()
       if (isBloomoraNativeApp()) await ensureNativeNotificationsReady()
       await schedulePushGroup('rutinas', items)
@@ -232,7 +309,7 @@ export function RutinasPushHost() {
             ? Number(extra.rutinaId)
             : Number(extra.rutinaId)
         const r = rutinas.find((x) => x.id === id)
-        if (!r) return
+        if (!r || r.alarm_min != null) return
         const dayKey = toDateKeyLocal(new Date())
         trigger({
           rutinaId: r.id,
@@ -245,7 +322,7 @@ export function RutinasPushHost() {
         if (extra?.kind !== 'rutinas') return
         const id = Number(extra.rutinaId)
         const r = rutinas.find((x) => x.id === id)
-        if (!r) return
+        if (!r || r.alarm_min != null) return
         const dayKey = toDateKeyLocal(new Date())
         trigger({
           rutinaId: r.id,
@@ -267,39 +344,80 @@ export function RutinasPushHost() {
 
   if (!active) return null
 
+  const isAlarm = !!active.isAlarm
+  const snoozeCount = active.snoozeCount ?? 0
+  const remaining = MAX_ALARM_SNOOZES - snoozeCount
+
+  const actions = [
+    {
+      label: 'Completar',
+      variant: 'primary' as const,
+      onClick: () => {
+        const snap = active
+        if (snap.isAlarm) clearAlarmSnoozeCount(snap.rutinaId, snap.occurrenceDate)
+        dismissAlarm()
+        void cancelRutinaAlarmSnoozes([snap.rutinaId])
+        setStatus.mutate({
+          activityId: snap.rutinaId,
+          occurrenceDate: snap.occurrenceDate,
+          status: 'done',
+        })
+      },
+    },
+    ...(isAlarm
+      ? remaining > 0
+        ? [
+            {
+              label: `Posponer 5 min (quedan ${remaining})`,
+              onClick: () => {
+                const snap = active
+                const nextCount = (snap.snoozeCount ?? 0) + 1
+                writeAlarmSnoozeCount(snap.rutinaId, snap.occurrenceDate, nextCount)
+                dismissAlarm()
+                setSnoozes((prev) => [
+                  ...prev.filter((s) => s.slotKey !== snap.slotKey),
+                  {
+                    ...snap,
+                    snoozeCount: nextCount,
+                    dueAt: Date.now() + 5 * 60 * 1000,
+                  },
+                ])
+              },
+            },
+          ]
+        : []
+      : [
+          {
+            label: 'Posponer 5 min',
+            onClick: () => {
+              const snap = active
+              dismissAlarm()
+              setSnoozes((prev) => [
+                ...prev.filter((s) => s.slotKey !== snap.slotKey),
+                { ...snap, dueAt: Date.now() + 5 * 60 * 1000 },
+              ])
+            },
+          },
+        ]),
+    {
+      label: 'Detener',
+      onClick: () => {
+        const snap = active
+        if (snap.isAlarm) clearAlarmSnoozeCount(snap.rutinaId, snap.occurrenceDate)
+        void cancelRutinaAlarmSnoozes([snap.rutinaId])
+        dismissAlarm()
+      },
+      variant: 'muted' as const,
+    },
+  ]
+
   return (
     <BloomyAlarmModal
       title="¡Recuerda!"
-      subtitle="Toca tu rutina"
+      subtitle={isAlarm ? 'Alarma de rutina' : 'Toca tu rutina'}
       detail={active.title}
       clockNow={clockNow}
-      actions={[
-        {
-          label: 'Completar',
-          variant: 'primary',
-          onClick: () => {
-            const snap = active
-            dismissAlarm()
-            setStatus.mutate({
-              activityId: snap.rutinaId,
-              occurrenceDate: snap.occurrenceDate,
-              status: 'done',
-            })
-          },
-        },
-        {
-          label: 'Posponer 5 min',
-          onClick: () => {
-            const snap = active
-            dismissAlarm()
-            setSnoozes((prev) => [
-              ...prev.filter((s) => s.slotKey !== snap.slotKey),
-              { ...snap, dueAt: Date.now() + 5 * 60 * 1000 },
-            ])
-          },
-        },
-        { label: 'Detener', onClick: dismissAlarm, variant: 'muted' },
-      ]}
+      actions={actions}
     />
   )
 }
