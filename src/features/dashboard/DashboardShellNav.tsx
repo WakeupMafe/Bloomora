@@ -65,12 +65,94 @@ function resolveActiveTab(pathname: string): NavMatch | null {
   return null
 }
 
-const TAB_ICONS: Record<NavMatch, string> = {
-  hoy: '🏠',
-  metas: '🎯',
-  listas: '📋',
-  herramientas: '🧰',
+const TAB_ICON_CLASS = 'size-[26px] shrink-0'
+
+function TabIconHoy({ className }: { className?: string }) {
+  return (
+    <svg
+      className={cn(TAB_ICON_CLASS, className)}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      <path d="M3 10.6 12 3.4l9 7.2" />
+      <path d="M5.4 9v10.4a1.4 1.4 0 0 0 1.4 1.4h10.4a1.4 1.4 0 0 0 1.4-1.4V9" />
+      <path d="M9.8 20.8v-5.4a2.2 2.2 0 0 1 4.4 0v5.4" />
+    </svg>
+  )
 }
+
+function TabIconMetas({ className }: { className?: string }) {
+  return (
+    <svg
+      className={cn(TAB_ICON_CLASS, className)}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      <circle cx="12" cy="12" r="8.6" />
+      <circle cx="12" cy="12" r="4.8" />
+      <circle cx="12" cy="12" r="1.2" />
+    </svg>
+  )
+}
+
+function TabIconListas({ className }: { className?: string }) {
+  return (
+    <svg
+      className={cn(TAB_ICON_CLASS, className)}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      <path d="m3.4 6.2 1.5 1.5 2.7-3" />
+      <path d="m3.4 12.2 1.5 1.5 2.7-3" />
+      <path d="m3.4 18.2 1.5 1.5 2.7-3" />
+      <path d="M11 6.4h9.6" />
+      <path d="M11 12.4h9.6" />
+      <path d="M11 18.4h9.6" />
+    </svg>
+  )
+}
+
+function TabIconHerramientas({ className }: { className?: string }) {
+  return (
+    <svg
+      className={cn(TAB_ICON_CLASS, className)}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      <rect x="3.4" y="3.4" width="7" height="7" rx="2.1" />
+      <rect x="13.6" y="3.4" width="7" height="7" rx="2.1" />
+      <rect x="3.4" y="13.6" width="7" height="7" rx="2.1" />
+      <rect x="13.6" y="13.6" width="7" height="7" rx="2.1" />
+    </svg>
+  )
+}
+
+const TAB_ICONS = {
+  hoy: TabIconHoy,
+  metas: TabIconMetas,
+  listas: TabIconListas,
+  herramientas: TabIconHerramientas,
+} as const
 
 /**
  * Chrome compartido de `/app`: navbar 64px + tab bar móvil (≤599px).
@@ -282,34 +364,40 @@ export function DashboardShellNav() {
         <div className="mx-auto flex h-[72px] max-w-[1184px] items-stretch justify-around px-1 pb-[env(safe-area-inset-bottom,0px)]">
           {NAV_ITEMS.map((item) => {
             const isOn = active === item.match
+            const Icon = TAB_ICONS[item.match]
             return (
               <NavLink
                 key={item.to}
                 to={item.to}
                 end={item.match === 'hoy'}
+                title={item.label}
+                aria-label={item.label}
                 className={cn(
-                  'group flex min-h-12 min-w-[4rem] flex-1 flex-col items-center justify-center px-0.5 text-[0.75rem] font-bold outline-none',
+                  'group flex min-h-12 min-w-[4rem] flex-1 flex-col items-center justify-center px-0.5 outline-none',
                   isOn
-                    ? 'text-bloomora-deep'
-                    : 'text-bloomora-text-muted',
+                    ? 'text-[color:var(--color-bloomora-violet)]'
+                    : 'text-[color:var(--color-bloomora-text-muted)]',
                 )}
                 aria-current={isOn ? 'page' : undefined}
               >
                 <span
                   className={cn(
-                    'flex max-w-full flex-col items-center justify-center gap-0.5 rounded-pill px-2.5 py-1.5 origin-center transition-[transform,background-color,color,box-shadow] duration-200 ease-out',
+                    'flex aspect-[1.6] max-w-full flex-col items-center justify-center gap-1 rounded-pill origin-center transition-[transform,background-color,color,box-shadow] duration-200 ease-out',
                     'group-hover:scale-[1.06] group-active:scale-[0.94]',
                     'motion-reduce:transition-none motion-reduce:group-hover:scale-100 motion-reduce:group-active:scale-100',
                     'group-focus-visible:outline group-focus-visible:outline-2 group-focus-visible:outline-offset-2 group-focus-visible:outline-bloomora-lilac',
                     isOn
-                      ? 'bg-bloomora-lavender-100 text-bloomora-deep shadow-[inset_0_0_0_1px_var(--color-bloomora-line)]'
-                      : 'bg-transparent group-hover:bg-bloomora-lavender-50 group-hover:text-bloomora-deep group-active:bg-bloomora-lavender-100 group-active:text-bloomora-deep',
+                      ? 'h-11 bg-[color:var(--color-bloomora-lavender-100)] px-4 text-[color:var(--color-bloomora-violet)] shadow-[inset_0_0_0_1px_var(--color-bloomora-line)]'
+                      : 'h-11 bg-transparent px-4 group-hover:bg-[color:var(--color-bloomora-lavender-50)] group-hover:text-[color:var(--color-bloomora-violet)] group-active:bg-[color:var(--color-bloomora-lavender-100)] group-active:text-[color:var(--color-bloomora-violet)]',
                   )}
                 >
-                  <span className="text-[1.375rem] leading-none" aria-hidden>
-                    {TAB_ICONS[item.match]}
-                  </span>
-                  {item.label}
+                  <Icon />
+                  {isOn ? (
+                    <span
+                      className="size-1 rounded-full bg-[color:var(--color-bloomora-violet)]"
+                      aria-hidden
+                    />
+                  ) : null}
                 </span>
               </NavLink>
             )

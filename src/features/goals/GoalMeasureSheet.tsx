@@ -103,10 +103,22 @@ export function GoalMeasureSheet({
 
   const isMax = measure.direction === 'max'
   const over = isMax && target > 0 && amountNum > target
-  const fraction = target > 0 ? Math.min(1, amountNum / target) : 0
+  const fraction = target > 0 ? Math.min(1, Math.max(0, amountNum / target)) : 0
   const step = target >= 1000 ? 100 : 1
   const ringR = 46
   const ringC = 2 * Math.PI * ringR
+  const amountLabel = formatMeasureNumber(amountNum)
+  const targetLabel = formatMeasureNumber(target)
+  const ringDigits = Math.max(
+    String(Math.floor(Math.abs(amountNum))).length,
+    String(Math.floor(Math.abs(target))).length,
+  )
+  const ringValueClass =
+    ringDigits >= 7
+      ? 'text-[clamp(0.72rem,2.6vw,0.88rem)]'
+      : ringDigits >= 5
+        ? 'text-[clamp(0.88rem,3.2vw,1.05rem)]'
+        : 'text-[clamp(1.05rem,3.8vw,1.25rem)]'
 
   const amountHint =
     target <= 0
@@ -168,8 +180,8 @@ export function GoalMeasureSheet({
 
         {measure.kind === 'amount' ? (
           <div className="flex flex-col items-center gap-[1.3125rem]">
-            <div className="relative size-[6.875rem]">
-              <svg viewBox="0 0 110 110" className="size-full -rotate-90" aria-hidden>
+            <div className="relative mx-auto size-[clamp(8rem,30vw,9.5rem)] shrink-0 overflow-hidden">
+              <svg viewBox="0 0 110 110" className="absolute inset-0 size-full -rotate-90" aria-hidden>
                 <circle cx="55" cy="55" r={ringR} fill="none" strokeWidth="8" className="stroke-[color:var(--bloomora-surface-3)]" />
                 <circle
                   cx="55"
@@ -186,11 +198,23 @@ export function GoalMeasureSheet({
                   )}
                 />
               </svg>
-              <div className="absolute inset-0 flex flex-col items-center justify-center leading-tight">
-                <span className="text-lg font-bold tabular-nums text-[color:var(--bloomora-text)]">
-                  {formatMeasureNumber(amountNum)} / {formatMeasureNumber(target)}
-                </span>
-                <span className="text-xs font-semibold text-[color:var(--bloomora-text-muted)]">{unit}</span>
+              <div className="absolute inset-0 grid place-items-center px-[1.1rem]">
+                <div className="flex max-w-full flex-col items-center justify-center text-center leading-[1.15]">
+                  <span
+                    className={cn(
+                      'max-w-full whitespace-nowrap font-bold tabular-nums text-[color:var(--bloomora-text)]',
+                      ringValueClass,
+                    )}
+                  >
+                    {amountLabel}
+                  </span>
+                  <span className="max-w-full whitespace-nowrap text-[clamp(0.62rem,2.4vw,0.75rem)] font-semibold tabular-nums text-[color:var(--bloomora-text-muted)]">
+                    de {targetLabel}
+                  </span>
+                  <span className="max-w-full whitespace-nowrap text-[clamp(0.58rem,2.2vw,0.7rem)] font-semibold text-[color:var(--bloomora-text-muted)]">
+                    {unit}
+                  </span>
+                </div>
               </div>
             </div>
             <div className="flex w-full items-center gap-2">

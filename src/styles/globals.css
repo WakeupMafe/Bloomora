@@ -1978,6 +1978,41 @@
   padding: clamp(10px, 1.5vw, 20px);
 }
 
+/* C26: Inicio en móvil/nativo a todo el ancho, centrado, margen lateral chico y parejo.
+   Sin media queries: 10px (≤599px), 32px (600–1023px), 48px (≥1024px, escritorio igual que hoy). */
+.dashboard-home.app-shell-padding--dashboard {
+  box-sizing: border-box;
+  width: 100%;
+  margin-inline: auto;
+  overflow-x: clip;
+  padding-inline: clamp(
+    10px,
+    calc(10px + max(0px, 100vw - 599px) * 22),
+    clamp(32px, calc(32px + max(0px, 100vw - 1023px) * 16), 48px)
+  );
+}
+
+.dashboard-home .dashboard-day-pair,
+.dashboard-home .dashboard-day-pair > *,
+.dashboard-home .dashboard-day-card,
+.dashboard-home .dashboard-panel-card {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  margin-inline: auto;
+}
+
+/* Padding interno: 14px (≤599px), 20px (tablet), 28px (≥1024px) */
+.dashboard-home .dashboard-day-card,
+.dashboard-home .dashboard-panel-card {
+  padding-inline: clamp(
+    14px,
+    calc(14px + max(0px, 100vw - 599px) * 6),
+    clamp(20px, calc(20px + max(0px, 100vw - 1023px) * 8), 28px)
+  );
+}
+
 @media (max-width: 599px) {
   .bloomora-lists-detail.bloomora-lists-pad {
     padding: 0;

@@ -14,7 +14,7 @@ export function DayHomePage() {
   useAutoPurgePreviousAgendaMonth(cedula);
 
   return (
-    <main className="app-shell-padding--dashboard mx-auto w-full max-w-[1184px]">
+    <main className="dashboard-home app-shell-padding--dashboard mx-auto w-full max-w-[1184px]">
       <DashboardGreeting />
 
       <div className="grid min-w-0 grid-cols-1 gap-4 min-[600px]:gap-6 min-[1024px]:grid-cols-2 min-[1024px]:gap-6">
