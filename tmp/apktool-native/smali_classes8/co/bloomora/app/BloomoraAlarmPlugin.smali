@@ -24,7 +24,7 @@
 
     if-eqz p0, :cond_2b
 
-    .line 301
+    .line 391
     invoke-virtual {p0, p1}, Lcom/getcapacitor/JSObject;->has(Ljava/lang/String;)Z
 
     move-result v0
@@ -39,7 +39,7 @@
 
     goto :goto_2b
 
-    .line 303
+    .line 393
     :cond_f
     :try_start_f
     invoke-virtual {p0, p1}, Lcom/getcapacitor/JSObject;->getInteger(Ljava/lang/String;)Ljava/lang/Integer;
@@ -54,7 +54,7 @@
 
     return p0
 
-    .line 307
+    .line 397
     :catch_18
     :try_start_18
     invoke-virtual {p0, p1}, Lcom/getcapacitor/JSObject;->getDouble(Ljava/lang/String;)D
@@ -67,7 +67,7 @@
 
     return p0
 
-    .line 311
+    .line 401
     :catch_1e
     :try_start_1e
     invoke-virtual {p0, p1}, Lcom/getcapacitor/JSObject;->get(Ljava/lang/String;)Ljava/lang/Object;
@@ -97,7 +97,7 @@
 
     if-eqz p0, :cond_27
 
-    .line 318
+    .line 408
     invoke-virtual {p0, p1}, Lcom/getcapacitor/JSObject;->has(Ljava/lang/String;)Z
 
     move-result v0
@@ -112,7 +112,7 @@
 
     goto :goto_27
 
-    .line 320
+    .line 410
     :cond_f
     :try_start_f
     invoke-virtual {p0, p1}, Lcom/getcapacitor/JSObject;->getDouble(Ljava/lang/String;)D
@@ -125,7 +125,7 @@
 
     return-wide p0
 
-    .line 324
+    .line 414
     :catch_15
     :try_start_15
     invoke-virtual {p0, p1}, Lcom/getcapacitor/JSObject;->getLong(Ljava/lang/String;)J
@@ -136,7 +136,7 @@
 
     return-wide p0
 
-    .line 328
+    .line 418
     :catch_1a
     :try_start_1a
     invoke-virtual {p0, p1}, Lcom/getcapacitor/JSObject;->get(Ljava/lang/String;)Ljava/lang/Object;
@@ -166,7 +166,7 @@
 
     if-eqz p0, :cond_16
 
-    .line 335
+    .line 425
     invoke-virtual {p0, p1}, Lcom/getcapacitor/JSObject;->has(Ljava/lang/String;)Z
 
     move-result v0
@@ -181,7 +181,7 @@
 
     goto :goto_16
 
-    .line 337
+    .line 427
     :cond_f
     :try_start_f
     invoke-virtual {p0, p1}, Lcom/getcapacitor/JSObject;->getString(Ljava/lang/String;)Ljava/lang/String;
@@ -209,14 +209,14 @@
 
     const-string v0, "events"
 
-    .line 254
+    .line 344
     invoke-virtual {p1, v0}, Lcom/getcapacitor/PluginCall;->getArray(Ljava/lang/String;)Lcom/getcapacitor/JSArray;
 
     move-result-object v0
 
     if-eqz v0, :cond_4a
 
-    .line 255
+    .line 345
     invoke-virtual {v0}, Lcom/getcapacitor/JSArray;->length()I
 
     move-result v1
@@ -225,7 +225,7 @@
 
     goto :goto_4a
 
-    .line 259
+    .line 349
     :cond_f
     invoke-virtual {p1}, Lcom/getcapacitor/PluginCall;->getData()Lcom/getcapacitor/JSObject;
 
@@ -235,7 +235,7 @@
 
     const-string v3, "Tabata"
 
-    .line 260
+    .line 350
     invoke-static {v1, v2, v3}, Lco/bloomora/app/BloomoraAlarmPlugin;->readString(Lcom/getcapacitor/JSObject;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
 
     move-result-object v2
@@ -248,7 +248,7 @@
 
     const-string v5, "muted"
 
-    .line 261
+    .line 351
     invoke-virtual {v1, v5, v4}, Lcom/getcapacitor/JSObject;->optBoolean(Ljava/lang/String;Z)Z
 
     move-result v1
@@ -257,7 +257,7 @@
 
     move v4, v3
 
-    .line 263
+    .line 353
     :cond_28
     :try_start_28
     invoke-virtual {p0}, Lco/bloomora/app/BloomoraAlarmPlugin;->getContext()Landroid/content/Context;
@@ -270,17 +270,17 @@
 
     invoke-static {v1, v0, v2, v4}, Lco/bloomora/app/BloomoraTabataService;->start(Landroid/content/Context;Ljava/lang/String;Ljava/lang/String;Z)V
 
-    .line 264
+    .line 354
     new-instance v0, Lcom/getcapacitor/JSObject;
 
     invoke-direct {v0}, Lcom/getcapacitor/JSObject;-><init>()V
 
     const-string v1, "armed"
 
-    .line 265
+    .line 355
     invoke-virtual {v0, v1, v3}, Lcom/getcapacitor/JSObject;->put(Ljava/lang/String;Z)Lcom/getcapacitor/JSObject;
 
-    .line 266
+    .line 356
     invoke-virtual {p1, v0}, Lcom/getcapacitor/PluginCall;->resolve(Lcom/getcapacitor/JSObject;)V
     :try_end_40
     .catch Ljava/lang/Exception; {:try_start_28 .. :try_end_40} :catch_41
@@ -290,7 +290,7 @@
     :catch_41
     move-exception v0
 
-    .line 268
+    .line 358
     invoke-virtual {v0}, Ljava/lang/Exception;->getMessage()Ljava/lang/String;
 
     move-result-object v0
@@ -304,7 +304,7 @@
     :goto_4a
     const-string v0, "events required"
 
-    .line 256
+    .line 346
     invoke-virtual {p1, v0}, Lcom/getcapacitor/PluginCall;->reject(Ljava/lang/String;)V
 
     return-void
@@ -317,7 +317,7 @@
 
     move-object/from16 v1, p1
 
-    .line 201
+    .line 291
     invoke-virtual/range {p1 .. p1}, Lcom/getcapacitor/PluginCall;->getData()Lcom/getcapacitor/JSObject;
 
     move-result-object v0
@@ -326,7 +326,7 @@
 
     const-string v3, "id"
 
-    .line 202
+    .line 292
     invoke-static {v0, v3, v2}, Lco/bloomora/app/BloomoraAlarmPlugin;->readInt(Lcom/getcapacitor/JSObject;Ljava/lang/String;I)I
 
     move-result v2
@@ -335,7 +335,7 @@
 
     const-string v14, "at"
 
-    .line 203
+    .line 293
     invoke-static {v0, v14, v4, v5}, Lco/bloomora/app/BloomoraAlarmPlugin;->readLong(Lcom/getcapacitor/JSObject;Ljava/lang/String;J)J
 
     move-result-wide v12
@@ -355,7 +355,7 @@
 
     const-string v5, "Pomodoro en curso"
 
-    .line 208
+    .line 298
     invoke-static {v0, v4, v5}, Lco/bloomora/app/BloomoraAlarmPlugin;->readString(Lcom/getcapacitor/JSObject;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
 
     move-result-object v8
@@ -364,7 +364,7 @@
 
     const-string v5, "Bloomora sigue contando en segundo plano"
 
-    .line 209
+    .line 299
     invoke-static {v0, v4, v5}, Lco/bloomora/app/BloomoraAlarmPlugin;->readString(Lcom/getcapacitor/JSObject;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
 
     move-result-object v9
@@ -373,7 +373,7 @@
 
     const-string v5, "Tiempo terminado"
 
-    .line 210
+    .line 300
     invoke-static {v0, v4, v5}, Lco/bloomora/app/BloomoraAlarmPlugin;->readString(Lcom/getcapacitor/JSObject;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
 
     move-result-object v10
@@ -382,7 +382,7 @@
 
     const-string v5, "Abre Bloomora para continuar"
 
-    .line 211
+    .line 301
     invoke-static {v0, v4, v5}, Lco/bloomora/app/BloomoraAlarmPlugin;->readString(Lcom/getcapacitor/JSObject;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
 
     move-result-object v11
@@ -391,7 +391,7 @@
 
     const-string v5, "pomodoro"
 
-    .line 212
+    .line 302
     invoke-static {v0, v4, v5}, Lco/bloomora/app/BloomoraAlarmPlugin;->readString(Lcom/getcapacitor/JSObject;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
 
     move-result-object v15
@@ -400,12 +400,12 @@
 
     const-string v5, "/app/pomodoro"
 
-    .line 213
+    .line 303
     invoke-static {v0, v4, v5}, Lco/bloomora/app/BloomoraAlarmPlugin;->readString(Lcom/getcapacitor/JSObject;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
 
     move-result-object v0
 
-    .line 216
+    .line 306
     :try_start_4e
     invoke-virtual/range {p0 .. p0}, Lco/bloomora/app/BloomoraAlarmPlugin;->getContext()Landroid/content/Context;
 
@@ -421,10 +421,10 @@
 
     move-object v13, v0
 
-    .line 215
+    .line 305
     invoke-static/range {v4 .. v13}, Lco/bloomora/app/BloomoraTimerService;->start(Landroid/content/Context;IJLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
 
-    .line 217
+    .line 307
     new-instance v0, Lcom/getcapacitor/JSObject;
 
     invoke-direct {v0}, Lcom/getcapacitor/JSObject;-><init>()V
@@ -433,18 +433,18 @@
 
     const/4 v5, 0x1
 
-    .line 218
+    .line 308
     invoke-virtual {v0, v4, v5}, Lcom/getcapacitor/JSObject;->put(Ljava/lang/String;Z)Lcom/getcapacitor/JSObject;
 
-    .line 219
+    .line 309
     invoke-virtual {v0, v3, v2}, Lcom/getcapacitor/JSObject;->put(Ljava/lang/String;I)Lcom/getcapacitor/JSObject;
 
     move-wide/from16 v2, v16
 
-    .line 220
+    .line 310
     invoke-virtual {v0, v14, v2, v3}, Lcom/getcapacitor/JSObject;->put(Ljava/lang/String;J)Lcom/getcapacitor/JSObject;
 
-    .line 221
+    .line 311
     invoke-virtual {v1, v0}, Lcom/getcapacitor/PluginCall;->resolve(Lcom/getcapacitor/JSObject;)V
     :try_end_71
     .catch Ljava/lang/Exception; {:try_start_4e .. :try_end_71} :catch_72
@@ -454,7 +454,7 @@
     :catch_72
     move-exception v0
 
-    .line 223
+    .line 313
     invoke-virtual {v0}, Ljava/lang/Exception;->getMessage()Ljava/lang/String;
 
     move-result-object v0
@@ -468,7 +468,7 @@
     :goto_7b
     if-eqz v0, :cond_82
 
-    .line 205
+    .line 295
     invoke-virtual {v0}, Lcom/getcapacitor/JSObject;->toString()Ljava/lang/String;
 
     move-result-object v0
@@ -615,7 +615,7 @@
     .annotation runtime Lcom/getcapacitor/PluginMethod;
     .end annotation
 
-    .line 290
+    .line 380
     invoke-virtual {p0}, Lco/bloomora/app/BloomoraAlarmPlugin;->getContext()Landroid/content/Context;
 
     move-result-object v0
@@ -624,7 +624,7 @@
 
     const/4 v2, 0x0
 
-    .line 291
+    .line 381
     invoke-virtual {v0, v1, v2}, Landroid/content/Context;->getSharedPreferences(Ljava/lang/String;I)Landroid/content/SharedPreferences;
 
     move-result-object v0
@@ -633,7 +633,7 @@
 
     const-wide/16 v2, 0x0
 
-    .line 293
+    .line 383
     invoke-interface {v0, v1, v2, v3}, Landroid/content/SharedPreferences;->getLong(Ljava/lang/String;J)J
 
     move-result-wide v4
@@ -642,7 +642,7 @@
 
     if-lez v2, :cond_22
 
-    .line 294
+    .line 384
     invoke-interface {v0}, Landroid/content/SharedPreferences;->edit()Landroid/content/SharedPreferences$Editor;
 
     move-result-object v0
@@ -653,7 +653,7 @@
 
     invoke-interface {v0}, Landroid/content/SharedPreferences$Editor;->apply()V
 
-    .line 295
+    .line 385
     :cond_22
     new-instance v0, Lcom/getcapacitor/JSObject;
 
@@ -661,10 +661,10 @@
 
     const-string v1, "stoppedAt"
 
-    .line 296
+    .line 386
     invoke-virtual {v0, v1, v4, v5}, Lcom/getcapacitor/JSObject;->put(Ljava/lang/String;J)Lcom/getcapacitor/JSObject;
 
-    .line 297
+    .line 387
     invoke-virtual {p1, v0}, Lcom/getcapacitor/PluginCall;->resolve(Lcom/getcapacitor/JSObject;)V
 
     return-void
@@ -675,14 +675,14 @@
     .annotation runtime Lcom/getcapacitor/PluginMethod;
     .end annotation
 
-    .line 274
+    .line 364
     invoke-virtual {p0}, Lco/bloomora/app/BloomoraAlarmPlugin;->getContext()Landroid/content/Context;
 
     move-result-object v0
 
     invoke-static {v0}, Lco/bloomora/app/BloomoraTabataService;->stop(Landroid/content/Context;)V
 
-    .line 275
+    .line 365
     invoke-virtual {p1}, Lcom/getcapacitor/PluginCall;->resolve()V
 
     return-void
@@ -693,7 +693,7 @@
     .annotation runtime Lcom/getcapacitor/PluginMethod;
     .end annotation
 
-    .line 230
+    .line 320
     :try_start_0
     invoke-virtual {p1}, Lcom/getcapacitor/PluginCall;->getData()Lcom/getcapacitor/JSObject;
 
@@ -703,14 +703,14 @@
 
     const/4 v2, -0x1
 
-    .line 231
+    .line 321
     invoke-static {v0, v1, v2}, Lco/bloomora/app/BloomoraAlarmPlugin;->readInt(Lcom/getcapacitor/JSObject;Ljava/lang/String;I)I
 
     move-result v0
 
     if-lez v0, :cond_14
 
-    .line 233
+    .line 323
     invoke-virtual {p0}, Lco/bloomora/app/BloomoraAlarmPlugin;->getContext()Landroid/content/Context;
 
     move-result-object v1
@@ -720,7 +720,7 @@
     :cond_14
     const-string v0, "ids"
 
-    .line 235
+    .line 325
     invoke-virtual {p1, v0}, Lcom/getcapacitor/PluginCall;->getArray(Ljava/lang/String;)Lcom/getcapacitor/JSArray;
 
     move-result-object v0
@@ -729,7 +729,7 @@
 
     const/4 v1, 0x0
 
-    .line 237
+    .line 327
     :goto_1d
     invoke-virtual {v0}, Lcom/getcapacitor/JSArray;->length()I
 
@@ -739,7 +739,7 @@
 
     if-ge v1, v2, :cond_31
 
-    .line 239
+    .line 329
     :try_start_23
     invoke-virtual {p0}, Lco/bloomora/app/BloomoraAlarmPlugin;->getContext()Landroid/content/Context;
 
@@ -758,7 +758,7 @@
 
     goto :goto_1d
 
-    .line 244
+    .line 334
     :cond_31
     :try_start_31
     invoke-virtual {p0}, Lco/bloomora/app/BloomoraAlarmPlugin;->getContext()Landroid/content/Context;
@@ -767,7 +767,7 @@
 
     invoke-static {v0}, Lco/bloomora/app/BloomoraTimerService;->stop(Landroid/content/Context;)V
 
-    .line 245
+    .line 335
     invoke-virtual {p1}, Lcom/getcapacitor/PluginCall;->resolve()V
     :try_end_3b
     .catch Ljava/lang/Exception; {:try_start_31 .. :try_end_3b} :catch_3c
@@ -777,7 +777,7 @@
     :catch_3c
     move-exception v0
 
-    .line 247
+    .line 337
     invoke-virtual {v0}, Ljava/lang/Exception;->getMessage()Ljava/lang/String;
 
     move-result-object v0
@@ -785,6 +785,194 @@
     invoke-virtual {p1, v0}, Lcom/getcapacitor/PluginCall;->reject(Ljava/lang/String;)V
 
     :goto_44
+    return-void
+.end method
+
+.method public getPermissionStatus(Lcom/getcapacitor/PluginCall;)V
+    .registers 10
+    .annotation runtime Lcom/getcapacitor/PluginMethod;
+    .end annotation
+
+    const-string v0, "notification"
+
+    .line 198
+    invoke-virtual {p0}, Lco/bloomora/app/BloomoraAlarmPlugin;->getContext()Landroid/content/Context;
+
+    move-result-object v1
+
+    .line 199
+    new-instance v2, Lcom/getcapacitor/JSObject;
+
+    invoke-direct {v2}, Lcom/getcapacitor/JSObject;-><init>()V
+
+    const/4 v3, 0x0
+
+    const/4 v4, 0x1
+
+    .line 203
+    :try_start_d
+    sget v5, Landroid/os/Build$VERSION;->SDK_INT:I
+
+    const/16 v6, 0x21
+
+    if-lt v5, v6, :cond_1d
+
+    const-string v5, "android.permission.POST_NOTIFICATIONS"
+
+    .line 205
+    invoke-virtual {v1, v5}, Landroid/content/Context;->checkSelfPermission(Ljava/lang/String;)I
+
+    move-result v5
+
+    if-nez v5, :cond_30
+
+    :cond_1b
+    move v5, v4
+
+    goto :goto_31
+
+    .line 210
+    :cond_1d
+    invoke-virtual {v1, v0}, Landroid/content/Context;->getSystemService(Ljava/lang/String;)Ljava/lang/Object;
+
+    move-result-object v5
+
+    check-cast v5, Landroid/app/NotificationManager;
+
+    if-eqz v5, :cond_1b
+
+    .line 211
+    sget v6, Landroid/os/Build$VERSION;->SDK_INT:I
+
+    const/16 v7, 0x18
+
+    if-lt v6, v7, :cond_1b
+
+    .line 212
+    invoke-virtual {v5}, Landroid/app/NotificationManager;->areNotificationsEnabled()Z
+
+    move-result v5
+    :try_end_2f
+    .catch Ljava/lang/Exception; {:try_start_d .. :try_end_2f} :catch_30
+
+    goto :goto_31
+
+    :catch_30
+    :cond_30
+    move v5, v3
+
+    :goto_31
+    const-string v6, "notifications"
+
+    .line 218
+    invoke-virtual {v2, v6, v5}, Lcom/getcapacitor/JSObject;->put(Ljava/lang/String;Z)Lcom/getcapacitor/JSObject;
+
+    const-string v5, "exactAlarms"
+
+    .line 219
+    invoke-static {v1}, Lco/bloomora/app/BloomoraAlarmScheduler;->canScheduleExact(Landroid/content/Context;)Z
+
+    move-result v6
+
+    invoke-virtual {v2, v5, v6}, Lcom/getcapacitor/JSObject;->put(Ljava/lang/String;Z)Lcom/getcapacitor/JSObject;
+
+    .line 223
+    :try_start_3f
+    sget v5, Landroid/os/Build$VERSION;->SDK_INT:I
+
+    const/16 v6, 0x22
+
+    if-lt v5, v6, :cond_53
+
+    .line 226
+    invoke-virtual {v1, v0}, Landroid/content/Context;->getSystemService(Ljava/lang/String;)Ljava/lang/Object;
+
+    move-result-object v0
+
+    check-cast v0, Landroid/app/NotificationManager;
+
+    if-eqz v0, :cond_55
+
+    .line 227
+    invoke-virtual {v0}, Landroid/app/NotificationManager;->canUseFullScreenIntent()Z
+
+    move-result v0
+    :try_end_51
+    .catch Ljava/lang/Exception; {:try_start_3f .. :try_end_51} :catch_55
+
+    if-eqz v0, :cond_55
+
+    :cond_53
+    move v0, v4
+
+    goto :goto_56
+
+    :catch_55
+    :cond_55
+    move v0, v3
+
+    :goto_56
+    const-string v5, "fullScreenIntent"
+
+    .line 232
+    invoke-virtual {v2, v5, v0}, Lcom/getcapacitor/JSObject;->put(Ljava/lang/String;Z)Lcom/getcapacitor/JSObject;
+
+    .line 237
+    :try_start_5b
+    invoke-static {v1}, Landroid/provider/Settings;->canDrawOverlays(Landroid/content/Context;)Z
+
+    move-result v0
+    :try_end_5f
+    .catch Ljava/lang/Exception; {:try_start_5b .. :try_end_5f} :catch_60
+
+    goto :goto_61
+
+    :catch_60
+    move v0, v3
+
+    :goto_61
+    const-string v5, "overlay"
+
+    .line 242
+    invoke-virtual {v2, v5, v0}, Lcom/getcapacitor/JSObject;->put(Ljava/lang/String;Z)Lcom/getcapacitor/JSObject;
+
+    :try_start_66
+    const-string v0, "power"
+
+    .line 248
+    invoke-virtual {v1, v0}, Landroid/content/Context;->getSystemService(Ljava/lang/String;)Ljava/lang/Object;
+
+    move-result-object v0
+
+    check-cast v0, Landroid/os/PowerManager;
+
+    if-eqz v0, :cond_7b
+
+    .line 249
+    invoke-virtual {v1}, Landroid/content/Context;->getPackageName()Ljava/lang/String;
+
+    move-result-object v1
+
+    invoke-virtual {v0, v1}, Landroid/os/PowerManager;->isIgnoringBatteryOptimizations(Ljava/lang/String;)Z
+
+    move-result v0
+    :try_end_78
+    .catch Ljava/lang/Exception; {:try_start_66 .. :try_end_78} :catch_7b
+
+    if-eqz v0, :cond_7b
+
+    move v3, v4
+
+    :catch_7b
+    :cond_7b
+    const-string v0, "battery"
+
+    .line 254
+    invoke-virtual {v2, v0, v3}, Lcom/getcapacitor/JSObject;->put(Ljava/lang/String;Z)Lcom/getcapacitor/JSObject;
+
+    .line 256
+    invoke-virtual {p1, v2}, Lcom/getcapacitor/PluginCall;->resolve(Lcom/getcapacitor/JSObject;)V
+
     return-void
 .end method
 
@@ -1083,6 +1271,130 @@
     return-void
 .end method
 
+.method public openOverlaySettings(Lcom/getcapacitor/PluginCall;)V
+    .registers 7
+    .annotation runtime Lcom/getcapacitor/PluginMethod;
+    .end annotation
+
+    const-string v0, "package:"
+
+    const/high16 v1, 0x10000000
+
+    .line 263
+    :try_start_4
+    new-instance v2, Landroid/content/Intent;
+
+    const-string v3, "android.settings.action.MANAGE_OVERLAY_PERMISSION"
+
+    invoke-direct {v2, v3}, Landroid/content/Intent;-><init>(Ljava/lang/String;)V
+
+    .line 266
+    invoke-virtual {p0}, Lco/bloomora/app/BloomoraAlarmPlugin;->getContext()Landroid/content/Context;
+
+    move-result-object v3
+
+    invoke-virtual {v3}, Landroid/content/Context;->getPackageName()Ljava/lang/String;
+
+    move-result-object v3
+
+    new-instance v4, Ljava/lang/StringBuilder;
+
+    invoke-direct {v4, v0}, Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V
+
+    invoke-virtual {v4, v3}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    invoke-virtual {v4}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+
+    move-result-object v3
+
+    invoke-static {v3}, Landroid/net/Uri;->parse(Ljava/lang/String;)Landroid/net/Uri;
+
+    move-result-object v3
+
+    invoke-virtual {v2, v3}, Landroid/content/Intent;->setData(Landroid/net/Uri;)Landroid/content/Intent;
+
+    .line 267
+    invoke-virtual {v2, v1}, Landroid/content/Intent;->addFlags(I)Landroid/content/Intent;
+
+    .line 268
+    invoke-virtual {p0}, Lco/bloomora/app/BloomoraAlarmPlugin;->getContext()Landroid/content/Context;
+
+    move-result-object v3
+
+    invoke-virtual {v3, v2}, Landroid/content/Context;->startActivity(Landroid/content/Intent;)V
+
+    .line 269
+    invoke-virtual {p1}, Lcom/getcapacitor/PluginCall;->resolve()V
+    :try_end_33
+    .catch Ljava/lang/Exception; {:try_start_4 .. :try_end_33} :catch_34
+
+    goto :goto_6c
+
+    .line 272
+    :catch_34
+    :try_start_34
+    new-instance v2, Landroid/content/Intent;
+
+    const-string v3, "android.settings.APPLICATION_DETAILS_SETTINGS"
+
+    invoke-direct {v2, v3}, Landroid/content/Intent;-><init>(Ljava/lang/String;)V
+
+    .line 275
+    invoke-virtual {p0}, Lco/bloomora/app/BloomoraAlarmPlugin;->getContext()Landroid/content/Context;
+
+    move-result-object v3
+
+    invoke-virtual {v3}, Landroid/content/Context;->getPackageName()Ljava/lang/String;
+
+    move-result-object v3
+
+    new-instance v4, Ljava/lang/StringBuilder;
+
+    invoke-direct {v4, v0}, Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V
+
+    invoke-virtual {v4, v3}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    invoke-virtual {v4}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+
+    move-result-object v0
+
+    invoke-static {v0}, Landroid/net/Uri;->parse(Ljava/lang/String;)Landroid/net/Uri;
+
+    move-result-object v0
+
+    invoke-virtual {v2, v0}, Landroid/content/Intent;->setData(Landroid/net/Uri;)Landroid/content/Intent;
+
+    .line 276
+    invoke-virtual {v2, v1}, Landroid/content/Intent;->addFlags(I)Landroid/content/Intent;
+
+    .line 277
+    invoke-virtual {p0}, Lco/bloomora/app/BloomoraAlarmPlugin;->getContext()Landroid/content/Context;
+
+    move-result-object v0
+
+    invoke-virtual {v0, v2}, Landroid/content/Context;->startActivity(Landroid/content/Intent;)V
+
+    .line 278
+    invoke-virtual {p1}, Lcom/getcapacitor/PluginCall;->resolve()V
+    :try_end_63
+    .catch Ljava/lang/Exception; {:try_start_34 .. :try_end_63} :catch_64
+
+    goto :goto_6c
+
+    :catch_64
+    move-exception v0
+
+    .line 280
+    invoke-virtual {v0}, Ljava/lang/Exception;->getMessage()Ljava/lang/String;
+
+    move-result-object v0
+
+    invoke-virtual {p1, v0}, Lcom/getcapacitor/PluginCall;->reject(Ljava/lang/String;)V
+
+    :goto_6c
+    return-void
+.end method
+
 .method public requestIgnoreBatteryOptimizations(Lcom/getcapacitor/PluginCall;)V
     .registers 7
     .annotation runtime Lcom/getcapacitor/PluginMethod;
@@ -1208,7 +1520,7 @@
 
     const-string v7, "body"
 
-    const-string v8, "\u00a1Recuerda!"
+    const-string v8, "\u00c2\u00a1Recuerda!"
 
     const-string v9, "title"
 
@@ -1450,7 +1762,7 @@
     .annotation runtime Lcom/getcapacitor/PluginMethod;
     .end annotation
 
-    .line 280
+    .line 370
     invoke-virtual {p1}, Lcom/getcapacitor/PluginCall;->getData()Lcom/getcapacitor/JSObject;
 
     move-result-object v0
@@ -1461,7 +1773,7 @@
 
     const-string v2, "muted"
 
-    .line 281
+    .line 371
     invoke-virtual {v0, v2, v1}, Lcom/getcapacitor/JSObject;->optBoolean(Ljava/lang/String;Z)Z
 
     move-result v0
@@ -1470,7 +1782,7 @@
 
     const/4 v1, 0x1
 
-    .line 282
+    .line 372
     :cond_10
     invoke-virtual {p0}, Lco/bloomora/app/BloomoraAlarmPlugin;->getContext()Landroid/content/Context;
 
@@ -1478,7 +1790,7 @@
 
     invoke-static {v0, v1}, Lco/bloomora/app/BloomoraTabataService;->setMuted(Landroid/content/Context;Z)V
 
-    .line 283
+    .line 373
     invoke-virtual {p1}, Lcom/getcapacitor/PluginCall;->resolve()V
 
     return-void

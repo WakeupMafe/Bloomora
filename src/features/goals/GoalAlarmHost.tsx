@@ -14,10 +14,7 @@ import { useBloomoraGoals, useSetGoalDayMutation } from '@/hooks/useBloomoraGoal
 import { startGoalAlarmLoop, stopGoalAlarmLoop } from '@/lib/goalAlarmSounds'
 import { isBloomoraNativeApp } from '@/lib/nativePlatform'
 import { enableBloomoraPush, schedulePushGroup } from '@/lib/push/bloomoraPush'
-import {
-  addNativeNotificationListeners,
-  ensureNativeNotificationsReady,
-} from '@/lib/push/nativeNotifications'
+import { ensureNativeNotificationsReady } from '@/lib/push/nativeNotifications'
 import { toDateKeyLocal } from '@/utils/agendaTime'
 import type { MockGoalRow } from '@/data/dashboardMock'
 
@@ -36,8 +33,6 @@ export function GoalAlarmHost() {
   const [clockNow, setClockNow] = useState(() => new Date())
   const ringingId = useRef<string | null>(null)
   const lastPushSigRef = useRef<string | null>(null)
-  const goalsRef = useRef(goals)
-  goalsRef.current = goals
 
   const activeGoal = goals.find((goal) => goal.id === activeId) ?? null
 
@@ -59,15 +54,6 @@ export function GoalAlarmHost() {
     setClockNow(now)
     startGoalAlarmLoop(goal.reminder?.sound ?? 'amanecer')
   }, [])
-
-  const triggerAlarmByGoalId = useCallback(
-    (goalId: string) => {
-      const goal = goalsRef.current.find((g) => g.id === goalId)
-      if (!goal) return
-      triggerAlarm(goal, new Date())
-    },
-    [triggerAlarm],
-  )
 
   const scan = useCallback(() => {
     if (activeId || ringingId.current) return
@@ -118,20 +104,6 @@ export function GoalAlarmHost() {
       await schedulePushGroup('goals-alarm', items)
     })()
   }, [cedula, isSuccess, goals])
-
-  useEffect(() => {
-    if (!isBloomoraNativeApp()) return
-    return addNativeNotificationListeners({
-      onReceived: (extra) => {
-        if (extra?.kind !== 'goals-alarm' || typeof extra.goalId !== 'string') return
-        triggerAlarmByGoalId(extra.goalId)
-      },
-      onAction: (extra) => {
-        if (extra?.kind !== 'goals-alarm' || typeof extra.goalId !== 'string') return
-        triggerAlarmByGoalId(extra.goalId)
-      },
-    })
-  }, [triggerAlarmByGoalId])
 
   useEffect(() => {
     if (!activeId || !activeGoal) return

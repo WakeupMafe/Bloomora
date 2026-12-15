@@ -187,7 +187,7 @@
     const/4 v1, 0x0
 
     :goto_1a
-    const-string v4, "\u00a1Recuerda!"
+    const-string v4, "\u00c2\u00a1Recuerda!"
 
     if-eqz v3, :cond_28
 
@@ -599,7 +599,7 @@
 
     if-eqz v5, :cond_196
 
-    const-string v5, "Bloomora \u00b7 Pomodoro"
+    const-string v5, "Bloomora \u00c2\u00b7 Pomodoro"
 
     goto :goto_1a1
 
@@ -1303,7 +1303,7 @@
 
     move-result-object v0
 
-    const-string v1, "\u00a1Recuerda!"
+    const-string v1, "\u00c2\u00a1Recuerda!"
 
     if-eqz v0, :cond_12
 

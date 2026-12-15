@@ -11,7 +11,6 @@ import { startGoalAlarmLoop, stopGoalAlarmLoop } from '@/lib/goalAlarmSounds'
 import { isBloomoraNativeApp } from '@/lib/nativePlatform'
 import { enableBloomoraPush, schedulePushGroup } from '@/lib/push/bloomoraPush'
 import {
-  addNativeNotificationListeners,
   cancelRutinaAlarmSnoozes,
   ensureNativeNotificationsReady,
 } from '@/lib/push/nativeNotifications'
@@ -298,41 +297,6 @@ export function RutinasPushHost() {
     document.addEventListener('visibilitychange', onVis)
     return () => document.removeEventListener('visibilitychange', onVis)
   }, [])
-
-  useEffect(() => {
-    if (!isBloomoraNativeApp()) return
-    return addNativeNotificationListeners({
-      onReceived: (extra) => {
-        if (extra?.kind !== 'rutinas') return
-        const id =
-          typeof extra.rutinaId === 'string'
-            ? Number(extra.rutinaId)
-            : Number(extra.rutinaId)
-        const r = rutinas.find((x) => x.id === id)
-        if (!r || r.alarm_min != null) return
-        const dayKey = toDateKeyLocal(new Date())
-        trigger({
-          rutinaId: r.id,
-          title: labelOf(r),
-          occurrenceDate: dayKey,
-          slotKey: `${r.id}:native:${dayKey}:${Date.now()}`,
-        })
-      },
-      onAction: (extra) => {
-        if (extra?.kind !== 'rutinas') return
-        const id = Number(extra.rutinaId)
-        const r = rutinas.find((x) => x.id === id)
-        if (!r || r.alarm_min != null) return
-        const dayKey = toDateKeyLocal(new Date())
-        trigger({
-          rutinaId: r.id,
-          title: labelOf(r),
-          occurrenceDate: dayKey,
-          slotKey: `${r.id}:native:${dayKey}:${Date.now()}`,
-        })
-      },
-    })
-  }, [rutinas, trigger])
 
   useEffect(() => {
     if (!active) return

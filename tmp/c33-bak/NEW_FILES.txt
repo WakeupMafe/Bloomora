@@ -1,0 +1,9 @@
+Archivos nuevos creados por C33 (borrar en rollback):
+- tmp\apktool-native\smali_classes8\co\bloomora\app\BloomoraTimerService$1.smali
+- tmp\apktool-native\smali_classes8\co\bloomora\app\BloomoraTimerService$2.smali
+
+Rollback:
+1. Restaurar desde este bak: BloomoraTimerService.java, BloomoraAlarmReceiver.java, BloomoraAlarmPlugin.java, AndroidManifest.xml
+2. Restaurar smali_classes8_co_bloomora_app\* → tmp\apktool-native\smali_classes8\co\bloomora\app\
+3. Borrar los NEW_FILES de arriba
+4. Reinstalar tmp\Bloomora-notif-n13.apk

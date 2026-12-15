@@ -12,6 +12,7 @@ import android.media.RingtoneManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.PowerManager;
+import android.provider.Settings;
 
 /**
  * Fires when AlarmManager triggers. Posts CATEGORY_ALARM + fullScreenIntent
@@ -53,9 +54,17 @@ public class BloomoraAlarmReceiver extends BroadcastReceiver {
 
     wakeCpu(context);
     ensureChannel(context);
+    // C33 · Pomodoro: el servicio hace el aviso completo (sonido/vibración); no cortar aquí.
+    if ("pomodoro".equals(kind)) {
+      BloomoraTimerService.requestPhaseEnd(context, id, title, body, url);
+      BloomoraAlarmScheduler.forget(context, id);
+      return;
+    }
     postAlarmNotification(context, id, title, body, url, kind, snoozeCount, rutinaId);
+    // Ya sonó: quitar del store de reinicio (C28).
+    BloomoraAlarmScheduler.forget(context, id);
     // End the ongoing Pomodoro foreground service once the alarm fires.
-    if (kind == null || "pomodoro".equals(kind) || "tabata".equals(kind) || "test".equals(kind)) {
+    if (kind == null || "tabata".equals(kind) || "test".equals(kind)) {
       try {
         BloomoraTimerService.stop(context);
       } catch (Exception ignored) {
@@ -134,7 +143,7 @@ public class BloomoraAlarmReceiver extends BroadcastReceiver {
     if (nm == null) return;
 
     if ("pomodoro".equals(kind) || "tabata".equals(kind)) {
-      postTimerEndNotification(context, nm, id, title, body, url);
+      postTimerEndNotification(context, nm, id, title, body, url, false);
       return;
     }
 
@@ -202,38 +211,49 @@ public class BloomoraAlarmReceiver extends BroadcastReceiver {
       builder.setColor(0xFF7CFFB2);
     }
 
-    if ("rutina-alarm".equals(kind)) {
-      Intent stopIntent = new Intent(context, BloomoraAlarmReceiver.class);
-      stopIntent.setAction(ACTION_STOP + "." + id);
-      stopIntent.putExtra(BloomoraAlarmActivity.EXTRA_ALARM_ID, id);
-      stopIntent.putExtra(BloomoraAlarmActivity.EXTRA_RUTINA_ID, rutinaId);
-      PendingIntent stopPi =
-          PendingIntent.getBroadcast(context, id + 3_000_000, stopIntent, flags);
-      builder.addAction(0, "Detener", stopPi);
+    // Pre-O: el canal no aplica; forzar tono de alarma para que nunca quede muda.
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+      Uri alarmSound = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM);
+      if (alarmSound != null) builder.setSound(alarmSound);
+      builder.setDefaults(Notification.DEFAULT_VIBRATE);
+    }
 
-      if (snoozeCount < MAX_SNOOZES) {
-        int remaining = MAX_SNOOZES - snoozeCount;
-        Intent snoozeIntent = new Intent(context, BloomoraAlarmReceiver.class);
-        snoozeIntent.setAction(ACTION_SNOOZE + "." + id);
-        snoozeIntent.putExtra(BloomoraAlarmActivity.EXTRA_ALARM_ID, id);
-        snoozeIntent.putExtra(BloomoraAlarmActivity.EXTRA_TITLE, title);
-        snoozeIntent.putExtra(BloomoraAlarmActivity.EXTRA_BODY, body);
-        if (url != null) snoozeIntent.putExtra(BloomoraAlarmActivity.EXTRA_URL, url);
-        snoozeIntent.putExtra(BloomoraAlarmActivity.EXTRA_KIND, kind);
-        snoozeIntent.putExtra(BloomoraAlarmActivity.EXTRA_SNOOZE_COUNT, snoozeCount);
-        snoozeIntent.putExtra(BloomoraAlarmActivity.EXTRA_RUTINA_ID, rutinaId);
-        PendingIntent snoozePi =
-            PendingIntent.getBroadcast(context, id + 4_000_000, snoozeIntent, flags);
-        builder.addAction(0, "Posponer 5 min (quedan " + remaining + ")", snoozePi);
-      }
+    // Detener siempre (rutinas, metas, prueba). Posponer solo C21 rutina-alarm.
+    Intent stopIntent = new Intent(context, BloomoraAlarmReceiver.class);
+    stopIntent.setAction(ACTION_STOP + "." + id);
+    stopIntent.putExtra(BloomoraAlarmActivity.EXTRA_ALARM_ID, id);
+    stopIntent.putExtra(BloomoraAlarmActivity.EXTRA_RUTINA_ID, rutinaId);
+    if (kind != null) stopIntent.putExtra(BloomoraAlarmActivity.EXTRA_KIND, kind);
+    PendingIntent stopPi =
+        PendingIntent.getBroadcast(context, id + 3_000_000, stopIntent, flags);
+    builder.addAction(0, "Detener", stopPi);
+
+    if ("rutina-alarm".equals(kind) && snoozeCount < MAX_SNOOZES) {
+      int remaining = MAX_SNOOZES - snoozeCount;
+      Intent snoozeIntent = new Intent(context, BloomoraAlarmReceiver.class);
+      snoozeIntent.setAction(ACTION_SNOOZE + "." + id);
+      snoozeIntent.putExtra(BloomoraAlarmActivity.EXTRA_ALARM_ID, id);
+      snoozeIntent.putExtra(BloomoraAlarmActivity.EXTRA_TITLE, title);
+      snoozeIntent.putExtra(BloomoraAlarmActivity.EXTRA_BODY, body);
+      if (url != null) snoozeIntent.putExtra(BloomoraAlarmActivity.EXTRA_URL, url);
+      snoozeIntent.putExtra(BloomoraAlarmActivity.EXTRA_KIND, kind);
+      snoozeIntent.putExtra(BloomoraAlarmActivity.EXTRA_SNOOZE_COUNT, snoozeCount);
+      snoozeIntent.putExtra(BloomoraAlarmActivity.EXTRA_RUTINA_ID, rutinaId);
+      PendingIntent snoozePi =
+          PendingIntent.getBroadcast(context, id + 4_000_000, snoozeIntent, flags);
+      builder.addAction(0, "Posponer 5 min (quedan " + remaining + ")", snoozePi);
     }
 
     nm.notify(id, builder.build());
 
-    // Also try launching directly when possible (helps some OEM skins).
-    try {
-      context.startActivity(fullScreen);
-    } catch (Exception ignored) {
+    // startActivity solo con superposición (o SDK < Q). Si no, queda el aviso con sonido.
+    boolean canOverlay =
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || Settings.canDrawOverlays(context);
+    if (canOverlay) {
+      try {
+        context.startActivity(fullScreen);
+      } catch (Exception ignored) {
+      }
     }
   }
 
@@ -255,8 +275,15 @@ public class BloomoraAlarmReceiver extends BroadcastReceiver {
   }
 
   /** Fin de Pomodoro/Tabata: notificación heads-up con sonido, sin pantalla completa. */
-  private static void postTimerEndNotification(
-      Context context, NotificationManager nm, int id, String title, String body, String url) {
+  static void postTimerEndNotification(
+      Context context,
+      NotificationManager nm,
+      int id,
+      String title,
+      String body,
+      String url,
+      boolean withStopAction) {
+    if (nm == null) return;
     int flags = PendingIntent.FLAG_UPDATE_CURRENT;
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
       flags |= PendingIntent.FLAG_IMMUTABLE;
@@ -290,6 +317,16 @@ public class BloomoraAlarmReceiver extends BroadcastReceiver {
         .setContentIntent(contentPi);
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
       builder.setColor(0xFFC2417A);
+    }
+    // C33 · Detener apaga sonido/vibración del aviso de fin de fase Pomodoro.
+    if (withStopAction) {
+      Intent stopIntent = new Intent(context, BloomoraTimerService.class);
+      stopIntent.setAction(BloomoraTimerService.ACTION_STOP_ALERT);
+      PendingIntent stopPi =
+          PendingIntent.getService(context, id + 2_200_000, stopIntent, flags);
+      builder.addAction(0, "Detener", stopPi);
+      builder.setOngoing(true);
+      builder.setAutoCancel(false);
     }
     nm.notify(id, builder.build());
   }

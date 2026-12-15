@@ -290,7 +290,7 @@
 
     new-instance v1, Ljava/lang/StringBuilder;
 
-    const-string v2, "Tabata en curso \u00b7 "
+    const-string v2, "Tabata en curso \u00c2\u00b7 "
 
     invoke-direct {v1, v2}, Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V
 

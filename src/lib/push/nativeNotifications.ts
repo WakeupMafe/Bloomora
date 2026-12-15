@@ -182,6 +182,14 @@ const NATIVE_ALARM_GROUPS = new Set<NativePushGroup | 'test'>([
   'test',
 ])
 
+export type NativePermissionStatus = {
+  notifications: boolean
+  exactAlarms: boolean
+  fullScreenIntent: boolean
+  overlay: boolean
+  battery: boolean
+}
+
 type BloomoraAlarmPlugin = {
   schedule: (opts: {
     alarms: Array<{
@@ -199,6 +207,8 @@ type BloomoraAlarmPlugin = {
   canScheduleExact?: () => Promise<{ value: boolean }>
   openExactAlarmSettings?: () => Promise<void>
   openFullScreenIntentSettings?: () => Promise<void>
+  openOverlaySettings?: () => Promise<void>
+  getPermissionStatus?: () => Promise<NativePermissionStatus>
   /** Foreground service + end alarm (sobrevive swipe/force-kill en OEM agresivos). */
   armTimer?: (opts: {
     id: number
@@ -365,6 +375,13 @@ function getAlarmPlugin(): BloomoraAlarmPlugin | null {
           'BloomoraAlarm',
           'openFullScreenIntentSettings',
         ) as Promise<void>,
+      openOverlaySettings: () =>
+        cap.nativePromise!('BloomoraAlarm', 'openOverlaySettings') as Promise<void>,
+      getPermissionStatus: () =>
+        cap.nativePromise!(
+          'BloomoraAlarm',
+          'getPermissionStatus',
+        ) as Promise<NativePermissionStatus>,
       armTimer: (opts) =>
         cap.nativePromise!('BloomoraAlarm', 'armTimer', opts as never) as Promise<{
           armed?: boolean
@@ -599,23 +616,69 @@ export async function openFullScreenIntentSettings(): Promise<void> {
 export async function getNativeAlarmHealth(): Promise<{
   exact: boolean
   battery: boolean
+  overlay: boolean
+  fullScreenIntent: boolean
+  notifications: boolean
 }> {
-  const alarm = getAlarmPlugin()
-  let exact = true
-  let battery = true
+  const status = await getNativePermissionStatus()
+  return {
+    exact: status.exactAlarms,
+    battery: status.battery,
+    overlay: status.overlay,
+    fullScreenIntent: status.fullScreenIntent,
+    notifications: status.notifications,
+  }
+}
+
+/** Estado completo de permisos nativos (C28). */
+export async function getNativePermissionStatus(): Promise<NativePermissionStatus> {
+  const fallback: NativePermissionStatus = {
+    notifications: true,
+    exactAlarms: true,
+    fullScreenIntent: true,
+    overlay: true,
+    battery: true,
+  }
+  if (!isBloomoraNativeApp()) return fallback
   try {
-    const r = await alarm?.canScheduleExact?.()
-    if (r && r.value === false) exact = false
+    const r = await getAlarmPlugin()?.getPermissionStatus?.()
+    if (r) {
+      return {
+        notifications: r.notifications !== false,
+        exactAlarms: r.exactAlarms !== false,
+        fullScreenIntent: r.fullScreenIntent !== false,
+        overlay: r.overlay !== false,
+        battery: r.battery !== false,
+      }
+    }
+  } catch {
+    /* APK anterior */
+  }
+  // Fallback a métodos sueltos de APKs previas.
+  const health = { ...fallback }
+  try {
+    const r = await getAlarmPlugin()?.canScheduleExact?.()
+    if (r && r.value === false) health.exactAlarms = false
   } catch {
     /* opcional */
   }
   try {
-    const r = await alarm?.isIgnoringBatteryOptimizations?.()
-    if (r && r.value === false) battery = false
+    const r = await getAlarmPlugin()?.isIgnoringBatteryOptimizations?.()
+    if (r && r.value === false) health.battery = false
   } catch {
-    /* APK anterior sin el método */
+    /* opcional */
   }
-  return { exact, battery }
+  return health
+}
+
+/** Abre Ajustes de "Mostrar sobre otras apps". */
+export async function openOverlaySettings(): Promise<void> {
+  if (!isBloomoraNativeApp()) return
+  try {
+    await getAlarmPlugin()?.openOverlaySettings?.()
+  } catch {
+    /* el usuario puede cancelar */
+  }
 }
 
 /** Pide a Android quitar la optimización de batería para Bloomora. */
@@ -698,10 +761,14 @@ function toNativeNotification(
 
 /** C20 · ids de los avisos nativos de agenda (AlarmManager), para poder cancelarlos al reprogramar. */
 const AGENDA_IDS_KEY = 'bloomora-agenda-native-ids'
+/** C28 · ids AlarmManager-only (sin LocalNotification duplicada). */
+const GOALS_ALARM_IDS_KEY = 'bloomora-goals-alarm-native-ids'
+const RUTINAS_REMINDER_IDS_KEY = 'bloomora-rutinas-reminder-native-ids'
+const TEST_ALARM_IDS_KEY = 'bloomora-test-native-ids'
 
-function readAgendaNativeIds(): number[] {
+function readStoredNativeIds(key: string): number[] {
   try {
-    const raw = window.localStorage.getItem(AGENDA_IDS_KEY)
+    const raw = window.localStorage.getItem(key)
     const parsed: unknown = raw ? JSON.parse(raw) : []
     return Array.isArray(parsed)
       ? parsed.map(Number).filter((n) => Number.isFinite(n) && n > 0)
@@ -711,12 +778,44 @@ function readAgendaNativeIds(): number[] {
   }
 }
 
-function writeAgendaNativeIds(ids: number[]): void {
+function writeStoredNativeIds(key: string, ids: number[]): void {
   try {
-    window.localStorage.setItem(AGENDA_IDS_KEY, JSON.stringify(ids))
+    window.localStorage.setItem(key, JSON.stringify(ids))
   } catch {
     /* sin storage */
   }
+}
+
+function readAgendaNativeIds(): number[] {
+  return readStoredNativeIds(AGENDA_IDS_KEY)
+}
+
+function writeAgendaNativeIds(ids: number[]): void {
+  writeStoredNativeIds(AGENDA_IDS_KEY, ids)
+}
+
+function readGoalsAlarmNativeIds(): number[] {
+  return readStoredNativeIds(GOALS_ALARM_IDS_KEY)
+}
+
+function writeGoalsAlarmNativeIds(ids: number[]): void {
+  writeStoredNativeIds(GOALS_ALARM_IDS_KEY, ids)
+}
+
+function readRutinasReminderNativeIds(): number[] {
+  return readStoredNativeIds(RUTINAS_REMINDER_IDS_KEY)
+}
+
+function writeRutinasReminderNativeIds(ids: number[]): void {
+  writeStoredNativeIds(RUTINAS_REMINDER_IDS_KEY, ids)
+}
+
+function readTestAlarmNativeIds(): number[] {
+  return readStoredNativeIds(TEST_ALARM_IDS_KEY)
+}
+
+function writeTestAlarmNativeIds(ids: number[]): void {
+  writeStoredNativeIds(TEST_ALARM_IDS_KEY, ids)
 }
 
 function enqueue(group: string, task: () => Promise<void>): Promise<void> {
@@ -776,8 +875,16 @@ export function scheduleNativeGroup(
       }
       if (group === 'rutinas') {
         const prevPlanned = readRutinaAlarmPlannedIds()
-        if (prevPlanned.length) await cancelDeskClockAlarms(prevPlanned)
+        const prevReminders = readRutinasReminderNativeIds()
+        const toCancel = [...new Set([...prevPlanned, ...prevReminders])]
+        if (toCancel.length) await cancelDeskClockAlarms(toCancel)
         writeRutinaAlarmPlannedIds([])
+        writeRutinasReminderNativeIds([])
+      }
+      if (group === 'goals-alarm') {
+        const prev = readGoalsAlarmNativeIds()
+        if (prev.length) await cancelDeskClockAlarms(prev)
+        writeGoalsAlarmNativeIds([])
       }
       return
     }
@@ -791,9 +898,13 @@ export function scheduleNativeGroup(
       const oldIds = await pendingIdsForGroup(plugin, group)
       if (oldIds.length) {
         await plugin.cancel({ notifications: oldIds.map((id) => ({ id })) })
-        await cancelDeskClockAlarms(oldIds, {
-          stopTimerService: group === 'pomodoro',
-        })
+        // C28 · rutinas / goals-alarm ya no usan LocalNotification+AlarmManager a la vez;
+        // no cancelar DeskClock aquí para esos grupos (se cancelan por ids guardados abajo).
+        if (group !== 'rutinas' && group !== 'goals-alarm') {
+          await cancelDeskClockAlarms(oldIds, {
+            stopTimerService: group === 'pomodoro',
+          })
+        }
       } else if (group === 'pomodoro') {
         await cancelDeskClockAlarms([], { stopTimerService: true })
       }
@@ -805,6 +916,11 @@ export function scheduleNativeGroup(
       const storedIds = readAgendaNativeIds()
       if (storedIds.length) await cancelDeskClockAlarms(storedIds)
       writeAgendaNativeIds([])
+    }
+    if (group === 'goals-alarm') {
+      const storedIds = readGoalsAlarmNativeIds()
+      if (storedIds.length) await cancelDeskClockAlarms(storedIds)
+      writeGoalsAlarmNativeIds([])
     }
 
     // Pomodoro: UN solo aviso nativo (setAlarmClock + servicio del temporizador), id fijo.
@@ -837,6 +953,9 @@ export function scheduleNativeGroup(
       const prevPlanned = readRutinaAlarmPlannedIds()
       if (prevPlanned.length) await cancelDeskClockAlarms(prevPlanned)
       writeRutinaAlarmPlannedIds([])
+      const prevReminders = readRutinasReminderNativeIds()
+      if (prevReminders.length) await cancelDeskClockAlarms(prevReminders)
+      writeRutinasReminderNativeIds([])
 
       if (alarmOnly.length) {
         const plannedAlarms = alarmOnly.map((item) => {
@@ -892,6 +1011,32 @@ export function scheduleNativeGroup(
       return
     }
 
+    // C28 · rutinas (recordatorios), goals-alarm y test: SOLO AlarmManager (sin LocalNotification).
+    if (group === 'rutinas') {
+      writeRutinasReminderNativeIds(planned.map((p) => p.id))
+      await scheduleDeskClockAlarms(
+        'rutinas',
+        planned.map((p) => ({
+          ...p,
+          url: p.url ?? '/app/routines',
+          kind: p.kind ?? 'rutinas',
+        })),
+      )
+      return
+    }
+    if (group === 'goals-alarm') {
+      writeGoalsAlarmNativeIds(planned.map((p) => p.id))
+      await scheduleDeskClockAlarms(
+        'goals-alarm',
+        planned.map((p) => ({
+          ...p,
+          url: p.url ?? '/app',
+          kind: 'goals-alarm',
+        })),
+      )
+      return
+    }
+
     if (planned.length === 0) return
 
     try {
@@ -927,21 +1072,25 @@ export function cancelNativeGroup(group: NativePushGroup): Promise<void> {
     }
     const agendaIds = group === 'agenda' ? readAgendaNativeIds() : []
     if (group === 'agenda') writeAgendaNativeIds([])
+    const goalsAlarmIds = group === 'goals-alarm' ? readGoalsAlarmNativeIds() : []
+    if (group === 'goals-alarm') writeGoalsAlarmNativeIds([])
     const rutinaAlarmIds =
       group === 'rutinas'
         ? [
             ...readRutinaAlarmPlannedIds(),
+            ...readRutinasReminderNativeIds(),
             ...readKnownAlarmRutinaIds().map(rutinaAlarmSnoozeId),
           ]
         : []
     if (group === 'rutinas') {
       writeRutinaAlarmPlannedIds([])
+      writeRutinasReminderNativeIds([])
       writeKnownAlarmRutinaIds([])
     }
     await cancelDeskClockAlarms(
       group === 'pomodoro'
         ? [...ids, POMODORO_ALARM_ID]
-        : [...ids, ...agendaIds, ...rutinaAlarmIds],
+        : [...ids, ...agendaIds, ...goalsAlarmIds, ...rutinaAlarmIds],
       { stopTimerService: group === 'pomodoro' },
     )
   })
@@ -1016,30 +1165,33 @@ export async function consumeNativeTabataStop(): Promise<number | null> {
   }
 }
 
-/** Programa un aviso de prueba en N segundos (canal alarmas + AlarmManager). */
+/** Programa un aviso de prueba en N segundos (solo AlarmManager nativo, C28). */
 export async function scheduleNativeTestNotification(
   delaySec = 5,
 ): Promise<boolean> {
   if (!isBloomoraNativeApp()) return false
   if (!(await ensureNativeNotificationsReady())) return false
-  const plugin = getPlugin()
-  if (!plugin) return false
+  const prev = readTestAlarmNativeIds()
+  if (prev.length) await cancelDeskClockAlarms(prev)
+  writeTestAlarmNativeIds([])
+  // Limpia LocalNotifications viejas de pruebas anteriores (migración C28).
+  try {
+    const plugin = getPlugin()
+    if (plugin) {
+      const pending = await plugin.getPending()
+      const stale = pending.notifications
+        .map((n) => Number(n.id))
+        .filter((id) => id >= ID_BASE.test && id < ID_BASE.test + ID_SPAN)
+      if (stale.length) {
+        await plugin.cancel({ notifications: stale.map((id) => ({ id })) })
+      }
+    }
+  } catch {
+    /* opcional */
+  }
   const id = ID_BASE.test + (Math.floor(Date.now() / 1000) % 100_000)
   const at = Date.now() + delaySec * 1000
-  await plugin.schedule({
-    notifications: [
-      {
-        ...toNativeNotification('test', {
-          id,
-          title: '¡Recuerda!',
-          body: 'Prueba de alarma Bloomora',
-          at,
-          tag: 'bloomora-test',
-        }),
-        extra: { kind: 'test', tag: 'bloomora-test', url: '/app' },
-      },
-    ],
-  })
+  writeTestAlarmNativeIds([id])
   await scheduleDeskClockAlarms('test', [
     {
       id,
@@ -1047,6 +1199,7 @@ export async function scheduleNativeTestNotification(
       body: 'Prueba de alarma Bloomora',
       at,
       url: '/app',
+      kind: 'test',
     },
   ])
   return true

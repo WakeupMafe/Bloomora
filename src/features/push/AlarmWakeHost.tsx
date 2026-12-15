@@ -14,8 +14,9 @@ type WakeAlarm = {
 }
 
 /**
- * Si Android abre Bloomora por full-screen intent / toque de notificación
- * y no hay host específico que capture el aviso, muestra el modal Bloomy.
+ * Fallback Bloomy para avisos que aún llegan por LocalNotifications.
+ * C28 · rutinas, goals-alarm y test van solo por AlarmManager + BloomoraAlarmActivity;
+ * no abrir un segundo modal encima de la Activity nativa.
  */
 export function AlarmWakeHost() {
   const [alarm, setAlarm] = useState<WakeAlarm | null>(null)
@@ -30,38 +31,26 @@ export function AlarmWakeHost() {
 
   const wake = useCallback((extra: NativeNotificationExtra) => {
     const kind = extra.kind
+    // Cubiertos por BloomoraAlarmActivity (pantalla completa nativa).
     if (
-      kind !== 'goals-alarm' &&
-      kind !== 'rutinas' &&
-      kind !== 'test' &&
-      !String(extra.tag || '').includes('bloomora-test')
+      kind === 'goals-alarm' ||
+      kind === 'rutinas' ||
+      kind === 'rutina-alarm' ||
+      kind === 'test' ||
+      kind === 'agenda' ||
+      String(extra.tag || '').includes('bloomora-test')
     ) {
       return
     }
-    // Si ya hay un modal de meta/agenda/rutina activo, no pisar.
     if (document.querySelector('[role="alertdialog"]')) return
     if (ringing.current) return
 
     ringing.current = true
-    const detail =
-      kind === 'agenda'
-        ? 'Tu bloque de agenda'
-        : kind === 'rutinas'
-          ? 'Tu rutina'
-          : kind === 'goals-alarm'
-            ? 'Tu meta'
-            : 'Aviso de Bloomora'
-
     setClockNow(new Date())
     setAlarm({
       title: '¡Recuerda!',
-      subtitle:
-        kind === 'agenda'
-          ? 'En breve empieza tu bloque'
-          : kind === 'rutinas'
-            ? 'Toca tu rutina'
-            : 'Estás comprometido con',
-      detail,
+      subtitle: 'Aviso de Bloomora',
+      detail: 'Toca para continuar',
     })
     startGoalAlarmLoop('amanecer')
   }, [])

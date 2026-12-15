@@ -192,6 +192,96 @@ public class BloomoraAlarmPlugin extends Plugin {
     }
   }
 
+  /** C28 · Estado de permisos para alarmas a pantalla completa con la app cerrada. */
+  @PluginMethod
+  public void getPermissionStatus(PluginCall call) {
+    android.content.Context ctx = getContext();
+    JSObject ret = new JSObject();
+
+    boolean notifications = true;
+    try {
+      if (android.os.Build.VERSION.SDK_INT >= 33) {
+        notifications =
+            ctx.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
+                == android.content.pm.PackageManager.PERMISSION_GRANTED;
+      } else {
+        android.app.NotificationManager nm =
+            (android.app.NotificationManager)
+                ctx.getSystemService(android.content.Context.NOTIFICATION_SERVICE);
+        if (nm != null && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.N) {
+          notifications = nm.areNotificationsEnabled();
+        }
+      }
+    } catch (Exception ignored) {
+      notifications = false;
+    }
+    ret.put("notifications", notifications);
+    ret.put("exactAlarms", BloomoraAlarmScheduler.canScheduleExact(ctx));
+
+    boolean fullScreenIntent = true;
+    try {
+      if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+        android.app.NotificationManager nm =
+            (android.app.NotificationManager)
+                ctx.getSystemService(android.content.Context.NOTIFICATION_SERVICE);
+        fullScreenIntent = nm != null && nm.canUseFullScreenIntent();
+      }
+    } catch (Exception ignored) {
+      fullScreenIntent = false;
+    }
+    ret.put("fullScreenIntent", fullScreenIntent);
+
+    boolean overlay = true;
+    try {
+      if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) {
+        overlay = android.provider.Settings.canDrawOverlays(ctx);
+      }
+    } catch (Exception ignored) {
+      overlay = false;
+    }
+    ret.put("overlay", overlay);
+
+    boolean battery = true;
+    try {
+      if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) {
+        android.os.PowerManager pm =
+            (android.os.PowerManager) ctx.getSystemService(android.content.Context.POWER_SERVICE);
+        battery = pm != null && pm.isIgnoringBatteryOptimizations(ctx.getPackageName());
+      }
+    } catch (Exception ignored) {
+      battery = false;
+    }
+    ret.put("battery", battery);
+
+    call.resolve(ret);
+  }
+
+  /** C28 · Abre Ajustes de "Mostrar sobre otras apps" para este package. */
+  @PluginMethod
+  public void openOverlaySettings(PluginCall call) {
+    try {
+      android.content.Intent intent =
+          new android.content.Intent(
+              android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION);
+      intent.setData(android.net.Uri.parse("package:" + getContext().getPackageName()));
+      intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+      getContext().startActivity(intent);
+      call.resolve();
+    } catch (Exception e) {
+      try {
+        android.content.Intent fallback =
+            new android.content.Intent(
+                android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+        fallback.setData(android.net.Uri.parse("package:" + getContext().getPackageName()));
+        fallback.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+        getContext().startActivity(fallback);
+        call.resolve();
+      } catch (Exception e2) {
+        call.reject(e2.getMessage());
+      }
+    }
+  }
+
   /**
    * Starts a foreground timer service + end alarm. Survives swipe-away on aggressive OEMs.
    * Options: id, at, title, body, endTitle, endBody, kind, url

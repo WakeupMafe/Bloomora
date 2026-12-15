@@ -37,6 +37,15 @@
                 <action android:name="co.bloomora.app.ALARM_STOP"/>
             </intent-filter>
         </receiver>
+        <receiver android:directBootAware="true" android:exported="false" android:name="co.bloomora.app.BloomoraBootReceiver">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED"/>
+                <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED"/>
+                <action android:name="android.intent.action.QUICKBOOT_POWERON"/>
+                <action android:name="com.htc.intent.action.QUICKBOOT_POWERON"/>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+            </intent-filter>
+        </receiver>
         <service android:enabled="true" android:exported="false" android:foregroundServiceType="specialUse" android:name="co.bloomora.app.BloomoraTimerService">
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="pomodoro_countdown_timer"/>
         </service>
