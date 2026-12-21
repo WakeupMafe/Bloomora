@@ -84,7 +84,7 @@ export function shouldFireGoalAlarmNow(
 export function buildGoalAlarmPushItems(
   goals: MockGoalRow[],
   now = new Date(),
-  daysAhead = 7,
+  daysAhead = 2,
 ): PushItem[] {
   const items: PushItem[] = []
   const today = startOfLocalDay(now)

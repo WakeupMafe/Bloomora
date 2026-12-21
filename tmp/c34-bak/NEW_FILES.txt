@@ -1,0 +1,17 @@
+Archivos nuevos C34 (borrar en rollback):
+- tmp\apktool-native\smali_classes8\co\bloomora\app\BloomoraAlarmScheduler$1.smali
+
+Archivos tocados (restaurar desde este bak):
+- src\lib\push\nativeNotifications.ts
+- src\features\rutinas\rutinaReminders.ts
+- src\features\rutinas\RutinasPushHost.tsx
+- src\features\goals\goalAlarmReminders.ts
+- src\features\goals\goalSadReminders.ts  (respaldo; sin cambios funcionales)
+- src\features\goals\GoalAlarmHost.tsx
+- src\features\dashboard\AgendaStartSoonHost.tsx
+- tmp\tools\android-compile\src\co\bloomora\app\BloomoraAlarmScheduler.java
+- tmp\tools\android-compile\src\co\bloomora\app\BloomoraAlarmPlugin.java
+- tmp\tools\android-compile\src\co\bloomora\app\BloomoraBootReceiver.java (respaldo; sin cambios)
+- tmp\apktool-native\smali_classes8\co\bloomora\app\  ← restaurar desde smali\app\
+
+Rollback: restaurar rutas, borrar smali nuevos, reinstalar tmp\Bloomora-notif-n14.apk

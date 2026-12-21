@@ -748,7 +748,7 @@
 
     if-eqz v0, :cond_60
 
-    const-string v0, "app foreground \u00e2\u20ac\u201d skip native alert (web alarm)"
+    const-string v0, "app foreground \u2014 skip native alert (web alarm)"
 
     .line 239
     invoke-static {v9, v0}, Landroid/util/Log;->i(Ljava/lang/String;Ljava/lang/String;)I

@@ -90,7 +90,7 @@ export function GoalAlarmHost() {
     if (!cedula || !isSuccess) return
     // No reprogramar con lista vacía: borraría alarmas nativas ya guardadas.
     if (goals.length === 0) return
-    const items = buildGoalAlarmPushItems(goals, new Date(), 7)
+    const items = buildGoalAlarmPushItems(goals, new Date(), 2)
     const sig = JSON.stringify(
       items.map((i) => [i.sendAt, i.tag, i.body]).sort(),
     )

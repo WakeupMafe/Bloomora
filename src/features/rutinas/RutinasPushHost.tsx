@@ -250,7 +250,7 @@ export function RutinasPushHost() {
     if (!cedula) return
     if (!rutinasQuery.isSuccess || !occQuery.isSuccess) return
     if (rutinas.length === 0) return
-    const items = buildRutinaPushItems(rutinas, occMap, new Date(), 7)
+    const items = buildRutinaPushItems(rutinas, occMap, new Date(), 2)
     const sig = JSON.stringify(
       items.map((i) => [i.sendAt, i.tag, i.body, i.kind]).sort(),
     )

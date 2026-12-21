@@ -66,7 +66,7 @@
     :cond_1a
     new-instance v1, Landroid/app/NotificationChannel;
 
-    const-string v2, "Agenda del d\u00c3\u00ada"
+    const-string v2, "Agenda del d\u00eda"
 
     const/4 v3, 0x4
 
@@ -308,7 +308,7 @@
 
     if-nez v0, :cond_2c
 
-    const-string p1, "\u00c2\u00a1Recuerda!"
+    const-string p1, "\u00a1Recuerda!"
 
     move-object v4, p1
 
@@ -1589,7 +1589,7 @@
     if-eqz p2, :cond_6c
 
     :cond_6a
-    const-string v1, "\u00c2\u00a1Recuerda!"
+    const-string v1, "\u00a1Recuerda!"
 
     :cond_6c
     move-object v6, v1

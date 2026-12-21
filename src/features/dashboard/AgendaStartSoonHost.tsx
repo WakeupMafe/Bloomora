@@ -80,14 +80,14 @@ export function AgendaStartSoonHost() {
 
   const todayQuery = useBloomoraAgenda(cedula, todayKey)
   const tasks = todayQuery.data ?? []
+  // C34 · Agenda ~3 días en total (hoy + 2) para no saturar AlarmManager.
   const dayKeys = useMemo(
-    () => [0, 1, 2, 3, 4, 5, 6].map((n) => addDaysToDateKey(todayKey, n)),
+    () => [0, 1, 2].map((n) => addDaysToDateKey(todayKey, n)),
     [todayKey],
   )
   const day1Key = dayKeys[1]!
   const day1Query = useBloomoraAgenda(cedula, day1Key)
   const day2Query = useBloomoraAgenda(cedula, dayKeys[2]!)
-  const day3Query = useBloomoraAgenda(cedula, dayKeys[3]!)
   const { prompt, dismiss } = useAgendaStartSoonAlerts(todayKey, tasks, {
     enabled: notifyOn && !!cedula,
   })
@@ -142,10 +142,7 @@ export function AgendaStartSoonHost() {
   // Avisos de agenda (hoy + varios días): nativos en APK / web push en navegador.
   const lastPushSigRef = useRef<string | null>(null)
   const agendaDaysReady =
-    todayQuery.isSuccess &&
-    day1Query.isSuccess &&
-    day2Query.isSuccess &&
-    day3Query.isSuccess
+    todayQuery.isSuccess && day1Query.isSuccess && day2Query.isSuccess
 
   useEffect(() => {
     if (!cedula) return
@@ -161,7 +158,6 @@ export function AgendaStartSoonHost() {
       { key: todayKey, tasks },
       { key: day1Key, tasks: day1Query.data ?? [] },
       { key: dayKeys[2]!, tasks: day2Query.data ?? [] },
-      { key: dayKeys[3]!, tasks: day3Query.data ?? [] },
     ]
     const items = byDay.flatMap((d) => buildAgendaPushItems(d.key, d.tasks))
     const sig = JSON.stringify(
@@ -183,7 +179,6 @@ export function AgendaStartSoonHost() {
     tasks,
     day1Query.data,
     day2Query.data,
-    day3Query.data,
     agendaDaysReady,
   ])
 

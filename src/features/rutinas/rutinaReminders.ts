@@ -46,7 +46,7 @@ export function buildRutinaPushItems(
   rutinas: RutinaRow[],
   occurrences: Map<string, RutinaOccurrenceRow>,
   now = new Date(),
-  daysAhead = 7,
+  daysAhead = 2,
 ): PushItem[] {
   const items: PushItem[] = []
   const today = startOfLocalDay(now)

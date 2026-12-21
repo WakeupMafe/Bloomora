@@ -163,7 +163,17 @@ const ID_BASE: Record<NativePushGroup | 'test', number> = {
   test: 9_000_000,
 }
 const ID_SPAN = 999_999
-const MAX_ITEMS = 150
+/** C34 · Tope global (nativas + LocalNotifications) bajo el límite duro de Android (500). */
+const GLOBAL_ALARM_CAP = 300
+/** C34 · Topes por grupo; la suma queda muy por debajo de GLOBAL_ALARM_CAP. */
+const GROUP_MAX_ITEMS: Record<NativePushGroup, number> = {
+  tabata: 30,
+  pomodoro: 1,
+  agenda: 80,
+  'goals-sad': 30,
+  'goals-alarm': 40,
+  rutinas: 80,
+}
 /** Id fijo del aviso de fin de Pomodoro (fuera del rango de LocalNotifications). */
 const POMODORO_ALARM_ID = ID_BASE.pomodoro + ID_SPAN
 
@@ -204,6 +214,10 @@ type BloomoraAlarmPlugin = {
     }>
   }) => Promise<{ scheduled?: number }>
   cancel: (opts: { ids: number[] }) => Promise<void>
+  /** C34 · Cancela persistidas excepto ids (+ Pomodoro/snoozes siempre). */
+  cancelAllExcept?: (opts: { ids?: number[]; id?: number }) => Promise<{ cancelled?: number }>
+  /** C34 · Conteo del store persistente nativo. */
+  getScheduledCount?: () => Promise<{ value: number }>
   canScheduleExact?: () => Promise<{ value: boolean }>
   openExactAlarmSettings?: () => Promise<void>
   openFullScreenIntentSettings?: () => Promise<void>
@@ -364,6 +378,12 @@ function getAlarmPlugin(): BloomoraAlarmPlugin | null {
         }>,
       cancel: (opts) =>
         cap.nativePromise!('BloomoraAlarm', 'cancel', opts as never) as Promise<void>,
+      cancelAllExcept: (opts) =>
+        cap.nativePromise!('BloomoraAlarm', 'cancelAllExcept', opts as never) as Promise<{
+          cancelled?: number
+        }>,
+      getScheduledCount: () =>
+        cap.nativePromise!('BloomoraAlarm', 'getScheduledCount') as Promise<{ value: number }>,
       canScheduleExact: () =>
         cap.nativePromise!('BloomoraAlarm', 'canScheduleExact') as Promise<{
           value: boolean
@@ -486,8 +506,12 @@ async function cancelDeskClockAlarms(
   try {
     // Solo Pomodoro usa el FGS; no detenerlo al reprogramar agenda/metas.
     if (opts?.stopTimerService && typeof alarm.disarmTimer === 'function') {
-      await alarm.disarmTimer({ ids })
-      return
+      try {
+        await alarm.disarmTimer({ ids })
+        return
+      } catch {
+        /* Adaptador Kiki: sin TimerService; cancelar AlarmManager abajo. */
+      }
     }
     if (!ids.length) return
     await alarm.cancel({ ids })
@@ -827,6 +851,67 @@ function enqueue(group: string, task: () => Promise<void>): Promise<void> {
   return next
 }
 
+/** C34 · Id estable por grupo+tag (reemplaza el salt temporal que creaba huérfanas). */
+function stableNativeId(
+  group: NativePushGroup | 'test',
+  tag: string | undefined,
+  fallbackKey: string,
+  used: Set<number>,
+): number {
+  const base = ID_BASE[group]
+  const key = tag && tag.trim() ? tag : fallbackKey
+  let h = 0
+  for (let i = 0; i < key.length; i += 1) {
+    h = (Math.imul(h, 31) + key.charCodeAt(i)) | 0
+  }
+  let id = base + (Math.abs(h) % ID_SPAN)
+  let n = 0
+  while (used.has(id) && n < ID_SPAN) {
+    n += 1
+    id = base + ((Math.abs(h) + n) % ID_SPAN)
+  }
+  used.add(id)
+  return id
+}
+
+/** C34 · Una vez por arranque: limpia persistidas huérfanas (conserva Pomodoro; snoozes los guarda nativo). */
+let orphanSweepPromise: Promise<void> | null = null
+
+async function ensureOrphanAlarmSweep(): Promise<void> {
+  if (orphanSweepPromise) return orphanSweepPromise
+  orphanSweepPromise = (async () => {
+    const alarm = getAlarmPlugin()
+    if (!alarm?.cancelAllExcept) {
+      console.info('[bloomora-native] C34 sweep: cancelAllExcept ausente')
+      return
+    }
+    try {
+      const result = await alarm.cancelAllExcept({ ids: [POMODORO_ALARM_ID] })
+      writeAgendaNativeIds([])
+      writeGoalsAlarmNativeIds([])
+      writeRutinasReminderNativeIds([])
+      writeRutinaAlarmPlannedIds([])
+      writeTestAlarmNativeIds([])
+      console.info(
+        `[bloomora-native] C34 orphan sweep cancelled=${result?.cancelled ?? '?'}`,
+      )
+    } catch (err) {
+      console.warn('[bloomora-native] C34 orphan sweep falló', err)
+    }
+  })()
+  return orphanSweepPromise
+}
+
+async function nativeScheduledCount(): Promise<number> {
+  try {
+    const alarm = getAlarmPlugin()
+    const r = await alarm?.getScheduledCount?.()
+    return typeof r?.value === 'number' && Number.isFinite(r.value) ? r.value : 0
+  } catch {
+    return 0
+  }
+}
+
 async function pendingIdsForGroup(
   plugin: LocalNotificationsPlugin,
   group: NativePushGroup,
@@ -845,6 +930,8 @@ export function scheduleNativeGroup(
 ): Promise<void> {
   if (!isBloomoraNativeApp()) return Promise.resolve()
   return enqueue(group, async () => {
+    await ensureOrphanAlarmSweep()
+
     const plugin = getPlugin()
     if (!plugin) {
       console.warn('[bloomora-native] schedule: sin plugin LocalNotifications')
@@ -852,10 +939,18 @@ export function scheduleNativeGroup(
     }
 
     const now = Date.now()
-    const upcoming = items
+    const groupMax = GROUP_MAX_ITEMS[group] ?? 40
+    const sorted = items
       .filter((i) => i.sendAt > now + 1000)
       .sort((a, b) => a.sendAt - b.sendAt)
-      .slice(0, MAX_ITEMS)
+    // C34 · Rutinas: priorizar rutina-alarm dentro del tope del grupo.
+    const upcoming =
+      group === 'rutinas'
+        ? [
+            ...sorted.filter((i) => i.kind === 'rutina-alarm'),
+            ...sorted.filter((i) => i.kind !== 'rutina-alarm'),
+          ].slice(0, groupMax)
+        : sorted.slice(0, groupMax)
 
     // Lista vacía: en agenda (ya cargada) significa "no quedan tareas" → cancelar sus avisos.
     // Los demás grupos conservan lo existente (evita borrar alarmas en una carrera de carga).
@@ -992,10 +1087,14 @@ export function scheduleNativeGroup(
       if (group === 'rutinas') return
     }
 
-    const base = ID_BASE[group]
-    const salt = Math.floor(now / 1000) % 10_000
+    const usedIds = new Set<number>()
     const planned = regularUpcoming.map((item, index) => ({
-      id: base + ((salt * MAX_ITEMS + index) % ID_SPAN),
+      id: stableNativeId(
+        group,
+        item.tag,
+        `${group}-${index}-${item.sendAt}`,
+        usedIds,
+      ),
       title: item.title,
       body: item.body,
       at: item.sendAt,
@@ -1039,17 +1138,38 @@ export function scheduleNativeGroup(
 
     if (planned.length === 0) return
 
+    // C34 · LocalNotifications (goals-sad / tabata) también cuentan para el tope de Android.
+    let lnPlanned = planned
+    try {
+      const nativeCount = await nativeScheduledCount()
+      const room = Math.max(0, GLOBAL_ALARM_CAP - nativeCount)
+      if (room <= 0) {
+        console.warn(
+          `[bloomora-native] C34 tope global; no programar LocalNotifications (${group})`,
+        )
+        return
+      }
+      if (lnPlanned.length > room) {
+        console.info(
+          `[bloomora-native] C34 recorte LocalNotifications ${lnPlanned.length}→${room} (${group})`,
+        )
+        lnPlanned = lnPlanned.slice(0, room)
+      }
+    } catch (err) {
+      console.warn('[bloomora-native] C34 getScheduledCount', err)
+    }
+
     try {
       await plugin.schedule({
-        notifications: planned.map((item) => toNativeNotification(group, item)),
+        notifications: lnPlanned.map((item) => toNativeNotification(group, item)),
       })
       console.info(
-        `[bloomora-native] programados ${planned.length} avisos (${group})`,
+        `[bloomora-native] programados ${lnPlanned.length} avisos (${group})`,
       )
     } catch (err) {
       console.warn('[bloomora-native] schedule falló', err)
     }
-    await scheduleDeskClockAlarms(group, planned)
+    // goals-sad / tabata: no AlarmManager DeskClock (solo LocalNotifications).
   })
 }
 

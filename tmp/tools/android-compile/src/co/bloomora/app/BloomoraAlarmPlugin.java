@@ -14,61 +14,115 @@ import org.json.JSONObject;
 @CapacitorPlugin(name = "BloomoraAlarm")
 public class BloomoraAlarmPlugin extends Plugin {
 
+  /** C34 · Al cargar el plugin, recorta el store persistente al tope global. */
+  @Override
+  public void load() {
+    try {
+      android.content.Context ctx = getContext();
+      if (ctx != null) {
+        BloomoraAlarmScheduler.trimToGlobalCap(ctx.getApplicationContext());
+      }
+    } catch (Exception e) {
+      android.util.Log.w("BloomoraAlarm", "load trim failed", e);
+    }
+  }
+
   @PluginMethod
   public void schedule(PluginCall call) {
-    JSArray alarms = call.getArray("alarms");
-    if (alarms == null) {
-      // Single-alarm form
-      Integer id = call.getInt("id");
-      Double at = call.getDouble("at");
-      String title = call.getString("title", "¡Recuerda!");
-      String body = call.getString("body", "");
-      String url = call.getString("url", "");
-      String kind = call.getString("kind", "");
-      int snoozeCount = readInt(call.getData(), "snoozeCount", 0);
-      int rutinaId = readInt(call.getData(), "rutinaId", 0);
-      if (id == null || at == null) {
-        call.reject("id and at required");
+    try {
+      JSArray alarms = call.getArray("alarms");
+      if (alarms == null) {
+        // Single-alarm form
+        Integer id = call.getInt("id");
+        Double at = call.getDouble("at");
+        String title = call.getString("title", "¡Recuerda!");
+        String body = call.getString("body", "");
+        String url = call.getString("url", "");
+        String kind = call.getString("kind", "");
+        int snoozeCount = readInt(call.getData(), "snoozeCount", 0);
+        int rutinaId = readInt(call.getData(), "rutinaId", 0);
+        if (id == null || at == null) {
+          call.reject("id and at required");
+          return;
+        }
+        BloomoraAlarmScheduler.schedule(
+            getContext(),
+            id,
+            at.longValue(),
+            title,
+            body,
+            url,
+            kind,
+            snoozeCount,
+            rutinaId);
+        JSObject ret = new JSObject();
+        ret.put("scheduled", 1);
+        call.resolve(ret);
         return;
       }
-      BloomoraAlarmScheduler.schedule(
-          getContext(),
-          id,
-          at.longValue(),
-          title,
-          body,
-          url,
-          kind,
-          snoozeCount,
-          rutinaId);
-      JSObject ret = new JSObject();
-      ret.put("scheduled", 1);
-      call.resolve(ret);
-      return;
-    }
 
-    int count = 0;
-    for (int i = 0; i < alarms.length(); i++) {
-      try {
-        JSONObject item = alarms.getJSONObject(i);
-        int id = item.getInt("id");
-        long at = (long) item.getDouble("at");
-        String title = item.optString("title", "¡Recuerda!");
-        String body = item.optString("body", "");
-        String url = item.optString("url", "");
-        String kind = item.optString("kind", "");
-        int snoozeCount = item.optInt("snoozeCount", 0);
-        int rutinaId = item.optInt("rutinaId", 0);
-        BloomoraAlarmScheduler.schedule(
-            getContext(), id, at, title, body, url, kind, snoozeCount, rutinaId);
-        count++;
-      } catch (Exception e) {
-        // skip bad item
+      int count = 0;
+      for (int i = 0; i < alarms.length(); i++) {
+        try {
+          JSONObject item = alarms.getJSONObject(i);
+          int id = item.getInt("id");
+          long at = (long) item.getDouble("at");
+          String title = item.optString("title", "¡Recuerda!");
+          String body = item.optString("body", "");
+          String url = item.optString("url", "");
+          String kind = item.optString("kind", "");
+          int snoozeCount = item.optInt("snoozeCount", 0);
+          int rutinaId = item.optInt("rutinaId", 0);
+          BloomoraAlarmScheduler.schedule(
+              getContext(), id, at, title, body, url, kind, snoozeCount, rutinaId);
+          count++;
+        } catch (Exception e) {
+          // skip bad item — never crash the WebView
+        }
       }
+      JSObject ret = new JSObject();
+      ret.put("scheduled", count);
+      call.resolve(ret);
+    } catch (Exception e) {
+      call.reject(e.getMessage() != null ? e.getMessage() : "schedule failed");
     }
-    JSObject ret = new JSObject();
-    ret.put("scheduled", count);
-    call.resolve(ret);
+  }
+
+  /** C34 · Cancela alarmas persistidas excepto ids indicados (+ siempre Pomodoro y snoozes). */
+  @PluginMethod
+  public void cancelAllExcept(PluginCall call) {
+    try {
+      java.util.HashSet<Integer> keep = new java.util.HashSet<>();
+      JSArray ids = call.getArray("ids");
+      if (ids != null) {
+        for (int i = 0; i < ids.length(); i++) {
+          try {
+            keep.add(ids.getInt(i));
+          } catch (Exception ignored) {
+          }
+        }
+      }
+      Integer single = call.getInt("id");
+      if (single != null && single > 0) keep.add(single);
+      int cancelled = BloomoraAlarmScheduler.cancelAllExcept(getContext(), keep);
+      JSObject ret = new JSObject();
+      ret.put("cancelled", cancelled);
+      call.resolve(ret);
+    } catch (Exception e) {
+      call.reject(e.getMessage() != null ? e.getMessage() : "cancelAllExcept failed");
+    }
+  }
+
+  /** C34 · Cuántas alarmas hay en el store persistente. */
+  @PluginMethod
+  public void getScheduledCount(PluginCall call) {
+    try {
+      JSObject ret = new JSObject();
+      ret.put("value", BloomoraAlarmScheduler.getScheduledCount(getContext()));
+      call.resolve(ret);
+    } catch (Exception e) {
+      call.reject(e.getMessage() != null ? e.getMessage() : "getScheduledCount failed");
+    }
   }
 
   @PluginMethod
