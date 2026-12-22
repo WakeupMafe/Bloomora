@@ -12,7 +12,6 @@ import { DashboardCard } from "@/components/dashboard/DashboardCard";
 import { Time12hPicker } from "@/components/ui/Time12hPicker";
 import { AgendaTaskRow } from "@/features/dashboard/AgendaTaskRow";
 import { AgendaTaskSubsteps } from "@/features/dashboard/AgendaTaskSubsteps";
-import { useTaskBlockCountdown } from "@/contexts/TaskBlockCountdownContext";
 import { Button } from "@/components/ui/Button";
 import { BloomoraConfirmDialog } from "@/components/ui/BloomoraConfirmDialog";
 import { ProgressBar } from "@/components/ui/ProgressBar";
@@ -36,7 +35,6 @@ import {
 } from "@/hooks/useAgendaDayOperations";
 import {
   addLocalDays,
-  blockDurationSeconds,
   formatMinutes12h,
   minutesFromTimeInput,
   minutesSinceMidnightLocal,
@@ -80,7 +78,6 @@ type AgendaCardProps = {
 };
 
 export function AgendaCard({ className }: AgendaCardProps) {
-  const { openBlockCountdown } = useTaskBlockCountdown();
   const { showToast } = useBloomoraToast();
   const { cedula, phone } = useUserPhone();
   const { data: profile } = useBloomoraProfile(phone);
@@ -683,15 +680,6 @@ export function AgendaCard({ className }: AgendaCardProps) {
                       setDeleteIntent({
                         id: task.id,
                         title: task.title.trim() || "esta tarea",
-                      })
-                    }
-                    onOpenBlockCountdown={() =>
-                      openBlockCountdown({
-                        title: task.title.trim() || "Tarea",
-                        totalSeconds: blockDurationSeconds(
-                          task.startMin,
-                          task.endMin,
-                        ),
                       })
                     }
                   />

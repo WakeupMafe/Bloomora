@@ -189,6 +189,8 @@ const NATIVE_ALARM_GROUPS = new Set<NativePushGroup | 'test'>([
   'rutinas',
   'pomodoro',
   'agenda',
+  'tabata',
+  'goals-sad',
   'test',
 ])
 
@@ -787,6 +789,8 @@ function toNativeNotification(
 const AGENDA_IDS_KEY = 'bloomora-agenda-native-ids'
 /** C28 · ids AlarmManager-only (sin LocalNotification duplicada). */
 const GOALS_ALARM_IDS_KEY = 'bloomora-goals-alarm-native-ids'
+const TABATA_IDS_KEY = 'bloomora-tabata-native-ids'
+const GOALS_SAD_IDS_KEY = 'bloomora-goals-sad-native-ids'
 const RUTINAS_REMINDER_IDS_KEY = 'bloomora-rutinas-reminder-native-ids'
 const TEST_ALARM_IDS_KEY = 'bloomora-test-native-ids'
 
@@ -824,6 +828,22 @@ function readGoalsAlarmNativeIds(): number[] {
 
 function writeGoalsAlarmNativeIds(ids: number[]): void {
   writeStoredNativeIds(GOALS_ALARM_IDS_KEY, ids)
+}
+
+function readTabataNativeIds(): number[] {
+  return readStoredNativeIds(TABATA_IDS_KEY)
+}
+
+function writeTabataNativeIds(ids: number[]): void {
+  writeStoredNativeIds(TABATA_IDS_KEY, ids)
+}
+
+function readGoalsSadNativeIds(): number[] {
+  return readStoredNativeIds(GOALS_SAD_IDS_KEY)
+}
+
+function writeGoalsSadNativeIds(ids: number[]): void {
+  writeStoredNativeIds(GOALS_SAD_IDS_KEY, ids)
 }
 
 function readRutinasReminderNativeIds(): number[] {
@@ -981,6 +1001,16 @@ export function scheduleNativeGroup(
         if (prev.length) await cancelDeskClockAlarms(prev)
         writeGoalsAlarmNativeIds([])
       }
+      if (group === 'tabata') {
+        const prev = readTabataNativeIds()
+        if (prev.length) await cancelDeskClockAlarms(prev)
+        writeTabataNativeIds([])
+      }
+      if (group === 'goals-sad') {
+        const prev = readGoalsSadNativeIds()
+        if (prev.length) await cancelDeskClockAlarms(prev)
+        writeGoalsSadNativeIds([])
+      }
       return
     }
 
@@ -1001,7 +1031,7 @@ export function scheduleNativeGroup(
           })
         }
       } else if (group === 'pomodoro') {
-        await cancelDeskClockAlarms([], { stopTimerService: true })
+        await cancelDeskClockAlarms([POMODORO_ALARM_ID], { stopTimerService: true })
       }
     } catch (err) {
       console.warn('[bloomora-native] cancel previos', err)
@@ -1016,6 +1046,16 @@ export function scheduleNativeGroup(
       const storedIds = readGoalsAlarmNativeIds()
       if (storedIds.length) await cancelDeskClockAlarms(storedIds)
       writeGoalsAlarmNativeIds([])
+    }
+    if (group === 'tabata') {
+      const storedIds = readTabataNativeIds()
+      if (storedIds.length) await cancelDeskClockAlarms(storedIds)
+      writeTabataNativeIds([])
+    }
+    if (group === 'goals-sad') {
+      const storedIds = readGoalsSadNativeIds()
+      if (storedIds.length) await cancelDeskClockAlarms(storedIds)
+      writeGoalsSadNativeIds([])
     }
 
     // Pomodoro: UN solo aviso nativo (setAlarmClock + servicio del temporizador), id fijo.
@@ -1135,10 +1175,34 @@ export function scheduleNativeGroup(
       )
       return
     }
+    if (group === 'tabata') {
+      writeTabataNativeIds(planned.map((p) => p.id))
+      await scheduleDeskClockAlarms(
+        'tabata',
+        planned.map((p) => ({
+          ...p,
+          url: p.url ?? '/app',
+          kind: 'tabata',
+        })),
+      )
+      return
+    }
+    if (group === 'goals-sad') {
+      writeGoalsSadNativeIds(planned.map((p) => p.id))
+      await scheduleDeskClockAlarms(
+        'goals-sad',
+        planned.map((p) => ({
+          ...p,
+          url: p.url ?? '/app',
+          kind: 'goals-sad',
+        })),
+      )
+      return
+    }
 
     if (planned.length === 0) return
 
-    // C34 · LocalNotifications (goals-sad / tabata) también cuentan para el tope de Android.
+    // C34 · LocalNotifications de grupos que no salieron por AlarmManager.
     let lnPlanned = planned
     try {
       const nativeCount = await nativeScheduledCount()
@@ -1169,7 +1233,6 @@ export function scheduleNativeGroup(
     } catch (err) {
       console.warn('[bloomora-native] schedule falló', err)
     }
-    // goals-sad / tabata: no AlarmManager DeskClock (solo LocalNotifications).
   })
 }
 
@@ -1194,6 +1257,10 @@ export function cancelNativeGroup(group: NativePushGroup): Promise<void> {
     if (group === 'agenda') writeAgendaNativeIds([])
     const goalsAlarmIds = group === 'goals-alarm' ? readGoalsAlarmNativeIds() : []
     if (group === 'goals-alarm') writeGoalsAlarmNativeIds([])
+    const tabataIds = group === 'tabata' ? readTabataNativeIds() : []
+    if (group === 'tabata') writeTabataNativeIds([])
+    const goalsSadIds = group === 'goals-sad' ? readGoalsSadNativeIds() : []
+    if (group === 'goals-sad') writeGoalsSadNativeIds([])
     const rutinaAlarmIds =
       group === 'rutinas'
         ? [
@@ -1210,7 +1277,7 @@ export function cancelNativeGroup(group: NativePushGroup): Promise<void> {
     await cancelDeskClockAlarms(
       group === 'pomodoro'
         ? [...ids, POMODORO_ALARM_ID]
-        : [...ids, ...agendaIds, ...goalsAlarmIds, ...rutinaAlarmIds],
+        : [...ids, ...agendaIds, ...goalsAlarmIds, ...rutinaAlarmIds, ...tabataIds, ...goalsSadIds],
       { stopTimerService: group === 'pomodoro' },
     )
   })

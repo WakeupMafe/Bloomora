@@ -23,28 +23,19 @@ import {
   toDateKeyLocal,
 } from '@/utils/agendaTime'
 
-/** Convierte las tareas de un día en avisos push: inicio −1 min y fin de bloque. */
+/** Convierte las tareas de un día en avisos push: inicio −2 min. */
 function buildAgendaPushItems(dayKey: string, tasks: AgendaTask[]): PushItem[] {
   const [y, m, d] = dayKey.split('-').map(Number)
   const midnight = new Date(y, m - 1, d).getTime()
   return tasks
     .filter((t) => !t.completed)
-    .flatMap((t) => [
-      {
-        sendAt: midnight + (t.startMin - 1) * 60_000,
-        title: `Empieza «${t.title}»`,
-        body: `En 1 minuto · ${formatMinutes12h(t.startMin)}. Toca para abrir la tarea.`,
-        tag: `bloomora-agenda-start-${dayKey}-${t.id}`,
-        url: `/app?tarea=${encodeURIComponent(t.id)}`,
-      },
-      {
-        sendAt: midnight + t.endMin * 60_000,
-        title: 'Bloomora · Agenda',
-        body: `Terminó el bloque «${t.title}» · ${formatMinutes12h(t.endMin)}`,
-        tag: `bloomora-agenda-end-${dayKey}-${t.id}`,
-        url: `/app?tarea=${encodeURIComponent(t.id)}`,
-      },
-    ])
+    .map((t) => ({
+      sendAt: midnight + (t.startMin - 2) * 60_000,
+      title: `Empieza «${t.title}»`,
+      body: `En 2 minutos · ${formatMinutes12h(t.startMin)}. Toca para abrir la tarea.`,
+      tag: `bloomora-agenda-start-${dayKey}-${t.id}`,
+      url: `/app?tarea=${encodeURIComponent(t.id)}`,
+    }))
 }
 
 type Snooze = { taskId: string; dueAt: number; title: string; startMin: number }

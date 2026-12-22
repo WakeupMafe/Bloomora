@@ -1,6 +1,5 @@
 import { Outlet } from 'react-router-dom'
 import { ListGadgetsProvider } from '@/contexts/ListGadgetsContext'
-import { TaskBlockCountdownProvider } from '@/contexts/TaskBlockCountdownContext'
 import { WorkspaceToolsProvider } from '@/contexts/WorkspaceToolsContext'
 import { AgendaStartSoonHost } from '@/features/dashboard/AgendaStartSoonHost'
 import { GoalAlarmHost } from '@/features/goals/GoalAlarmHost'
@@ -26,34 +25,32 @@ import { RequirePhone } from '@/layouts/RequirePhone'
 export function AppLayout() {
   return (
     <div className="min-h-dvh bg-bloomora-snow">
-      <TaskBlockCountdownProvider>
-        <WorkspaceToolsProvider>
-          <ListGadgetsProvider>
-            <FlashcardsPipProvider>
-              <ProPaywallProvider>
-                <RequirePhone>
-                  <NotificationRouteHost />
-                  <DashboardShellNav />
-                  <div className="app-shell-content">
-                    <Outlet />
-                  </div>
-                  <WorkspaceToolsHost />
-                  <ListGadgetsHost />
-                  <FlashcardsPipHost />
-                  <NativeNotificationsHost />
-                  <AlarmWakeHost />
-                  <AgendaStartSoonHost />
-                  <GoalAlarmHost />
-                  <GoalSadPushHost />
-                  <RutinasPushHost />
-                  <AppUpdateBanner />
-                  <InstallBloomoraPrompt />
-                </RequirePhone>
-              </ProPaywallProvider>
-            </FlashcardsPipProvider>
-          </ListGadgetsProvider>
-        </WorkspaceToolsProvider>
-      </TaskBlockCountdownProvider>
+      <WorkspaceToolsProvider>
+        <ListGadgetsProvider>
+          <FlashcardsPipProvider>
+            <ProPaywallProvider>
+              <RequirePhone>
+                <NotificationRouteHost />
+                <DashboardShellNav />
+                <div className="app-shell-content">
+                  <Outlet />
+                </div>
+                <WorkspaceToolsHost />
+                <ListGadgetsHost />
+                <FlashcardsPipHost />
+                <NativeNotificationsHost />
+                <AlarmWakeHost />
+                <AgendaStartSoonHost />
+                <GoalAlarmHost />
+                <GoalSadPushHost />
+                <RutinasPushHost />
+                <AppUpdateBanner />
+                <InstallBloomoraPrompt />
+              </RequirePhone>
+            </ProPaywallProvider>
+          </FlashcardsPipProvider>
+        </ListGadgetsProvider>
+      </WorkspaceToolsProvider>
     </div>
   )
 }
