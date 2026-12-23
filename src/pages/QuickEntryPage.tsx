@@ -32,6 +32,7 @@ export function QuickEntryPage() {
   const { alert } = useBloomoraAlert()
   const { setSession, phone } = useUserPhone()
   const [raw, setRaw] = useState('')
+  const [pendingCedula, setPendingCedula] = useState('')
   const [cedulaRaw, setCedulaRaw] = useState('')
   const [phoneRaw, setPhoneRaw] = useState('')
   const [password, setPassword] = useState('')
@@ -43,7 +44,7 @@ export function QuickEntryPage() {
   const [cedulaFocused, setCedulaFocused] = useState(false)
   const [phoneFocused, setPhoneFocused] = useState(false)
 
-  const digits = normalizePhone(raw)
+  const firstName = raw.trim()
   const cedulaDigits = normalizePhone(cedulaRaw)
   const phoneDigits = normalizePhone(phoneRaw)
   const isCreate = mode === 'createPassword'
@@ -61,6 +62,7 @@ export function QuickEntryPage() {
     setMode('login')
     setPassword('')
     setPasswordConfirm('')
+    setPendingCedula('')
     setCedulaRaw('')
     setPhoneRaw('')
     setError(null)
@@ -129,15 +131,8 @@ export function QuickEntryPage() {
       return
     }
 
-    const d = digits
-    if (!d) {
-      setUserError('Escribe tu cédula o tu número de celular.')
-      return
-    }
-    if (!isValidPhone(d) && !isValidCedula(d)) {
-      setUserError(
-        'Usa un celular (10 a 15 dígitos) o una cédula (6 a 12 dígitos), solo números.',
-      )
+    if (!firstName) {
+      setUserError('Escribe tu primer nombre.')
       return
     }
 
@@ -156,7 +151,11 @@ export function QuickEntryPage() {
           )
           return
         }
-        const created = await createFirstPassword(sb, d, password)
+        if (!pendingCedula) {
+          setUserError('No pudimos identificar tu perfil. Vuelve a entrar con tu primer nombre.')
+          return
+        }
+        const created = await createFirstPassword(sb, pendingCedula, password)
         if (created.status !== 'ok') {
           presentAuthError(authErrorFromResult(created), { setError, showToast, alert })
           return
@@ -172,8 +171,15 @@ export function QuickEntryPage() {
         return
       }
 
-      const result = await loginWithPassword(sb, d, password)
+      const result = await loginWithPassword(sb, firstName, password)
       if (result.status === 'needs_password') {
+        if (!result.cedula) {
+          setUserError(
+            'Hay más de un perfil con ese primer nombre. Recupera tu contraseña con cédula y celular.',
+          )
+          return
+        }
+        setPendingCedula(result.cedula)
         setMode('createPassword')
         setPassword('')
         setPasswordConfirm('')
@@ -311,10 +317,10 @@ export function QuickEntryPage() {
           <>
             <BloomyPose pose="wave" sizePx={140} priority />
             <h1 className="auth-flow__title">¡Qué bueno verte!</h1>
-            <p className="auth-flow__sub">Entra con tu celular o cédula.</p>
+            <p className="auth-flow__sub">Entra con tu primer nombre.</p>
 
             <label className="auth-flow__label" htmlFor="entrar-id">
-              Celular o cédula
+              Primer nombre
             </label>
             <div
               className={`auth-flow__field ${idFocused ? 'auth-flow__field--focus' : ''}`}
@@ -322,13 +328,12 @@ export function QuickEntryPage() {
               <input
                 id="entrar-id"
                 type="text"
-                inputMode="numeric"
-                autoComplete="username"
+                autoComplete="given-name"
                 value={raw}
                 onFocus={() => setIdFocused(true)}
                 onBlur={() => setIdFocused(false)}
                 onChange={(e) => setRaw(e.target.value)}
-                placeholder="300 123 4567"
+                placeholder="María"
               />
             </div>
 
@@ -353,8 +358,6 @@ export function QuickEntryPage() {
                   setPassword('')
                   setPasswordConfirm('')
                   setError(null)
-                  if (isValidCedula(digits)) setCedulaRaw(raw)
-                  else if (isValidPhone(digits)) setPhoneRaw(raw)
                 }}
               >
                 ¿La olvidaste?
@@ -371,7 +374,7 @@ export function QuickEntryPage() {
             </p>
 
             <label className="auth-flow__label" htmlFor="entrar-id">
-              Celular o cédula
+              Primer nombre
             </label>
             <div
               className={`auth-flow__field ${idFocused ? 'auth-flow__field--focus' : ''}`}
@@ -379,18 +382,18 @@ export function QuickEntryPage() {
               <input
                 id="entrar-id"
                 type="text"
-                inputMode="numeric"
-                autoComplete="username"
+                autoComplete="given-name"
                 value={raw}
                 readOnly
                 onFocus={() => setIdFocused(true)}
                 onBlur={() => setIdFocused(false)}
                 onChange={(e) => {
                   setRaw(e.target.value)
+                  setPendingCedula('')
                   setMode('login')
                   setPasswordConfirm('')
                 }}
-                placeholder="300 123 4567"
+                placeholder="María"
               />
             </div>
 

@@ -7,10 +7,7 @@ import { useBloomoraAgenda } from '@/hooks/useBloomoraAgenda'
 import { useBloomoraProfile } from '@/hooks/useBloomoraProfile'
 import { startGoalAlarmLoop, stopGoalAlarmLoop } from '@/lib/goalAlarmSounds'
 import { isBloomoraNativeApp } from '@/lib/nativePlatform'
-import {
-  addNativeNotificationListeners,
-  ensureNativeNotificationsReady,
-} from '@/lib/push/nativeNotifications'
+import { ensureNativeNotificationsReady } from '@/lib/push/nativeNotifications'
 import {
   cancelPushGroup,
   enableBloomoraPush,
@@ -54,6 +51,7 @@ export function AgendaStartSoonHost() {
     taskId: string
   } | null>(null)
   const ringingRef = useRef(false)
+  const nativeApp = isBloomoraNativeApp()
 
   useEffect(() => {
     const sync = () => setTodayKey(toDateKeyLocal(new Date()))
@@ -80,12 +78,14 @@ export function AgendaStartSoonHost() {
   const day1Query = useBloomoraAgenda(cedula, day1Key)
   const day2Query = useBloomoraAgenda(cedula, dayKeys[2]!)
   const { prompt, dismiss } = useAgendaStartSoonAlerts(todayKey, tasks, {
-    enabled: notifyOn && !!cedula,
+    enabled: notifyOn && !!cedula && !nativeApp,
   })
 
-  const active = forced ?? (prompt
-    ? { title: prompt.title, startMin: prompt.startMin, taskId: prompt.taskId }
-    : null)
+  const active = nativeApp
+    ? null
+    : forced ?? (prompt
+      ? { title: prompt.title, startMin: prompt.startMin, taskId: prompt.taskId }
+      : null)
 
   const dismissAlarm = useCallback(() => {
     ringingRef.current = false
@@ -96,6 +96,7 @@ export function AgendaStartSoonHost() {
 
   // Sonido + reloj mientras el modal está abierto.
   useEffect(() => {
+    if (nativeApp) return
     if (!active) {
       ringingRef.current = false
       stopGoalAlarmLoop()
@@ -108,12 +109,13 @@ export function AgendaStartSoonHost() {
     setClockNow(new Date())
     const id = window.setInterval(() => setClockNow(new Date()), 1000)
     return () => window.clearInterval(id)
-  }, [active])
+  }, [active, nativeApp])
 
   useEffect(() => () => stopGoalAlarmLoop(), [])
 
   // Posponer: reaparece a los 5 min.
   useEffect(() => {
+    if (nativeApp) return
     if (active || snoozes.length === 0) return
     const tick = () => {
       const now = Date.now()
@@ -128,7 +130,7 @@ export function AgendaStartSoonHost() {
     }
     const id = window.setInterval(tick, 3_000)
     return () => window.clearInterval(id)
-  }, [active, snoozes])
+  }, [active, snoozes, nativeApp])
 
   // Avisos de agenda (hoy + varios días): nativos en APK / web push en navegador.
   const lastPushSigRef = useRef<string | null>(null)
@@ -181,34 +183,7 @@ export function AgendaStartSoonHost() {
     return () => document.removeEventListener('visibilitychange', onVis)
   }, [])
 
-  // Si llega la notificación nativa de agenda-start, abre el modal Bloomy.
-  useEffect(() => {
-    if (!isBloomoraNativeApp()) return
-    return addNativeNotificationListeners({
-      onReceived: (extra) => {
-        if (extra?.kind !== 'agenda') return
-        const tag = typeof extra.tag === 'string' ? extra.tag : ''
-        if (!tag.includes('agenda-start-')) return
-        const task = tasks.find((t) => tag.endsWith(`-${t.id}`) && !t.completed)
-        if (task) {
-          setForced({
-            taskId: task.id,
-            title: task.title,
-            startMin: task.startMin,
-          })
-          return
-        }
-        // Fallback: parsear título desde el tag no siempre trae nombre.
-        setForced({
-          taskId: tag,
-          title: 'tu bloque de agenda',
-          startMin: 0,
-        })
-      },
-    })
-  }, [tasks])
-
-  if (!active) return null
+  if (nativeApp || !active) return null
 
   const timeLabel =
     active.startMin > 0

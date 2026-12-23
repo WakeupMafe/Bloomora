@@ -16,6 +16,7 @@ const CORS = {
 }
 
 type LookupRow = { cedula: string; numero_celular: string; password_hash: string | null }
+type NameCandidate = LookupRow & { full_name: string | null }
 
 function reply(body: Record<string, unknown>): Response {
   return new Response(JSON.stringify(body), {
@@ -26,6 +27,18 @@ function reply(body: Record<string, unknown>): Response {
 
 function digits(v: unknown): string {
   return String(v ?? '').replace(/\D/g, '')
+}
+
+function foldAccents(v: string): string {
+  return v.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+}
+
+/** Primera palabra del texto, recortada y sin tildes/mayúsculas. */
+function firstNameKey(v: unknown): string {
+  const trimmed = String(v ?? '').trim()
+  if (!trimmed) return ''
+  const first = trimmed.split(/\s+/)[0] ?? ''
+  return foldAccents(first)
 }
 
 function errorCode(err: unknown): string {
@@ -42,6 +55,16 @@ async function lookup(id: string): Promise<LookupRow | null> {
   return (data as LookupRow | null) ?? null
 }
 
+async function lookupByFirstName(firstKey: string): Promise<NameCandidate[]> {
+  const { data, error } = await admin
+    .from('profiles')
+    .select('cedula, numero_celular, password_hash, full_name')
+    .limit(10000)
+  if (error) throw error
+  const rows = (data ?? []) as NameCandidate[]
+  return rows.filter((row) => firstNameKey(row.full_name ?? '') === firstKey)
+}
+
 async function isBlocked(key: string): Promise<boolean> {
   const { data, error } = await admin.rpc('bloomora_login_blocked', { p_key: key })
   if (error) throw error
@@ -52,7 +75,11 @@ async function recordFailure(key: string): Promise<void> {
   await admin.rpc('bloomora_login_failed', { p_key: key })
 }
 
-async function linkAuthUser(cedula: string, password: string): Promise<string> {
+async function linkAuthUser(
+  cedula: string,
+  password: string,
+  syncPassword: boolean,
+): Promise<string> {
   const email = `${cedula}@${EMAIL_DOMAIN}`
   const { data: found, error: findErr } = await admin.rpc('bloomora_auth_user_for', {
     p_cedula: cedula,
@@ -62,9 +89,11 @@ async function linkAuthUser(cedula: string, password: string): Promise<string> {
   const info = (found ?? {}) as { uid?: string | null; linked?: boolean }
   let uid = info.uid ?? null
   if (uid) {
-    // Always sync Auth password (needed for reset when already linked).
-    const { error } = await admin.auth.admin.updateUserById(uid, { password, email_confirm: true })
-    if (error) throw error
+    // Login no reescribe la contraseña de Auth: así el refresh token del otro dispositivo sigue válido.
+    if (syncPassword) {
+      const { error } = await admin.auth.admin.updateUserById(uid, { password, email_confirm: true })
+      if (error) throw error
+    }
   } else {
     const { data, error } = await admin.auth.admin.createUser({
       email,
@@ -97,27 +126,57 @@ Deno.serve(async (req) => {
 
   try {
     if (action === 'login') {
-      const id = digits(body.id)
-      if (!id || !password) return reply({ status: 'invalid' })
-      const key = `id:${id}`
+      const firstKey = firstNameKey(body.id)
+      if (!firstKey || !password) return reply({ status: 'invalid' })
+      const key = `name:${firstKey}`
       if (await isBlocked(key)) return reply({ status: 'blocked' })
-      const profile = await lookup(id)
-      if (!profile) {
+      const candidates = await lookupByFirstName(firstKey)
+      if (candidates.length === 0) {
         await recordFailure(key)
         return reply({ status: 'not_found' })
       }
-      if (!profile.password_hash) return reply({ status: 'needs_password' })
-      const { data: ok, error } = await admin.rpc('verify_profile_password', {
-        p_cedula_or_phone: id,
-        p_password: password,
-      })
-      if (error) throw error
-      if (ok !== true) {
-        await recordFailure(key)
-        return reply({ status: 'invalid' })
+
+      if (candidates.length === 1 && !candidates[0].password_hash) {
+        const only = candidates[0]
+        return reply({
+          status: 'needs_password',
+          cedula: only.cedula,
+          numero_celular: only.numero_celular,
+        })
       }
-      const email = await linkAuthUser(profile.cedula, password)
-      return reply({ status: 'ok', email, cedula: profile.cedula, numero_celular: profile.numero_celular })
+
+      const matches: NameCandidate[] = []
+      for (const profile of candidates) {
+        if (!profile.password_hash) continue
+        const { data: ok, error } = await admin.rpc('verify_profile_password', {
+          p_cedula_or_phone: profile.cedula,
+          p_password: password,
+        })
+        if (error) throw error
+        if (ok === true) matches.push(profile)
+      }
+
+      if (matches.length === 1) {
+        const profile = matches[0]
+        const email = await linkAuthUser(profile.cedula, password, false)
+        return reply({
+          status: 'ok',
+          email,
+          cedula: profile.cedula,
+          numero_celular: profile.numero_celular,
+        })
+      }
+
+      if (matches.length === 0 && candidates.every((c) => !c.password_hash)) {
+        const only = candidates.length === 1 ? candidates[0] : null
+        return reply({
+          status: 'needs_password',
+          ...(only ? { cedula: only.cedula, numero_celular: only.numero_celular } : {}),
+        })
+      }
+
+      await recordFailure(key)
+      return reply({ status: 'invalid' })
     }
 
     if (action === 'set_password') {
@@ -136,7 +195,7 @@ Deno.serve(async (req) => {
         p_password: password,
       })
       if (error) return reply({ status: 'error', code: errorCode(error) })
-      const email = await linkAuthUser(profile.cedula, password)
+      const email = await linkAuthUser(profile.cedula, password, true)
       return reply({ status: 'ok', email, cedula: profile.cedula, numero_celular: profile.numero_celular })
     }
 
@@ -161,7 +220,7 @@ Deno.serve(async (req) => {
         p_password: password,
       })
       if (pwdErr) return reply({ status: 'error', code: errorCode(pwdErr) })
-      const email = await linkAuthUser(cedula, password)
+      const email = await linkAuthUser(cedula, password, true)
       return reply({ status: 'ok', email, cedula, numero_celular: phone })
     }
 
@@ -186,7 +245,7 @@ Deno.serve(async (req) => {
         p_password: password,
       })
       if (pwdErr) return reply({ status: 'error', code: errorCode(pwdErr) })
-      const email = await linkAuthUser(profile!.cedula, password)
+      const email = await linkAuthUser(profile!.cedula, password, true)
       return reply({
         status: 'ok',
         email,

@@ -19,12 +19,18 @@ public final class BloomoraAlarmStore {
     public final String title;
     public final String body;
     public final long triggerAtMillis;
+    public final String kind;
 
     public Alarm(String id, String title, String body, long triggerAtMillis) {
+      this(id, title, body, triggerAtMillis, BloomoraAlarmDelivery.KIND_LEGACY);
+    }
+
+    public Alarm(String id, String title, String body, long triggerAtMillis, String kind) {
       this.id = id;
       this.title = title;
       this.body = body;
       this.triggerAtMillis = triggerAtMillis;
+      this.kind = BloomoraAlarmDelivery.resolveKind(id, kind);
     }
   }
 
@@ -34,7 +40,13 @@ public final class BloomoraAlarmStore {
 
   private BloomoraAlarmStore() {}
 
-  public static void save(Context context, String id, String title, String body, long triggerAtMillis) {
+  public static synchronized void save(
+      Context context, String id, String title, String body, long triggerAtMillis) {
+    save(context, id, title, body, triggerAtMillis, null);
+  }
+
+  public static synchronized void save(
+      Context context, String id, String title, String body, long triggerAtMillis, String kind) {
     if (id == null || id.trim().isEmpty()) {
       return;
     }
@@ -44,6 +56,7 @@ public final class BloomoraAlarmStore {
       json.put("title", title == null ? "" : title);
       json.put("body", body == null ? "" : body);
       json.put("triggerAtMillis", triggerAtMillis);
+      json.put("kind", BloomoraAlarmDelivery.resolveKind(id, kind));
       SharedPreferences prefs = prefs(context);
       Set<String> ids = new HashSet<>(prefs.getStringSet(KEY_IDS, new HashSet<String>()));
       ids.add(id);
@@ -52,7 +65,7 @@ public final class BloomoraAlarmStore {
     }
   }
 
-  public static void remove(Context context, String id) {
+  public static synchronized void remove(Context context, String id) {
     if (id == null || id.trim().isEmpty()) {
       return;
     }
@@ -65,14 +78,14 @@ public final class BloomoraAlarmStore {
     }
   }
 
-  public static void clear(Context context) {
+  public static synchronized void clear(Context context) {
     try {
       prefs(context).edit().clear().commit();
     } catch (Exception ignored) {
     }
   }
 
-  public static Alarm get(Context context, String id) {
+  public static synchronized Alarm get(Context context, String id) {
     if (id == null) {
       return null;
     }
@@ -84,7 +97,7 @@ public final class BloomoraAlarmStore {
     }
   }
 
-  public static List<Alarm> list(Context context) {
+  public static synchronized List<Alarm> list(Context context) {
     List<Alarm> alarms = new ArrayList<>();
     try {
       SharedPreferences prefs = prefs(context);
@@ -113,11 +126,13 @@ public final class BloomoraAlarmStore {
       if (id.isEmpty()) {
         return null;
       }
+      String kind = json.optString("kind", "");
       return new Alarm(
           id,
           json.optString("title", "Alarma Bloomora"),
           json.optString("body", ""),
-          json.optLong("triggerAtMillis", 0L));
+          json.optLong("triggerAtMillis", 0L),
+          kind);
     } catch (Exception ignored) {
       return null;
     }

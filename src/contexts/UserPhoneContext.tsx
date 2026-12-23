@@ -7,6 +7,7 @@ import {
   useState,
   type ReactNode,
 } from 'react'
+import { isAuthRetryableFetchError } from '@supabase/supabase-js'
 import {
   clearStoredCedula,
   clearStoredPhone,
@@ -102,11 +103,39 @@ export function UserPhoneProvider({ children }: { children: ReactNode }) {
     let cancelled = false
     void (async () => {
       try {
+        const { data: sessionData, error: sessionError } = await sb.auth.getSession()
+        if (cancelled) return
+        let session = sessionData.session
+        if (!session) {
+          const refreshed = await sb.auth.refreshSession()
+          if (cancelled) return
+          if (
+            (refreshed.error &&
+              (isAuthRetryableFetchError(refreshed.error) || !navigator.onLine)) ||
+            (sessionError &&
+              (isAuthRetryableFetchError(sessionError) || !navigator.onLine))
+          ) {
+            return
+          }
+          session = refreshed.data.session
+        }
+        // JWT aún hidratando o sin sesión Auth: no invalidar el almacenamiento local.
+        if (!session) return
         await requireExistingProfileByCedula(sb, cedula)
       } catch (err) {
         if (cancelled) return
+        if (
+          isAuthRetryableFetchError(err) ||
+          !navigator.onLine ||
+          (err instanceof TypeError)
+        ) {
+          return
+        }
         const message = err instanceof Error ? err.message : ''
-        if (message.includes('No hay perfil')) logoutPhone()
+        if (!message.includes('No hay perfil')) return
+        const { data } = await sb.auth.getSession()
+        if (cancelled) return
+        if (data.session) logoutPhone()
       }
     })()
     return () => {

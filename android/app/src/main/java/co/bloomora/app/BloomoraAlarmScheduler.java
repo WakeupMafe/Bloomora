@@ -15,6 +15,11 @@ public final class BloomoraAlarmScheduler {
 
   public static void schedule(
       Context context, String id, String title, String body, long triggerAtMillis) {
+    schedule(context, id, title, body, triggerAtMillis, null);
+  }
+
+  public static void schedule(
+      Context context, String id, String title, String body, long triggerAtMillis, String kind) {
     if (context == null || id == null || id.trim().isEmpty()) {
       return;
     }
@@ -29,11 +34,12 @@ public final class BloomoraAlarmScheduler {
     }
     String safeTitle = title == null || title.trim().isEmpty() ? "Alarma Bloomora" : title;
     String safeBody = body == null ? "" : body;
-    PendingIntent firePi = firePendingIntent(app, id, safeTitle, safeBody);
-    PendingIntent showPi = showPendingIntent(app, id, safeTitle, safeBody);
+    String safeKind = BloomoraAlarmDelivery.resolveKind(id, kind);
+    PendingIntent firePi = firePendingIntent(app, id, safeTitle, safeBody, safeKind);
+    PendingIntent showPi = showPendingIntent(app, id, safeTitle, safeBody, safeKind);
     try {
       alarms.setAlarmClock(new AlarmManager.AlarmClockInfo(triggerAtMillis, showPi), firePi);
-      BloomoraAlarmStore.save(app, id, safeTitle, safeBody, triggerAtMillis);
+      BloomoraAlarmStore.save(app, id, safeTitle, safeBody, triggerAtMillis, safeKind);
     } catch (Exception ignored) {
     }
   }
@@ -46,7 +52,7 @@ public final class BloomoraAlarmScheduler {
     AlarmManager alarms = (AlarmManager) app.getSystemService(Context.ALARM_SERVICE);
     if (alarms != null) {
       try {
-        PendingIntent firePi = firePendingIntent(app, id, "", "");
+        PendingIntent firePi = firePendingIntent(app, id, "", "", "");
         alarms.cancel(firePi);
         firePi.cancel();
       } catch (Exception ignored) {
@@ -78,7 +84,7 @@ public final class BloomoraAlarmScheduler {
         BloomoraAlarmStore.remove(app, alarm.id);
         continue;
       }
-      schedule(app, alarm.id, alarm.title, alarm.body, alarm.triggerAtMillis);
+      schedule(app, alarm.id, alarm.title, alarm.body, alarm.triggerAtMillis, alarm.kind);
     }
   }
 
@@ -95,21 +101,28 @@ public final class BloomoraAlarmScheduler {
   }
 
   private static PendingIntent firePendingIntent(
-      Context context, String id, String title, String body) {
+      Context context, String id, String title, String body, String kind) {
     Intent intent = new Intent(context, BloomoraAlarmReceiver.class);
     intent.setAction(ACTION_FIRE + "." + id);
     intent.putExtra(BloomoraAlarmService.EXTRA_ID, id);
     intent.putExtra(BloomoraAlarmService.EXTRA_TITLE, title);
     intent.putExtra(BloomoraAlarmService.EXTRA_BODY, body);
+    intent.putExtra(BloomoraAlarmService.EXTRA_KIND, kind == null ? "" : kind);
     return PendingIntent.getBroadcast(context, requestCode(id), intent, pendingFlags());
   }
 
   private static PendingIntent showPendingIntent(
-      Context context, String id, String title, String body) {
-    Intent intent = new Intent(context, BloomoraAlarmActivity.class);
+      Context context, String id, String title, String body, String kind) {
+    String safeKind = BloomoraAlarmDelivery.resolveKind(id, kind);
+    boolean openApp = BloomoraAlarmDelivery.KIND_TABATA.equals(safeKind);
+    Intent intent =
+        openApp
+            ? new Intent(context, MainActivity.class)
+            : new Intent(context, BloomoraAlarmActivity.class);
     intent.putExtra(BloomoraAlarmService.EXTRA_ID, id);
     intent.putExtra(BloomoraAlarmService.EXTRA_TITLE, title);
     intent.putExtra(BloomoraAlarmService.EXTRA_BODY, body);
+    intent.putExtra(BloomoraAlarmService.EXTRA_KIND, safeKind);
     intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
     return PendingIntent.getActivity(context, requestCode(id) + 17, intent, pendingFlags());
   }

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { AgendaTask } from '@/data/dashboardMock'
+import { isBloomoraNativeApp } from '@/lib/nativePlatform'
 import { minutesSinceMidnightLocal, toDateKeyLocal } from '@/utils/agendaTime'
 
 function storageKeyForDay(dayKey: string) {
@@ -79,6 +80,7 @@ export function useAgendaStartSoonAlerts(
 
   const scan = useCallback(() => {
     if (!opts.enabled) return
+    if (isBloomoraNativeApp()) return
 
     const todayKey = toDateKeyLocal(new Date())
     if (dayKeyRef.current !== todayKey) {
@@ -121,13 +123,14 @@ export function useAgendaStartSoonAlerts(
   }, [dayKey, opts.enabled, prompt])
 
   useEffect(() => {
-    if (!opts.enabled) return
+    if (!opts.enabled || isBloomoraNativeApp()) return
     scan()
     const id = window.setInterval(scan, 20_000)
     return () => window.clearInterval(id)
   }, [opts.enabled, scan])
 
   useEffect(() => {
+    if (isBloomoraNativeApp()) return
     const onVis = () => {
       if (document.visibilityState === 'visible') scan()
     }

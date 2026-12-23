@@ -2,7 +2,12 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 
 export type BloomoraAuthResult =
   | { status: 'ok'; email: string; cedula: string; numero_celular: string }
-  | { status: 'needs_password' | 'not_found' | 'invalid' | 'already_set' | 'blocked' }
+  | {
+      status: 'needs_password'
+      cedula?: string
+      numero_celular?: string
+    }
+  | { status: 'not_found' | 'invalid' | 'already_set' | 'blocked' }
   | { status: 'taken'; field: 'cedula' | 'phone' }
   | { status: 'error'; code: string }
 
@@ -34,7 +39,11 @@ export async function loginWithPassword(
   id: string,
   password: string,
 ): Promise<BloomoraAuthResult> {
-  return signInIfOk(sb, await callAuth(sb, { action: 'login', id, password }), password)
+  return signInIfOk(
+    sb,
+    await callAuth(sb, { action: 'login', id: id.trim(), password }),
+    password,
+  )
 }
 
 export async function createFirstPassword(
@@ -79,19 +88,21 @@ export function authErrorFromResult(
   switch (result.status) {
     case 'not_found':
       return new Error(
-        'No hay perfil con ese dato. Revisa cédula o celular, o crea tu cuenta en Registrarme.',
+        context === 'recover'
+          ? 'No hay perfil con ese dato. Revisa cédula o celular, o crea tu cuenta en Registrarme.'
+          : 'No hay perfil con ese primer nombre. Revisa tu primer nombre, o crea tu cuenta en Registrarme.',
       )
     case 'invalid':
       return new Error(
         context === 'recover'
           ? 'No pudimos verificar tus datos. Revisa cédula y celular e inténtalo de nuevo.'
-          : 'Contraseña incorrecta. Inténtalo de nuevo.',
+          : 'Primer nombre o contraseña incorrectos. Inténtalo de nuevo.',
       )
     case 'blocked':
       return new Error('Demasiados intentos. Espera 15 minutos e inténtalo de nuevo.')
     case 'already_set':
       return new Error(
-        'Esta cuenta ya tiene contraseña. Entra con tu cédula o celular y tu contraseña.',
+        'Esta cuenta ya tiene contraseña. Entra con tu primer nombre y tu contraseña.',
       )
     case 'taken':
       return new Error(

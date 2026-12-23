@@ -18,6 +18,7 @@ import android.os.VibrationAttributes;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.os.VibratorManager;
+import java.util.ArrayDeque;
 
 /**
  * Kiki-style ringing engine: foreground service + USAGE_ALARM MediaPlayer +
@@ -33,6 +34,7 @@ public class BloomoraAlarmService extends Service {
   public static final String EXTRA_NOTIFICATION_ID = EXTRA_ID;
   public static final String EXTRA_TITLE = "bloomora_alarm_title";
   public static final String EXTRA_BODY = "bloomora_alarm_body";
+  public static final String EXTRA_KIND = "bloomora_alarm_kind";
   public static final String EXTRA_NOTIFICATION_BUNDLE = "notificationBundle";
 
   public static final String CHANNEL_ID = "bloomora_ringing_alarms";
@@ -42,6 +44,21 @@ public class BloomoraAlarmService extends Service {
   private static final long SCREEN_WAKE_MS = 8_000L;
   private static final long[] VIBRATION_PATTERN = new long[] {0, 700, 350, 700};
 
+  private static final class PendingAlarm {
+    final String id;
+    final String title;
+    final String body;
+    final String kind;
+
+    PendingAlarm(String id, String title, String body, String kind) {
+      this.id = id;
+      this.title = title;
+      this.body = body;
+      this.kind = kind;
+    }
+  }
+
+  private final ArrayDeque<PendingAlarm> alarmQueue = new ArrayDeque<>();
   private MediaPlayer player;
   private Vibrator vibrator;
   private PowerManager.WakeLock partialWakeLock;
@@ -49,6 +66,8 @@ public class BloomoraAlarmService extends Service {
   private String currentId;
   private String currentTitle;
   private String currentBody;
+  private String currentKind;
+  private boolean ringing;
 
   @Override
   public int onStartCommand(Intent intent, int flags, int startId) {
@@ -80,9 +99,46 @@ public class BloomoraAlarmService extends Service {
   }
 
   private void startRinging(Intent intent) {
-    currentId = extraOr(intent, EXTRA_ID, currentId != null ? currentId : "bloomora-alarm");
-    currentTitle = extraOr(intent, EXTRA_TITLE, "Alarma Bloomora");
-    currentBody = extraOr(intent, EXTRA_BODY, "Recordatorio de Bloomora");
+    String id = extraOr(intent, EXTRA_ID, currentId != null ? currentId : "bloomora-alarm");
+    String title = extraOr(intent, EXTRA_TITLE, "Alarma Bloomora");
+    String body = extraOr(intent, EXTRA_BODY, "Recordatorio de Bloomora");
+    String kind =
+        BloomoraAlarmDelivery.resolveKind(id, extraOr(intent, EXTRA_KIND, currentKind));
+
+    if (ringing && currentId != null && !currentId.equals(id)) {
+      boolean alreadyQueued = false;
+      for (PendingAlarm queued : alarmQueue) {
+        if (queued != null && id.equals(queued.id)) {
+          alreadyQueued = true;
+          break;
+        }
+      }
+      if (!alreadyQueued) {
+        alarmQueue.addLast(new PendingAlarm(id, title, body, kind));
+      }
+      // startForegroundService exige startForeground aunque ya estemos sonando.
+      startAsForeground(intent);
+      return;
+    }
+
+    BloomoraAlarmDelivery.Mode mode = BloomoraAlarmDelivery.decide(this, kind);
+    if (mode == BloomoraAlarmDelivery.Mode.DISCARD) {
+      startSilentForeground(id, title, body);
+      stopRinging();
+      return;
+    }
+    if (mode == BloomoraAlarmDelivery.Mode.PUSH) {
+      startSilentForeground(id, title, body);
+      BloomoraAlarmDelivery.showPush(this, id, title, body, kind);
+      stopRinging();
+      return;
+    }
+
+    currentId = id;
+    currentTitle = title;
+    currentBody = body;
+    currentKind = kind;
+    ringing = true;
     ensureChannel();
     acquireWakeLocks();
     Notification notification = buildNotification(currentId, currentTitle, currentBody);
@@ -96,15 +152,25 @@ public class BloomoraAlarmService extends Service {
       currentId = extraOr(intent, EXTRA_ID, "bloomora-alarm");
       currentTitle = extraOr(intent, EXTRA_TITLE, "Alarma Bloomora");
       currentBody = extraOr(intent, EXTRA_BODY, "Recordatorio de Bloomora");
+      currentKind =
+          BloomoraAlarmDelivery.resolveKind(
+              currentId, extraOr(intent, EXTRA_KIND, currentKind));
     }
     ensureChannel();
     startInForeground(buildNotification(currentId, currentTitle, currentBody));
+  }
+
+  private void startSilentForeground(String id, String title, String body) {
+    ensureChannel();
+    startInForeground(buildNotification(id, title, body));
   }
 
   private void snooze(Intent intent) {
     String id = extraOr(intent, EXTRA_ID, currentId);
     String title = extraOr(intent, EXTRA_TITLE, currentTitle);
     String body = extraOr(intent, EXTRA_BODY, currentBody);
+    String kind =
+        BloomoraAlarmDelivery.resolveKind(id, extraOr(intent, EXTRA_KIND, currentKind));
     if (id == null || id.trim().isEmpty()) {
       id = "bloomora-alarm-snooze";
     }
@@ -114,7 +180,9 @@ public class BloomoraAlarmService extends Service {
     if (body == null) {
       body = "Recordatorio de Bloomora";
     }
-    BloomoraAlarmScheduler.schedule(this, id, title, body, System.currentTimeMillis() + SNOOZE_MS);
+    String snoozeId = BloomoraAlarmDelivery.snoozeIdFor(id);
+    BloomoraAlarmScheduler.schedule(
+        this, snoozeId, title, body, System.currentTimeMillis() + SNOOZE_MS, kind);
     stopRinging();
   }
 
@@ -122,6 +190,14 @@ public class BloomoraAlarmService extends Service {
     releasePlayback();
     releaseWakeLocks();
     finishAlarmUi();
+    ringing = false;
+    currentId = null;
+    currentTitle = null;
+    currentBody = null;
+    currentKind = null;
+    if (showNextQueued()) {
+      return;
+    }
     try {
       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
         stopForeground(STOP_FOREGROUND_REMOVE);
@@ -137,6 +213,32 @@ public class BloomoraAlarmService extends Service {
     stopSelf();
   }
 
+  private boolean showNextQueued() {
+    while (!alarmQueue.isEmpty()) {
+      PendingAlarm next = alarmQueue.removeFirst();
+      if (next == null || next.id == null || next.id.trim().isEmpty()) {
+        continue;
+      }
+      BloomoraAlarmDelivery.Mode mode = BloomoraAlarmDelivery.decide(this, next.kind);
+      if (mode == BloomoraAlarmDelivery.Mode.DISCARD) {
+        continue;
+      }
+      if (mode == BloomoraAlarmDelivery.Mode.PUSH) {
+        BloomoraAlarmDelivery.showPush(this, next.id, next.title, next.body, next.kind);
+        continue;
+      }
+      Intent intent = new Intent(this, BloomoraAlarmService.class);
+      intent.setAction(ACTION_RING);
+      intent.putExtra(EXTRA_ID, next.id);
+      intent.putExtra(EXTRA_TITLE, next.title);
+      intent.putExtra(EXTRA_BODY, next.body);
+      intent.putExtra(EXTRA_KIND, next.kind);
+      startRinging(intent);
+      return ringing;
+    }
+    return false;
+  }
+
   private void startInForeground(Notification notification) {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
       startForeground(
@@ -147,15 +249,14 @@ public class BloomoraAlarmService extends Service {
   }
 
   private Notification buildNotification(String id, String title, String body) {
-    Intent fullScreen = alarmActivityIntent(id, title, body);
-    PendingIntent fullScreenPi =
-        PendingIntent.getActivity(this, 71002, fullScreen, BloomoraAlarmScheduler.pendingFlags());
-
     Intent stop = new Intent(this, BloomoraAlarmService.class);
     stop.setAction(ACTION_STOP);
     stop.putExtra(EXTRA_ID, id);
     stop.putExtra(EXTRA_TITLE, title);
     stop.putExtra(EXTRA_BODY, body);
+    if (currentKind != null) {
+      stop.putExtra(EXTRA_KIND, currentKind);
+    }
     PendingIntent stopPi = servicePendingIntent(71003, stop);
 
     Intent snooze = new Intent(this, BloomoraAlarmService.class);
@@ -163,28 +264,38 @@ public class BloomoraAlarmService extends Service {
     snooze.putExtra(EXTRA_ID, id);
     snooze.putExtra(EXTRA_TITLE, title);
     snooze.putExtra(EXTRA_BODY, body);
+    if (currentKind != null) {
+      snooze.putExtra(EXTRA_KIND, currentKind);
+    }
     PendingIntent snoozePi = servicePendingIntent(71004, snooze);
+
+    Intent openUi = alarmActivityIntent(id, title, body);
+    PendingIntent contentPi =
+        PendingIntent.getActivity(this, 71002, openUi, BloomoraAlarmScheduler.pendingFlags());
 
     int icon = getResources().getIdentifier("bloomora_logo", "drawable", getPackageName());
     if (icon == 0) {
       icon = getApplicationInfo().icon;
     }
 
+    String channelId =
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+            ? BloomoraAlarmDelivery.CHANNEL_ALARM_SILENT
+            : CHANNEL_ID;
     Notification.Builder builder =
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
-            ? new Notification.Builder(this, CHANNEL_ID)
+            ? new Notification.Builder(this, channelId)
             : new Notification.Builder(this);
     builder
         .setSmallIcon(icon)
         .setContentTitle(title)
         .setContentText(body)
         .setCategory(Notification.CATEGORY_ALARM)
-        .setPriority(Notification.PRIORITY_MAX)
+        .setPriority(Notification.PRIORITY_LOW)
         .setOngoing(true)
         .setAutoCancel(false)
         .setVisibility(Notification.VISIBILITY_PUBLIC)
-        .setContentIntent(fullScreenPi)
-        .setFullScreenIntent(fullScreenPi, true)
+        .setContentIntent(contentPi)
         .addAction(0, "Detener", stopPi)
         .addAction(0, "Posponer 5 min", snoozePi);
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
@@ -206,6 +317,9 @@ public class BloomoraAlarmService extends Service {
     activity.putExtra(EXTRA_ID, id);
     activity.putExtra(EXTRA_TITLE, title);
     activity.putExtra(EXTRA_BODY, body);
+    if (currentKind != null) {
+      activity.putExtra(EXTRA_KIND, currentKind);
+    }
     activity.addFlags(
         Intent.FLAG_ACTIVITY_NEW_TASK
             | Intent.FLAG_ACTIVITY_CLEAR_TOP
@@ -231,6 +345,7 @@ public class BloomoraAlarmService extends Service {
   }
 
   private void ensureChannel() {
+    BloomoraAlarmDelivery.ensureSilentAlarmChannel(this);
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
       return;
     }

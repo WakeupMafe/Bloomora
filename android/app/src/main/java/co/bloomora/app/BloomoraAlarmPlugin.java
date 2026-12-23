@@ -116,6 +116,9 @@ public class BloomoraAlarmPlugin extends Plugin {
         if (keep.contains(alarm.id)) {
           continue;
         }
+        if (BloomoraAlarmDelivery.isSnoozeId(alarm.id)) {
+          continue;
+        }
         BloomoraAlarmScheduler.cancel(getContext(), alarm.id);
         cancelled++;
       }
@@ -336,7 +339,8 @@ public class BloomoraAlarmPlugin extends Plugin {
     }
     String title = item.optString("title", "¡Recuerda!");
     String body = item.optString("body", "");
-    BloomoraAlarmScheduler.schedule(getContext(), id, title, body, at);
+    String kind = BloomoraAlarmDelivery.resolveKind(id, item.optString("kind", ""));
+    BloomoraAlarmScheduler.schedule(getContext(), id, title, body, at, kind);
     return true;
   }
 

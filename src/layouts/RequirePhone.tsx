@@ -8,6 +8,11 @@ import { getSupabaseBrowserClient } from '@/services/supabase/client'
 
 type AuthState = 'loading' | 'in' | 'out'
 
+function isTransientAuthError(error: unknown): boolean {
+  if (!error) return !navigator.onLine
+  return isAuthRetryableFetchError(error) || !navigator.onLine
+}
+
 /**
  * Exige sesión de Supabase Auth además de cédula/celular guardados.
  * Sesión vieja sin JWT → cierra y manda a /entrar. Sin contraseña → /crear-contrasena.
@@ -17,6 +22,7 @@ export function RequirePhone({ children }: { children: ReactNode }) {
   const { showToast } = useBloomoraToast()
   const navigate = useNavigate()
   const [authState, setAuthState] = useState<AuthState>('loading')
+  const [refreshPending, setRefreshPending] = useState(false)
 
   useEffect(() => {
     const sb = getSupabaseBrowserClient()
@@ -28,19 +34,42 @@ export function RequirePhone({ children }: { children: ReactNode }) {
     let retryId: number | undefined
     const check = async () => {
       window.clearTimeout(retryId)
-      const { data, error } = await sb.auth.getSession()
-      if (!active) return
-      if (data.session) {
-        setAuthState('in')
-        return
+      setRefreshPending(true)
+      try {
+        const { data, error } = await sb.auth.getSession()
+        if (!active) return
+        if (data.session) {
+          setAuthState('in')
+          return
+        }
+        const refreshed = await sb.auth.refreshSession()
+        if (!active) return
+        if (refreshed.data.session) {
+          setAuthState('in')
+          return
+        }
+        const refreshError = refreshed.error ?? error
+        if (
+          isTransientAuthError(refreshError) ||
+          (error != null && isTransientAuthError(error))
+        ) {
+          // Falla de red o reconexión lenta: NO es cierre de sesión. Se conserva y se reintenta.
+          setAuthState((prev) => (prev === 'out' ? prev : 'in'))
+          retryId = window.setTimeout(() => void check(), 15000)
+          return
+        }
+        setAuthState('out')
+      } catch (err) {
+        if (!active) return
+        if (isTransientAuthError(err) || err instanceof TypeError) {
+          setAuthState((prev) => (prev === 'out' ? prev : 'in'))
+          retryId = window.setTimeout(() => void check(), 15000)
+          return
+        }
+        setAuthState('out')
+      } finally {
+        if (active) setRefreshPending(false)
       }
-      if (error && (isAuthRetryableFetchError(error) || !navigator.onLine)) {
-        // Falla de red al renovar el token: NO es cierre de sesión. Se conserva y se reintenta.
-        setAuthState((prev) => (prev === 'loading' ? 'in' : prev))
-        retryId = window.setTimeout(() => void check(), 15000)
-        return
-      }
-      setAuthState('out')
     }
     void check()
     const onWake = () => {
@@ -78,13 +107,14 @@ export function RequirePhone({ children }: { children: ReactNode }) {
       return
     }
     if (authState === 'out') {
+      if (refreshPending) return
       logoutPhone()
-      showToast('Por seguridad, vuelve a entrar con tu cédula o celular y tu contraseña.')
+      showToast('Por seguridad, vuelve a entrar con tu primer nombre y tu contraseña.')
       navigate('/entrar', { replace: true })
       return
     }
     if (needsPassword) navigate('/crear-contrasena', { replace: true })
-  }, [phone, cedula, sessionReady, authState, needsPassword, logoutPhone, showToast, navigate])
+  }, [phone, cedula, sessionReady, authState, refreshPending, needsPassword, logoutPhone, showToast, navigate])
 
   if (!hasSession) return null
   if (profileQuery.isPending || needsPassword) return null
