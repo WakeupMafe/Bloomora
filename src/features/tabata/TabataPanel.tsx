@@ -2,8 +2,10 @@ import {
   useCallback,
   useEffect,
   useId,
+  useRef,
   useState,
   type FormEvent,
+  type KeyboardEvent,
 } from 'react'
 import bunnyCelebratePng from '@/assets/bloomy/bunny_celebrate_512.png'
 import bunnyCelebrate1xAvif from '@/assets/bloomy/bunny_celebrate_1x.avif'
@@ -146,50 +148,37 @@ type View =
   | { kind: 'run' }
   | { kind: 'done' }
 
-type DurationUnit = 's' | 'min'
-
-type DurationField =
-  | 'preparacion'
-  | 'trabajo'
-  | 'descanso'
-  | 'descanso_series'
-  | 'enfriamiento'
-
-type DurationUnits = Record<DurationField, DurationUnit>
-
-const TABATA_DURATION_UNITS_KEY = 'bloomora:tabata-duration-units'
 const MAX_DURATION_SEC = 3600
-const DEFAULT_DURATION_UNITS: DurationUnits = {
-  preparacion: 's',
-  trabajo: 's',
-  descanso: 's',
-  descanso_series: 's',
-  enfriamiento: 's',
+const SECOND_STEP = 5
+
+function clampDurationSec(next: number, min: number): number {
+  return Math.min(MAX_DURATION_SEC, Math.max(min, Math.round(next)))
 }
 
-function readDurationUnits(): DurationUnits {
-  try {
-    const raw = localStorage.getItem(TABATA_DURATION_UNITS_KEY)
-    if (!raw) return { ...DEFAULT_DURATION_UNITS }
-    const parsed = JSON.parse(raw) as Partial<Record<DurationField, unknown>>
-    const pick = (key: DurationField): DurationUnit =>
-      parsed[key] === 'min' ? 'min' : 's'
-    return {
-      preparacion: pick('preparacion'),
-      trabajo: pick('trabajo'),
-      descanso: pick('descanso'),
-      descanso_series: pick('descanso_series'),
-      enfriamiento: pick('enfriamiento'),
-    }
-  } catch {
-    return { ...DEFAULT_DURATION_UNITS }
-  }
+function IconMinus({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden>
+      <path
+        d="M5 12h14"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+      />
+    </svg>
+  )
 }
 
-function formatDurationDisplay(valueSec: number, unit: DurationUnit): string {
-  if (unit === 's') return String(valueSec)
-  const mins = valueSec / 60
-  return Number.isInteger(mins) ? String(mins) : mins.toFixed(1)
+function IconPlus({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden>
+      <path
+        d="M12 5v14M5 12h14"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+      />
+    </svg>
+  )
 }
 
 type TabataPanelProps = {
@@ -202,84 +191,210 @@ type TabataPanelProps = {
   onViewChange?: (kind: View['kind']) => void
 }
 
-function StepperRow({
+const stepperBtnClass =
+  'inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-[color:var(--bloomora-surface-3)] text-[color:var(--bloomora-accent)] transition hover:bg-[color:var(--bloomora-accent-bg)] hover:text-[color:var(--bloomora-accent-on)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--bloomora-accent)]'
+
+function EditableDurationValue({
+  value,
+  pad = false,
+  ariaLabel,
+  onCommit,
+}: {
+  value: number
+  pad?: boolean
+  ariaLabel: string
+  onCommit: (n: number) => void
+}) {
+  const [editing, setEditing] = useState(false)
+  const [draft, setDraft] = useState('')
+  const inputRef = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    if (editing) inputRef.current?.select()
+  }, [editing])
+
+  const display = pad ? String(value).padStart(2, '0') : String(value)
+
+  const commit = () => {
+    const parsed = Number.parseInt(draft.replace(/\D/g, ''), 10)
+    setEditing(false)
+    if (!Number.isFinite(parsed)) return
+    onCommit(parsed)
+  }
+
+  if (editing) {
+    return (
+      <input
+        ref={inputRef}
+        inputMode="numeric"
+        pattern="[0-9]*"
+        aria-label={ariaLabel}
+        value={draft}
+        onChange={(e) => setDraft(e.target.value.replace(/\D/g, '').slice(0, 3))}
+        onBlur={commit}
+        onKeyDown={(e: KeyboardEvent<HTMLInputElement>) => {
+          if (e.key === 'Enter') {
+            e.preventDefault()
+            commit()
+          } else if (e.key === 'Escape') {
+            e.preventDefault()
+            setEditing(false)
+          }
+        }}
+        className="h-9 w-12 rounded-lg bg-[color:var(--bloomora-surface-1)] text-center text-base font-bold tabular-nums text-[color:var(--bloomora-text)] outline-none ring-1 ring-[color:var(--bloomora-accent)]"
+      />
+    )
+  }
+
+  return (
+    <button
+      type="button"
+      aria-label={`${ariaLabel}: ${display}. Tocar para escribir`}
+      className="min-w-12 rounded-lg px-1 py-1 text-center text-lg font-bold tabular-nums text-[color:var(--bloomora-text)] hover:bg-[color:var(--bloomora-surface-3)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--bloomora-accent)]"
+      onClick={() => {
+        setDraft(String(value))
+        setEditing(true)
+      }}
+    >
+      {display}
+    </button>
+  )
+}
+
+function DurationColumn({
+  unitLabel,
+  value,
+  pad = false,
+  ariaName,
+  onDec,
+  onInc,
+  onCommit,
+}: {
+  unitLabel: string
+  value: number
+  pad?: boolean
+  ariaName: string
+  onDec: () => void
+  onInc: () => void
+  onCommit: (n: number) => void
+}) {
+  return (
+    <div className="flex min-w-0 flex-1 flex-col items-center gap-1.5 rounded-2xl bg-[color:var(--bloomora-surface-2)] px-1.5 py-2 ring-1 ring-[color:var(--bloomora-border)]">
+      <span className="text-[0.65rem] font-bold uppercase tracking-wide text-[color:var(--bloomora-text-muted)]">
+        {unitLabel}
+      </span>
+      <div className="flex items-center justify-center gap-1">
+        <button
+          type="button"
+          className={stepperBtnClass}
+          aria-label={`Disminuir ${ariaName}`}
+          onClick={onDec}
+        >
+          <IconMinus className="size-4" />
+        </button>
+        <EditableDurationValue
+          value={value}
+          pad={pad}
+          ariaLabel={ariaName}
+          onCommit={onCommit}
+        />
+        <button
+          type="button"
+          className={stepperBtnClass}
+          aria-label={`Aumentar ${ariaName}`}
+          onClick={onInc}
+        >
+          <IconPlus className="size-4" />
+        </button>
+      </div>
+    </div>
+  )
+}
+
+function DurationMinSecControls({
   label,
   value,
   onChange,
   min = 0,
-  step = 5,
-  accent,
-  unit,
-  onUnitChange,
 }: {
   label: string
   value: number
   onChange: (n: number) => void
   min?: number
-  step?: number
-  accent?: string
-  unit: DurationUnit
-  onUnitChange: (unit: DurationUnit) => void
 }) {
-  const emit = (next: number) => {
-    onChange(Math.min(MAX_DURATION_SEC, Math.max(min, Math.round(next))))
-  }
-
-  const delta = unit === 'min' ? 30 : step
-  const display = formatDurationDisplay(value, unit)
+  const mins = Math.floor(Math.max(0, value) / 60)
+  const secs = Math.max(0, value) % 60
+  const emit = (next: number) => onChange(clampDurationSec(next, min))
 
   return (
-    <div
-      className={cn(
-        'grid min-h-11 min-w-0 grid-cols-1 items-center gap-x-[clamp(0.25rem,1.5vw,0.5rem)] gap-y-[clamp(0.25rem,1vw,0.375rem)] rounded-[18px] px-[clamp(0.5rem,2vw,0.75rem)] py-1.5 ring-1 ring-[color:var(--bloomora-border)] lg:grid-cols-[minmax(0,1fr)_auto]',
-        accent,
-      )}
-    >
-      <span className="min-w-0 text-[length:clamp(0.8125rem,2.8vw,0.9375rem)] font-semibold leading-tight text-bloomora-deep">
-        {label}
-      </span>
-      <div className="flex w-full min-w-0 items-center justify-between gap-[clamp(0.25rem,1.2vw,0.375rem)] lg:w-auto lg:justify-end">
-        <button
-          type="button"
-          className="inline-flex size-[clamp(2.5rem,10vw,2.75rem)] shrink-0 items-center justify-center rounded-full bg-bloomora-mist text-[length:clamp(1rem,3.5vw,1.125rem)] font-bold text-bloomora-violet transition hover:bg-[color:var(--bloomora-surface-3)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bloomora-lilac"
-          aria-label={`Disminuir ${label}`}
-          onClick={() => emit(value - delta)}
-        >
-          −
-        </button>
-        <span className="min-w-[clamp(2.5rem,12vw,3.25rem)] shrink-0 text-center text-[length:clamp(0.875rem,3vw,1rem)] font-bold tabular-nums text-bloomora-deep">
-          {display}
-        </span>
-        <div
-          role="group"
-          aria-label={`Unidad de ${label}`}
-          className="inline-flex shrink-0 rounded-full bg-[color:var(--bloomora-surface-2)] p-0.5 ring-1 ring-[color:var(--bloomora-border)]"
-        >
-          {(['s', 'min'] as const).map((u) => (
-            <button
-              key={u}
-              type="button"
-              aria-pressed={unit === u}
-              className={cn(
-                'rounded-full px-[clamp(0.3rem,1.2vw,0.375rem)] py-0.5 text-[length:clamp(0.6rem,1.8vw,0.65rem)] font-bold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bloomora-lilac',
-                unit === u
-                  ? 'bg-[color:var(--bloomora-accent-bg)] text-[color:var(--bloomora-accent-on)]'
-                  : 'text-bloomora-violet hover:bg-[color:var(--bloomora-surface-3)]',
-              )}
-              onClick={() => onUnitChange(u)}
-            >
-              {u === 's' ? 'seg' : 'min'}
-            </button>
-          ))}
+    <div className="grid grid-cols-2 gap-2">
+      <DurationColumn
+        unitLabel="min"
+        value={mins}
+        ariaName={`minutos de ${label}`}
+        onDec={() => {
+          if (mins <= 0) return
+          emit(value - 60)
+        }}
+        onInc={() => emit(value + 60)}
+        onCommit={(nextMins) => emit(Math.max(0, nextMins) * 60 + secs)}
+      />
+      <DurationColumn
+        unitLabel="seg"
+        value={secs}
+        pad
+        ariaName={`segundos de ${label}`}
+        onDec={() => emit(value - SECOND_STEP)}
+        onInc={() => emit(value + SECOND_STEP)}
+        onCommit={(nextSecs) => emit(mins * 60 + Math.max(0, nextSecs))}
+      />
+    </div>
+  )
+}
+
+function PhaseDurationCard({
+  label,
+  value,
+  onChange,
+  min = 0,
+  phaseKind,
+}: {
+  label: string
+  value: number
+  onChange: (n: number) => void
+  min?: number
+  phaseKind: Exclude<TabataPhaseKind, 'fin'>
+}) {
+  const tone = phaseTone(phaseKind)
+
+  return (
+    <div className="relative overflow-hidden rounded-[18px] bg-[color:var(--bloomora-surface-1)] ring-1 ring-[color:var(--bloomora-border)]">
+      <span
+        className="absolute inset-y-0 left-0 w-1"
+        style={{ backgroundColor: tone.accent }}
+        aria-hidden
+      />
+      <div className="flex flex-col gap-2.5 py-2.5 pl-4 pr-3">
+        <div className="flex items-center justify-between gap-2">
+          <span className="min-w-0 text-sm font-semibold text-[color:var(--bloomora-text)]">
+            {label}
+          </span>
+          <span
+            className="inline-flex min-h-7 shrink-0 items-center rounded-full px-2.5 text-xs font-bold tabular-nums"
+            style={{
+              color: tone.accent,
+              backgroundColor: `color-mix(in srgb, ${tone.accent} 18%, var(--bloomora-surface-2))`,
+            }}
+          >
+            {formatMmSs(value)}
+          </span>
         </div>
-        <button
-          type="button"
-          className="inline-flex size-[clamp(2.5rem,10vw,2.75rem)] shrink-0 items-center justify-center rounded-full bg-bloomora-mist text-[length:clamp(1rem,3.5vw,1.125rem)] font-bold text-bloomora-violet transition hover:bg-[color:var(--bloomora-surface-3)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bloomora-lilac"
-          aria-label={`Aumentar ${label}`}
-          onClick={() => emit(value + delta)}
-        >
-          +
-        </button>
+        <DurationMinSecControls
+          label={label}
+          value={value}
+          onChange={onChange}
+          min={min}
+        />
       </div>
     </div>
   )
@@ -299,32 +414,34 @@ function CountStepper({
   unit: string
 }) {
   return (
-    <div className="grid min-h-11 min-w-0 grid-cols-1 items-center gap-x-[clamp(0.25rem,1.5vw,0.5rem)] gap-y-[clamp(0.25rem,1vw,0.375rem)] rounded-[18px] px-[clamp(0.5rem,2vw,0.75rem)] py-1.5 ring-1 ring-[color:var(--bloomora-border)] lg:grid-cols-[minmax(0,1fr)_auto]">
-      <span className="min-w-0 text-[length:clamp(0.8125rem,2.8vw,0.9375rem)] font-semibold leading-tight text-bloomora-deep">
+    <div className="flex min-w-0 flex-col gap-1.5 rounded-[18px] bg-[color:var(--bloomora-surface-1)] px-2.5 py-2 ring-1 ring-[color:var(--bloomora-border)]">
+      <span className="min-w-0 text-sm font-semibold leading-tight text-[color:var(--bloomora-text)]">
         {label}
       </span>
-      <div className="flex w-full min-w-0 items-center justify-between gap-[clamp(0.25rem,1.2vw,0.375rem)] lg:w-auto lg:justify-end">
+      <div className="flex w-full min-w-0 items-center justify-between gap-1">
         <button
           type="button"
-          className="inline-flex size-[clamp(2.5rem,10vw,2.75rem)] shrink-0 items-center justify-center rounded-full bg-bloomora-mist text-[length:clamp(1rem,3.5vw,1.125rem)] font-bold text-bloomora-violet"
+          className={stepperBtnClass}
           aria-label={`Disminuir ${label}`}
           onClick={() => onChange(Math.max(min, value - 1))}
         >
-          −
+          <IconMinus className="size-4" />
         </button>
-        <span className="min-w-[clamp(2.5rem,12vw,3.25rem)] shrink-0 text-center text-[length:clamp(0.875rem,3vw,1rem)] font-bold tabular-nums text-bloomora-deep">
+        <span className="min-w-8 shrink-0 text-center text-base font-bold tabular-nums text-[color:var(--bloomora-text)]">
           {value}
-          <span className="ml-0.5 text-xs font-semibold text-bloomora-text-muted">
-            {unit}
-          </span>
+          {unit ? (
+            <span className="ml-0.5 text-xs font-semibold text-[color:var(--bloomora-text-muted)]">
+              {unit}
+            </span>
+          ) : null}
         </span>
         <button
           type="button"
-          className="inline-flex size-[clamp(2.5rem,10vw,2.75rem)] shrink-0 items-center justify-center rounded-full bg-bloomora-mist text-[length:clamp(1rem,3.5vw,1.125rem)] font-bold text-bloomora-violet"
+          className={stepperBtnClass}
           aria-label={`Aumentar ${label}`}
           onClick={() => onChange(value + 1)}
         >
-          +
+          <IconPlus className="size-4" />
         </button>
       </div>
     </div>
@@ -446,19 +563,6 @@ export function TabataPanel({
 
   const [nombre, setNombre] = useState('')
   const [config, setConfig] = useState<TabataConfig>(defaults)
-  const [durationUnits, setDurationUnits] = useState<DurationUnits>(readDurationUnits)
-
-  const setDurationUnit = (field: DurationField, unit: DurationUnit) => {
-    setDurationUnits((prev) => {
-      const next = { ...prev, [field]: unit }
-      try {
-        localStorage.setItem(TABATA_DURATION_UNITS_KEY, JSON.stringify(next))
-      } catch {
-        /* ignorar */
-      }
-      return next
-    })
-  }
 
   useEffect(() => {
     if (timer.status === 'finished') setView({ kind: 'done' })
@@ -874,95 +978,107 @@ export function TabataPanel({
               ) : null}
             </label>
 
-            <StepperRow
+            <PhaseDurationCard
               label="Preparación"
               value={config.preparacion}
               onChange={(preparacion) => setConfig((c) => ({ ...c, preparacion }))}
-              accent="bg-[color:var(--bloomora-surface-2)]"
-              unit={durationUnits.preparacion}
-              onUnitChange={(unit) => setDurationUnit('preparacion', unit)}
+              phaseKind="preparacion"
             />
-            <StepperRow
+            <PhaseDurationCard
               label="Trabajo"
               value={config.trabajo}
               min={1}
               onChange={(trabajo) => setConfig((c) => ({ ...c, trabajo }))}
-              accent="bg-bloomora-blush/70"
-              unit={durationUnits.trabajo}
-              onUnitChange={(unit) => setDurationUnit('trabajo', unit)}
+              phaseKind="trabajo"
             />
-            <StepperRow
+            <PhaseDurationCard
               label="Descanso"
               value={config.descanso}
               onChange={(descanso) => setConfig((c) => ({ ...c, descanso }))}
-              accent="bg-emerald-50/80"
-              unit={durationUnits.descanso}
-              onUnitChange={(unit) => setDurationUnit('descanso', unit)}
+              phaseKind="descanso"
             />
-            <CountStepper
-              label="Intervalos"
-              value={config.intervalos}
-              onChange={(intervalos) => setConfig((c) => ({ ...c, intervalos }))}
-              unit=""
-            />
-            <CountStepper
-              label="Series"
-              value={config.series}
-              onChange={(series) => setConfig((c) => ({ ...c, series }))}
-              unit=""
-            />
-            <StepperRow
+            <div className="grid grid-cols-2 gap-2">
+              <CountStepper
+                label="Intervalos"
+                value={config.intervalos}
+                onChange={(intervalos) => setConfig((c) => ({ ...c, intervalos }))}
+                unit=""
+              />
+              <CountStepper
+                label="Series"
+                value={config.series}
+                onChange={(series) => setConfig((c) => ({ ...c, series }))}
+                unit=""
+              />
+            </div>
+            <PhaseDurationCard
               label="Descanso entre series"
               value={config.descanso_series}
-              step={5}
               onChange={(descanso_series) =>
                 setConfig((c) => ({ ...c, descanso_series }))
               }
-              accent="bg-bloomora-lavender-100/70"
-              unit={durationUnits.descanso_series}
-              onUnitChange={(unit) => setDurationUnit('descanso_series', unit)}
+              phaseKind="descanso_series"
             />
-            <div className="rounded-[18px] ring-1 ring-[color:var(--bloomora-border)]">
-              <div className="flex min-h-11 items-center justify-between gap-3 px-3 py-1.5">
+            <div className="relative overflow-hidden rounded-[18px] bg-[color:var(--bloomora-surface-1)] ring-1 ring-[color:var(--bloomora-border)]">
+              <span
+                className="absolute inset-y-0 left-0 w-1"
+                style={{ backgroundColor: 'var(--tabata-phase-block-rest)' }}
+                aria-hidden
+              />
+              <div className="flex min-h-11 items-center justify-between gap-3 py-2 pl-4 pr-3">
                 <div className="min-w-0">
-                  <p className="text-[0.9375rem] font-semibold text-bloomora-deep">
+                  <p className="text-sm font-semibold text-[color:var(--bloomora-text)]">
                     Enfriamiento
                   </p>
-                  <p className="text-xs font-medium text-bloomora-violet">
+                  <p className="text-xs font-medium text-[color:var(--bloomora-text-muted)]">
                     Opcional
                   </p>
                 </div>
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={config.enfriamiento > 0}
-                  aria-label="Activar enfriamiento"
-                  className={cn(
-                    'relative h-8 w-14 shrink-0 rounded-full transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bloomora-lilac',
-                    config.enfriamiento > 0
-                      ? 'bg-bloomora-rose-deep'
-                      : 'bg-bloomora-lavender-100',
-                  )}
-                  onClick={() =>
-                    setConfig((c) => ({
-                      ...c,
-                      enfriamiento: c.enfriamiento > 0 ? 0 : 30,
-                    }))
-                  }
-                >
-                  <span
+                <div className="flex shrink-0 items-center gap-2">
+                  {config.enfriamiento > 0 ? (
+                    <span
+                      className="inline-flex min-h-7 items-center rounded-full px-2.5 text-xs font-bold tabular-nums"
+                      style={{
+                        color: 'var(--tabata-phase-block-rest)',
+                        backgroundColor:
+                          'color-mix(in srgb, var(--tabata-phase-block-rest) 18%, var(--bloomora-surface-2))',
+                      }}
+                    >
+                      {formatMmSs(config.enfriamiento)}
+                    </span>
+                  ) : null}
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={config.enfriamiento > 0}
+                    aria-label="Activar enfriamiento"
                     className={cn(
-                      'absolute top-1 size-6 rounded-full bg-[color:var(--bloomora-surface-1)] shadow transition',
-                      config.enfriamiento > 0 ? 'left-7' : 'left-1',
+                      'relative h-8 w-14 shrink-0 rounded-full transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--bloomora-accent)]',
+                      config.enfriamiento > 0
+                        ? 'bg-[color:var(--bloomora-accent-bg)]'
+                        : 'bg-[color:var(--bloomora-surface-3)] ring-1 ring-[color:var(--bloomora-border)]',
                     )}
-                    aria-hidden
-                  />
-                </button>
+                    onClick={() =>
+                      setConfig((c) => ({
+                        ...c,
+                        enfriamiento: c.enfriamiento > 0 ? 0 : 30,
+                      }))
+                    }
+                  >
+                    <span
+                      className={cn(
+                        'absolute top-1 size-6 rounded-full bg-[color:var(--bloomora-surface-1)] shadow transition',
+                        config.enfriamiento > 0 ? 'left-7' : 'left-1',
+                      )}
+                      aria-hidden
+                    />
+                  </button>
+                </div>
               </div>
               {config.enfriamiento > 0 ? (
-                <div className="border-t border-[color:var(--bloomora-border)] px-3 py-2">
-                  <StepperRow
-                    label="Duración"
+                <div className="border-t border-[color:var(--bloomora-border)] py-2 pl-4 pr-3">
+                  <DurationMinSecControls
+                    label="Enfriamiento"
                     value={config.enfriamiento}
                     min={5}
                     onChange={(enfriamiento) =>
@@ -971,21 +1087,19 @@ export function TabataPanel({
                         enfriamiento: Math.max(5, enfriamiento),
                       }))
                     }
-                    unit={durationUnits.enfriamiento}
-                    onUnitChange={(unit) => setDurationUnit('enfriamiento', unit)}
                   />
                 </div>
               ) : null}
             </div>
 
-            <p className="text-center text-sm font-semibold text-bloomora-violet">
-              Duración total:{' '}
-              <span className="tabular-nums text-bloomora-deep">
+            <p className="text-center text-sm font-semibold text-[color:var(--bloomora-text-muted)]">
+              Duración total estimada:{' '}
+              <span className="tabular-nums text-[color:var(--bloomora-text)]">
                 {formatMmSs(totalSeconds(config))}
               </span>
             </p>
 
-            <div className="grid grid-cols-2 gap-2 pt-1">
+            <div className="grid grid-cols-[1fr_1.618fr] gap-2 pt-1">
               <Button
                 type="button"
                 variant="secondary"
@@ -997,7 +1111,7 @@ export function TabataPanel({
               <Button
                 type="submit"
                 variant="primary"
-                className="h-[52px] bg-[color:var(--bloomora-accent-bg)] text-base font-bold text-[color:var(--bloomora-accent-on)] hover:bg-bloomora-rose-deep/90"
+                className="h-[52px] bg-[color:var(--bloomora-accent-bg)] text-base font-bold text-[color:var(--bloomora-accent-on)] hover:bg-[color:var(--bloomora-accent)]"
                 disabled={isSaving || !nombre.trim()}
               >
                 Guardar

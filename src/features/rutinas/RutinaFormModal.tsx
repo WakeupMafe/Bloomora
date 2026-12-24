@@ -389,11 +389,11 @@ export function RutinaFormModal({
             <div className={autoGrid}>
               <div className="grid gap-1">
                 <span className="text-sm font-semibold text-bloomora-deep">Desde</span>
-                <Time12hPicker value={startTime} onChange={setStartTime} minuteStep={5} />
+                <Time12hPicker value={startTime} onChange={setStartTime} minuteStep={1} />
               </div>
               <div className="grid gap-1">
                 <span className="text-sm font-semibold text-bloomora-deep">Hasta</span>
-                <Time12hPicker value={endTime} onChange={setEndTime} minuteStep={5} />
+                <Time12hPicker value={endTime} onChange={setEndTime} minuteStep={1} />
               </div>
             </div>
           ) : null}
@@ -401,7 +401,7 @@ export function RutinaFormModal({
             <div className="grid gap-2">
               <div className="grid max-w-[12rem] gap-1">
                 <span className="text-sm font-semibold text-bloomora-deep">Hora</span>
-                <Time12hPicker value={alarmTime} onChange={setAlarmTime} minuteStep={5} />
+                <Time12hPicker value={alarmTime} onChange={setAlarmTime} minuteStep={1} />
               </div>
               <p className="text-xs font-semibold text-[color:var(--bloomora-text-muted)]">
                 Suena una sola vez ese día. Puedes posponerla 5 min hasta 3 veces.
@@ -449,7 +449,7 @@ export function RutinaFormModal({
                   {timeMode === 'none' && remindSameDay ? (
                     <div className="grid max-w-[12rem] gap-1 pl-1">
                       <span className="text-sm font-semibold text-bloomora-deep">Hora del aviso</span>
-                      <Time12hPicker value={sameDayTime} onChange={setSameDayTime} minuteStep={5} />
+                      <Time12hPicker value={sameDayTime} onChange={setSameDayTime} minuteStep={1} />
                     </div>
                   ) : null}
                 </>

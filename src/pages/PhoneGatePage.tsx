@@ -49,7 +49,11 @@ export function PhoneGatePage() {
   const [loading, setLoading] = useState(false)
 
   const cedulaDigits = normalizeCedula(cedulaRaw)
-  const phoneDigits = normalizePhone(phoneRaw)
+  const phoneDigits = (() => {
+    const d = normalizePhone(phoneRaw)
+    if (d.length === 12 && d.startsWith('57')) return d.slice(2)
+    return d
+  })()
   const nameOk = fullName.trim().length >= 2
   const contactOk = isValidCedula(cedulaDigits) && isValidPhone(phoneDigits)
   const passwordRules = useMemo(
@@ -60,11 +64,6 @@ export function PhoneGatePage() {
     }),
     [password],
   )
-  const passwordOk =
-    passwordRules.length &&
-    password === passwordConfirm &&
-    passwordConfirm.length > 0
-
   useEffect(() => {
     if (phone && step !== 'success') navigate('/app', { replace: true })
   }, [phone, navigate, step])
@@ -248,7 +247,7 @@ export function PhoneGatePage() {
           <button
             type="button"
             className="auth-flow__btn auth-flow__btn--pri"
-            disabled={!passwordOk || loading}
+            disabled={loading}
             onClick={() => void submitRegistration()}
           >
             {loading ? 'Creando…' : 'Crear mi cuenta'}

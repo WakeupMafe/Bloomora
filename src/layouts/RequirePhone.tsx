@@ -109,7 +109,7 @@ export function RequirePhone({ children }: { children: ReactNode }) {
     if (authState === 'out') {
       if (refreshPending) return
       logoutPhone()
-      showToast('Por seguridad, vuelve a entrar con tu primer nombre y tu contraseña.')
+      showToast('Por seguridad, vuelve a entrar con tu número de teléfono y tu contraseña.')
       navigate('/entrar', { replace: true })
       return
     }

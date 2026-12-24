@@ -16,7 +16,6 @@ const CORS = {
 }
 
 type LookupRow = { cedula: string; numero_celular: string; password_hash: string | null }
-type NameCandidate = LookupRow & { full_name: string | null }
 
 function reply(body: Record<string, unknown>): Response {
   return new Response(JSON.stringify(body), {
@@ -29,16 +28,11 @@ function digits(v: unknown): string {
   return String(v ?? '').replace(/\D/g, '')
 }
 
-function foldAccents(v: string): string {
-  return v.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
-}
-
-/** Primera palabra del texto, recortada y sin tildes/mayúsculas. */
-function firstNameKey(v: unknown): string {
-  const trimmed = String(v ?? '').trim()
-  if (!trimmed) return ''
-  const first = trimmed.split(/\s+/)[0] ?? ''
-  return foldAccents(first)
+/** Solo dígitos; si viene +57 / 57 con 12 dígitos, quita el prefijo. */
+function phoneId(v: unknown): string {
+  const d = digits(v)
+  if (d.length === 12 && d.startsWith('57')) return d.slice(2)
+  return d
 }
 
 function errorCode(err: unknown): string {
@@ -53,16 +47,6 @@ async function lookup(id: string): Promise<LookupRow | null> {
   const { data, error } = await admin.rpc('profile_login_lookup', { p_id: id, p_kind: 'auto' })
   if (error) throw error
   return (data as LookupRow | null) ?? null
-}
-
-async function lookupByFirstName(firstKey: string): Promise<NameCandidate[]> {
-  const { data, error } = await admin
-    .from('profiles')
-    .select('cedula, numero_celular, password_hash, full_name')
-    .limit(10000)
-  if (error) throw error
-  const rows = (data ?? []) as NameCandidate[]
-  return rows.filter((row) => firstNameKey(row.full_name ?? '') === firstKey)
 }
 
 async function isBlocked(key: string): Promise<boolean> {
@@ -126,61 +110,42 @@ Deno.serve(async (req) => {
 
   try {
     if (action === 'login') {
-      const firstKey = firstNameKey(body.id)
-      if (!firstKey || !password) return reply({ status: 'invalid' })
-      const key = `name:${firstKey}`
+      const id = phoneId(body.id)
+      if (!id || !password) return reply({ status: 'invalid' })
+      const key = `id:${id}`
       if (await isBlocked(key)) return reply({ status: 'blocked' })
-      const candidates = await lookupByFirstName(firstKey)
-      if (candidates.length === 0) {
+      const profile = await lookup(id)
+      if (!profile) {
         await recordFailure(key)
         return reply({ status: 'not_found' })
       }
-
-      if (candidates.length === 1 && !candidates[0].password_hash) {
-        const only = candidates[0]
+      if (!profile.password_hash) {
         return reply({
           status: 'needs_password',
-          cedula: only.cedula,
-          numero_celular: only.numero_celular,
-        })
-      }
-
-      const matches: NameCandidate[] = []
-      for (const profile of candidates) {
-        if (!profile.password_hash) continue
-        const { data: ok, error } = await admin.rpc('verify_profile_password', {
-          p_cedula_or_phone: profile.cedula,
-          p_password: password,
-        })
-        if (error) throw error
-        if (ok === true) matches.push(profile)
-      }
-
-      if (matches.length === 1) {
-        const profile = matches[0]
-        const email = await linkAuthUser(profile.cedula, password, false)
-        return reply({
-          status: 'ok',
-          email,
           cedula: profile.cedula,
           numero_celular: profile.numero_celular,
         })
       }
-
-      if (matches.length === 0 && candidates.every((c) => !c.password_hash)) {
-        const only = candidates.length === 1 ? candidates[0] : null
-        return reply({
-          status: 'needs_password',
-          ...(only ? { cedula: only.cedula, numero_celular: only.numero_celular } : {}),
-        })
+      const { data: ok, error } = await admin.rpc('verify_profile_password', {
+        p_cedula_or_phone: id,
+        p_password: password,
+      })
+      if (error) throw error
+      if (ok !== true) {
+        await recordFailure(key)
+        return reply({ status: 'invalid' })
       }
-
-      await recordFailure(key)
-      return reply({ status: 'invalid' })
+      const email = await linkAuthUser(profile.cedula, password, false)
+      return reply({
+        status: 'ok',
+        email,
+        cedula: profile.cedula,
+        numero_celular: profile.numero_celular,
+      })
     }
 
     if (action === 'set_password') {
-      const id = digits(body.id)
+      const id = phoneId(body.id)
       if (!id) return reply({ status: 'not_found' })
       const key = `id:${id}`
       if (await isBlocked(key)) return reply({ status: 'blocked' })
@@ -190,6 +155,7 @@ Deno.serve(async (req) => {
         return reply({ status: 'not_found' })
       }
       if (profile.password_hash) return reply({ status: 'already_set' })
+      if (password.length < 6) return reply({ status: 'error', code: 'password_too_short' })
       const { error } = await admin.rpc('set_profile_password', {
         p_cedula: profile.cedula,
         p_password: password,
@@ -201,7 +167,7 @@ Deno.serve(async (req) => {
 
     if (action === 'register') {
       const cedula = digits(body.cedula)
-      const phone = digits(body.phone)
+      const phone = phoneId(body.phone)
       const fullName = String(body.full_name ?? '').trim()
       if (password.length < 6) return reply({ status: 'error', code: 'password_too_short' })
       const { error: regErr } = await admin.rpc('profile_register', {
@@ -226,7 +192,7 @@ Deno.serve(async (req) => {
 
     if (action === 'reset_password') {
       const cedula = digits(body.cedula)
-      const phone = digits(body.phone)
+      const phone = phoneId(body.phone)
       if (!cedula || !phone || password.length < 6) {
         return reply({ status: 'invalid' })
       }
@@ -234,7 +200,7 @@ Deno.serve(async (req) => {
       if (await isBlocked(key)) return reply({ status: 'blocked' })
       const profile = await lookup(cedula)
       const phoneMatches =
-        !!profile && digits(profile.numero_celular) === phone && digits(profile.cedula) === cedula
+        !!profile && phoneId(profile.numero_celular) === phone && digits(profile.cedula) === cedula
       if (!phoneMatches) {
         await recordFailure(key)
         // Same status whether missing or mismatch — don't leak which field failed.

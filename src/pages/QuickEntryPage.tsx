@@ -26,13 +26,19 @@ import '@/styles/auth-flow.css'
 
 type Mode = 'login' | 'createPassword' | 'recover'
 
+/** Solo dígitos; si viene +57 / 57 con 12 dígitos, quita el prefijo. */
+function loginPhoneDigits(raw: string): string {
+  const d = normalizePhone(raw)
+  if (d.length === 12 && d.startsWith('57')) return d.slice(2)
+  return d
+}
+
 export function QuickEntryPage() {
   const navigate = useNavigate()
   const { showToast } = useBloomoraToast()
   const { alert } = useBloomoraAlert()
   const { setSession, phone } = useUserPhone()
   const [raw, setRaw] = useState('')
-  const [pendingCedula, setPendingCedula] = useState('')
   const [cedulaRaw, setCedulaRaw] = useState('')
   const [phoneRaw, setPhoneRaw] = useState('')
   const [password, setPassword] = useState('')
@@ -44,7 +50,7 @@ export function QuickEntryPage() {
   const [cedulaFocused, setCedulaFocused] = useState(false)
   const [phoneFocused, setPhoneFocused] = useState(false)
 
-  const firstName = raw.trim()
+  const phoneLoginDigits = loginPhoneDigits(raw)
   const cedulaDigits = normalizePhone(cedulaRaw)
   const phoneDigits = normalizePhone(phoneRaw)
   const isCreate = mode === 'createPassword'
@@ -62,7 +68,6 @@ export function QuickEntryPage() {
     setMode('login')
     setPassword('')
     setPasswordConfirm('')
-    setPendingCedula('')
     setCedulaRaw('')
     setPhoneRaw('')
     setError(null)
@@ -131,31 +136,37 @@ export function QuickEntryPage() {
       return
     }
 
-    if (!firstName) {
-      setUserError('Escribe tu primer nombre.')
+    if (!phoneLoginDigits) {
+      setUserError('Escribe tu número de teléfono.')
+      return
+    }
+    if (!isValidPhone(phoneLoginDigits)) {
+      setUserError('Escribe tu número de teléfono (10 a 15 dígitos), solo números.')
+      return
+    }
+
+    if (mode === 'createPassword') {
+      if (password.length < PROFILE_PASSWORD_MIN_LENGTH) {
+        setUserError(
+          `La contraseña debe tener al menos ${PROFILE_PASSWORD_MIN_LENGTH} caracteres.`,
+        )
+        return
+      }
+      if (password !== passwordConfirm) {
+        setUserError(
+          'Las contraseñas no coinciden. Revísalas e inténtalo de nuevo.',
+        )
+        return
+      }
+    } else if (!password) {
+      setUserError('Escribe tu contraseña.')
       return
     }
 
     setLoading(true)
     try {
       if (mode === 'createPassword') {
-        if (password.length < PROFILE_PASSWORD_MIN_LENGTH) {
-          setUserError(
-            `La contraseña debe tener al menos ${PROFILE_PASSWORD_MIN_LENGTH} caracteres.`,
-          )
-          return
-        }
-        if (password !== passwordConfirm) {
-          setUserError(
-            'Las contraseñas no coinciden. Revísalas e inténtalo de nuevo.',
-          )
-          return
-        }
-        if (!pendingCedula) {
-          setUserError('No pudimos identificar tu perfil. Vuelve a entrar con tu primer nombre.')
-          return
-        }
-        const created = await createFirstPassword(sb, pendingCedula, password)
+        const created = await createFirstPassword(sb, phoneLoginDigits, password)
         if (created.status !== 'ok') {
           presentAuthError(authErrorFromResult(created), { setError, showToast, alert })
           return
@@ -166,20 +177,8 @@ export function QuickEntryPage() {
         return
       }
 
-      if (!password) {
-        setUserError('Escribe tu contraseña.')
-        return
-      }
-
-      const result = await loginWithPassword(sb, firstName, password)
+      const result = await loginWithPassword(sb, phoneLoginDigits, password)
       if (result.status === 'needs_password') {
-        if (!result.cedula) {
-          setUserError(
-            'Hay más de un perfil con ese primer nombre. Recupera tu contraseña con cédula y celular.',
-          )
-          return
-        }
-        setPendingCedula(result.cedula)
         setMode('createPassword')
         setPassword('')
         setPasswordConfirm('')
@@ -317,23 +316,24 @@ export function QuickEntryPage() {
           <>
             <BloomyPose pose="wave" sizePx={140} priority />
             <h1 className="auth-flow__title">¡Qué bueno verte!</h1>
-            <p className="auth-flow__sub">Entra con tu primer nombre.</p>
+            <p className="auth-flow__sub">Entra con tu número de teléfono.</p>
 
             <label className="auth-flow__label" htmlFor="entrar-id">
-              Primer nombre
+              Número de teléfono
             </label>
             <div
               className={`auth-flow__field ${idFocused ? 'auth-flow__field--focus' : ''}`}
             >
               <input
                 id="entrar-id"
-                type="text"
-                autoComplete="given-name"
+                type="tel"
+                inputMode="numeric"
+                autoComplete="tel"
                 value={raw}
                 onFocus={() => setIdFocused(true)}
                 onBlur={() => setIdFocused(false)}
                 onChange={(e) => setRaw(e.target.value)}
-                placeholder="María"
+                placeholder="300 123 4567"
               />
             </div>
 
@@ -374,26 +374,26 @@ export function QuickEntryPage() {
             </p>
 
             <label className="auth-flow__label" htmlFor="entrar-id">
-              Primer nombre
+              Número de teléfono
             </label>
             <div
               className={`auth-flow__field ${idFocused ? 'auth-flow__field--focus' : ''}`}
             >
               <input
                 id="entrar-id"
-                type="text"
-                autoComplete="given-name"
+                type="tel"
+                inputMode="numeric"
+                autoComplete="tel"
                 value={raw}
                 readOnly
                 onFocus={() => setIdFocused(true)}
                 onBlur={() => setIdFocused(false)}
                 onChange={(e) => {
                   setRaw(e.target.value)
-                  setPendingCedula('')
                   setMode('login')
                   setPasswordConfirm('')
                 }}
-                placeholder="María"
+                placeholder="300 123 4567"
               />
             </div>
 

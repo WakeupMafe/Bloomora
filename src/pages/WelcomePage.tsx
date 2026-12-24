@@ -152,7 +152,7 @@ export function WelcomePage() {
                 </li>
                 <li className="welcome-trust-item welcome-trust-item--split">
                   <img src={iconCheck} alt="" aria-hidden />
-                  Con tu cédula o celular
+                  Con tu número de teléfono
                 </li>
               </ul>
             </div>

@@ -705,7 +705,7 @@ export function AgendaCard({ className }: AgendaCardProps) {
                         <Time12hPicker
                           value={editStartTime}
                           onChange={handleEditStartChange}
-                          minuteStep={5}
+                          minuteStep={1}
                           className="mt-1.5"
                         />
                       </div>
@@ -714,7 +714,7 @@ export function AgendaCard({ className }: AgendaCardProps) {
                         <Time12hPicker
                           value={editEndTime}
                           onChange={setEditEndTime}
-                          minuteStep={5}
+                          minuteStep={1}
                           className="mt-1.5"
                         />
                       </div>
@@ -916,7 +916,7 @@ export function AgendaCard({ className }: AgendaCardProps) {
               <Time12hPicker
                 value={draftStartTime}
                 onChange={handleDraftStartChange}
-                minuteStep={5}
+                minuteStep={1}
                 className="mt-1.5"
               />
             </div>
@@ -925,7 +925,7 @@ export function AgendaCard({ className }: AgendaCardProps) {
               <Time12hPicker
                 value={draftEndTime}
                 onChange={setDraftEndTime}
-                minuteStep={5}
+                minuteStep={1}
                 className="mt-1.5"
               />
             </div>

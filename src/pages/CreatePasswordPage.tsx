@@ -39,7 +39,10 @@ export function CreatePasswordPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setError(null)
-    if (!phone || !cedula) return
+    if (!phone || !cedula) {
+      setUserError('No pudimos identificar tu perfil. Vuelve a entrar con tu número de teléfono.')
+      return
+    }
     if (password.length < PROFILE_PASSWORD_MIN_LENGTH) {
       setUserError(`La contraseña debe tener al menos ${PROFILE_PASSWORD_MIN_LENGTH} caracteres.`)
       return
@@ -49,11 +52,20 @@ export function CreatePasswordPage() {
       return
     }
     const sb = getSupabaseBrowserClient()
-    if (!sb) return
+    if (!sb) {
+      presentAuthError(
+        new Error(
+          'Falta configurar Supabase (VITE_SUPABASE_URL y VITE_SUPABASE_ANON_KEY).',
+        ),
+        { setError, showToast, alert },
+      )
+      return
+    }
     setLoading(true)
     try {
-      const result = await createFirstPassword(sb, cedula, password)
+      const result = await createFirstPassword(sb, phone, password)
       if (result.status === 'already_set') {
+        presentAuthError(authErrorFromResult(result), { setError, showToast, alert })
         logoutPhone()
         navigate('/entrar', { replace: true })
         return
