@@ -45,6 +45,9 @@ import bunnyWave1xAvif from '@/assets/bloomy/bunny_wave_1x.avif'
 import bunnyWave1xWebp from '@/assets/bloomy/bunny_wave_1x.webp'
 import bunnyWave2xAvif from '@/assets/bloomy/bunny_wave_2x.avif'
 import bunnyWave2xWebp from '@/assets/bloomy/bunny_wave_2x.webp'
+import bunnyNavidadWebp from '@/assets/bloomy/bunny_navidad.webp'
+import bunnyNavidad1xWebp from '@/assets/bloomy/bunny_navidad_1x.webp'
+import bunnyNavidad2xWebp from '@/assets/bloomy/bunny_navidad_2x.webp'
 import sparkle from '@/assets/svg/sparkle.svg'
 import sparklePink from '@/assets/svg/sparkle_pink.svg'
 
@@ -143,6 +146,20 @@ const POSES: Record<BloomyPoseId, PoseAssets> = {
   },
 }
 
+/** Bloomy navideño del 24 de diciembre al 6 de enero (fecha local del dispositivo). */
+export function isChristmasBloomySeason(now = new Date()): boolean {
+  const month = now.getMonth() + 1
+  const day = now.getDate()
+  return (month === 12 && day >= 24) || (month === 1 && day <= 6)
+}
+
+const CHRISTMAS_POSES: ReadonlySet<BloomyPoseId> = new Set<BloomyPoseId>([
+  'hero',
+  'wave',
+  'think',
+  'celebrate',
+])
+
 type BloomyPoseProps = {
   pose: BloomyPoseId
   sizePx?: number
@@ -162,6 +179,7 @@ export function BloomyPose({
   const meta = POSES[pose]
   const img = sizePx ?? meta.defaultPx
   const circle = img + 16
+  const christmas = isChristmasBloomySeason() && CHRISTMAS_POSES.has(pose)
 
   return (
     <div
@@ -193,16 +211,25 @@ export function BloomyPose({
         </>
       ) : null}
       <picture>
-        <source
-          type="image/avif"
-          srcSet={`${meta.avif1x} 1x, ${meta.avif2x} 2x`}
-        />
-        <source
-          type="image/webp"
-          srcSet={`${meta.webp1x} 1x, ${meta.webp2x} 2x`}
-        />
+        {christmas ? (
+          <source
+            type="image/webp"
+            srcSet={`${bunnyNavidad1xWebp} 1x, ${bunnyNavidad2xWebp} 2x`}
+          />
+        ) : (
+          <>
+            <source
+              type="image/avif"
+              srcSet={`${meta.avif1x} 1x, ${meta.avif2x} 2x`}
+            />
+            <source
+              type="image/webp"
+              srcSet={`${meta.webp1x} 1x, ${meta.webp2x} 2x`}
+            />
+          </>
+        )}
         <img
-          src={meta.png}
+          src={christmas ? bunnyNavidadWebp : meta.png}
           alt=""
           width={img}
           height={img}

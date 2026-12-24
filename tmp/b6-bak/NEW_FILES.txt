@@ -1,0 +1,3 @@
+src/assets/bloomy/bunny_navidad.webp
+src/assets/bloomy/bunny_navidad_1x.webp
+src/assets/bloomy/bunny_navidad_2x.webp
