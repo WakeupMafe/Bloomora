@@ -24,8 +24,10 @@ public final class BloomoraAlarmDelivery {
   public static final String KIND_LEGACY = "legacy";
 
   public static final String SNOOZE_PREFIX = "bloomora-snooze:";
-  public static final String CHANNEL_PUSH = "bloomora_timer_push";
+  public static final String CHANNEL_PUSH = "bloomora_timer_push_v2";
   public static final String CHANNEL_ALARM_SILENT = "bloomora_ringing_alarms_silent";
+  private static final long[] PUSH_VIBRATION_PATTERN =
+      new long[] {0, 450, 200, 450, 200, 450};
 
   public enum AppState {
     FOREGROUND,
@@ -150,7 +152,7 @@ public final class BloomoraAlarmDelivery {
     if (state == AppState.FOREGROUND) {
       return Mode.DISCARD;
     }
-    if (KIND_TABATA.equals(resolved)) {
+    if (KIND_TABATA.equals(resolved) || KIND_AGENDA.equals(resolved)) {
       return Mode.PUSH;
     }
     if (state == AppState.BACKGROUND_UNLOCKED) {
@@ -183,7 +185,10 @@ public final class BloomoraAlarmDelivery {
       return;
     }
     NotificationChannel existing = nm.getNotificationChannel(CHANNEL_PUSH);
-    if (existing != null && existing.getImportance() >= NotificationManager.IMPORTANCE_DEFAULT) {
+    if (existing != null
+        && existing.getImportance() >= NotificationManager.IMPORTANCE_HIGH
+        && existing.getSound() != null
+        && existing.shouldVibrate()) {
       return;
     }
     if (existing != null) {
@@ -194,6 +199,7 @@ public final class BloomoraAlarmDelivery {
             CHANNEL_PUSH, "Avisos de Bloomora", NotificationManager.IMPORTANCE_HIGH);
     channel.setDescription("Temporizadores y recordatorios en segundo plano");
     channel.enableVibration(true);
+    channel.setVibrationPattern(PUSH_VIBRATION_PATTERN);
     channel.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
     Uri sound = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION);
     AudioAttributes attrs =
@@ -281,6 +287,7 @@ public final class BloomoraAlarmDelivery {
         .setOngoing(false)
         .setAutoCancel(true)
         .setVisibility(Notification.VISIBILITY_PUBLIC)
+        .setVibrate(PUSH_VIBRATION_PATTERN)
         .setContentIntent(contentPi);
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
       builder.setDefaults(Notification.DEFAULT_SOUND | Notification.DEFAULT_VIBRATE);

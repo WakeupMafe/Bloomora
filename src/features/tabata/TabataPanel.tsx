@@ -572,7 +572,7 @@ export function TabataPanel({
   }, [timer.status])
 
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
+    const onKey = (e: globalThis.KeyboardEvent) => {
       if (view.kind !== 'run') return
       if (e.code === 'Space') {
         e.preventDefault()

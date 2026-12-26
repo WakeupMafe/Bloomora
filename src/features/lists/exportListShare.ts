@@ -10,14 +10,21 @@ export function formatListAsText(opts: {
   const done = opts.items.filter((i) => i.done)
   const lines: string[] = [`${opts.emoji} ${opts.title}`, '']
 
+  const appendItemLines = (it: UiListItem, mark: string) => {
+    lines.push(`${mark} ${it.title}`)
+    for (const sub of it.subtasks ?? []) {
+      lines.push(`  ${sub.completed ? '☑' : '☐'} ${sub.title}`)
+    }
+  }
+
   if (pending.length > 0) {
     lines.push('PENDIENTES')
-    for (const it of pending) lines.push(`☐ ${it.title}`)
+    for (const it of pending) appendItemLines(it, '☐')
     lines.push('')
   }
   if (done.length > 0) {
     lines.push('HECHOS')
-    for (const it of done) lines.push(`☑ ${it.title}`)
+    for (const it of done) appendItemLines(it, '☑')
     lines.push('')
   }
   if (opts.items.length === 0) {
@@ -169,19 +176,41 @@ export async function renderAndExportListImage(opts: {
     lab.textContent = `${label} · ${items.length}`
     box.append(lab)
     for (const it of items) {
+      const group = document.createElement('div')
+      group.style.cssText =
+        'padding:8px 10px;border-radius:12px;background:#f3f0fb;margin-bottom:6px;'
+
       const row = document.createElement('div')
-      row.style.cssText =
-        'display:flex;gap:10px;align-items:flex-start;padding:8px 10px;border-radius:12px;background:#f3f0fb;margin-bottom:6px;'
+      row.style.cssText = 'display:flex;gap:10px;align-items:flex-start;'
       const check = document.createElement('span')
-      check.style.cssText = 'font-size:14px;line-height:1.4;'
+      check.style.cssText = 'font-size:14px;line-height:1.4;flex-shrink:0;'
       check.textContent = mark
       const text = document.createElement('span')
-      text.style.cssText = `font-size:14px;font-weight:600;line-height:1.35;color:${
+      text.style.cssText = `flex:1;min-width:0;font-size:14px;font-weight:600;line-height:1.35;overflow-wrap:anywhere;word-break:break-word;color:${
         mark === '☑' ? '#8b7fb0' : '#5b4a8c'
       };${mark === '☑' ? 'text-decoration:line-through;' : ''}`
       text.textContent = it.title
       row.append(check, text)
-      box.append(row)
+      group.append(row)
+
+      for (const sub of it.subtasks ?? []) {
+        const subRow = document.createElement('div')
+        subRow.style.cssText =
+          'display:flex;gap:8px;align-items:flex-start;margin-top:4px;padding-left:22px;'
+        const subCheck = document.createElement('span')
+        subCheck.style.cssText =
+          'font-size:12px;line-height:1.4;flex-shrink:0;color:#8b7fb0;'
+        subCheck.textContent = sub.completed ? '☑' : '☐'
+        const subText = document.createElement('span')
+        subText.style.cssText = `flex:1;min-width:0;font-size:12px;font-weight:600;line-height:1.35;overflow-wrap:anywhere;word-break:break-word;color:${
+          sub.completed ? '#a79cc4' : '#8b7fb0'
+        };${sub.completed ? 'text-decoration:line-through;opacity:0.85;' : ''}`
+        subText.textContent = sub.title
+        subRow.append(subCheck, subText)
+        group.append(subRow)
+      }
+
+      box.append(group)
     }
     body.append(box)
   }

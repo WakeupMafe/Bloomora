@@ -197,6 +197,30 @@ const queues = new Map<string, Promise<void>>()
 let readyPromise: Promise<boolean> | null = null
 let cachedPlugin: LocalNotificationsPlugin | null | undefined
 let cachedAlarmPlugin: BloomoraAlarmPlugin | null | undefined
+const lastNativeGroupItems = new Map<NativePushGroup, NativePushItem[]>()
+
+export const NATIVE_NOTIFICATIONS_PANEL_EVENT = 'bloomora:open-notifications-panel'
+export const NATIVE_NOTIFICATIONS_READY_EVENT = 'bloomora:native-notifications-ready'
+
+export function openNativeNotificationsPanel(): void {
+  try {
+    window.dispatchEvent(new Event(NATIVE_NOTIFICATIONS_PANEL_EVENT))
+  } catch {
+    /* ignore */
+  }
+}
+
+export function nativePermissionsIncomplete(
+  status: NativePermissionStatus,
+): boolean {
+  return (
+    !status.notifications ||
+    !status.exactAlarms ||
+    !status.fullScreenIntent ||
+    !status.overlay ||
+    !status.battery
+  )
+}
 
 /** Grupos que usan AlarmManager nativo (estilo Reloj). Agenda (C20) usa SOLO este camino. */
 const NATIVE_ALARM_GROUPS = new Set<NativePushGroup | 'test'>([
@@ -591,6 +615,21 @@ async function ensureChannels(plugin: LocalNotificationsPlugin): Promise<void> {
   }
 }
 
+export function invalidateNativeNotificationsReady(): void {
+  readyPromise = null
+}
+
+async function liveDisplayGranted(
+  plugin: LocalNotificationsPlugin,
+): Promise<boolean | null> {
+  try {
+    const status = await plugin.checkPermissions()
+    return status.display === 'granted'
+  } catch {
+    return null
+  }
+}
+
 /** Crea canales Android y pide permiso de notificaciones. */
 export function ensureNativeNotificationsReady(): Promise<boolean> {
   if (!isBloomoraNativeApp()) return Promise.resolve(false)
@@ -622,7 +661,15 @@ export function ensureNativeNotificationsReady(): Promise<boolean> {
       }
     })()
   }
-  return readyPromise
+  return readyPromise.then(async (cached) => {
+    const live = await liveDisplayGranted(plugin)
+    if (live === false) {
+      readyPromise = null
+      return false
+    }
+    if (live === true) return true
+    return cached
+  })
 }
 
 /** Abre Ajustes de Android para permitir alarmas exactas. */
@@ -681,11 +728,21 @@ export async function getNativePermissionStatus(): Promise<NativePermissionStatu
     battery: true,
   }
   if (!isBloomoraNativeApp()) return fallback
+
+  let notificationsLive: boolean | null = null
+  try {
+    const plugin = getPlugin()
+    if (plugin) notificationsLive = await liveDisplayGranted(plugin)
+  } catch {
+    /* opcional */
+  }
+
   try {
     const r = await getAlarmPlugin()?.getPermissionStatus?.()
     if (r) {
       return {
-        notifications: r.notifications !== false,
+        notifications:
+          notificationsLive ?? r.notifications !== false,
         exactAlarms: r.exactAlarms !== false,
         fullScreenIntent: r.fullScreenIntent !== false,
         overlay: r.overlay !== false,
@@ -697,6 +754,7 @@ export async function getNativePermissionStatus(): Promise<NativePermissionStatu
   }
   // Fallback a métodos sueltos de APKs previas.
   const health = { ...fallback }
+  if (notificationsLive === false) health.notifications = false
   try {
     const r = await getAlarmPlugin()?.canScheduleExact?.()
     if (r && r.value === false) health.exactAlarms = false
@@ -710,6 +768,39 @@ export async function getNativePermissionStatus(): Promise<NativePermissionStatu
     /* opcional */
   }
   return health
+}
+
+function emitNativeNotificationsReady(): void {
+  try {
+    window.dispatchEvent(new Event(NATIVE_NOTIFICATIONS_READY_EVENT))
+  } catch {
+    /* ignore */
+  }
+}
+
+/** Relee permisos al volver de Ajustes y reprograma avisos/alarmas activos. */
+export async function refreshNativeNotificationsAfterResume(): Promise<NativePermissionStatus> {
+  invalidateNativeNotificationsReady()
+  const status = await getNativePermissionStatus()
+  if (status.notifications) {
+    await rescheduleAllNativeGroups()
+  } else {
+    emitNativeNotificationsReady()
+  }
+  return status
+}
+
+/** Reprograma todos los grupos que se intentaron agendar (aunque faltara permiso). */
+export async function rescheduleAllNativeGroups(): Promise<void> {
+  if (!isBloomoraNativeApp()) return
+  invalidateNativeNotificationsReady()
+  const ready = await ensureNativeNotificationsReady()
+  emitNativeNotificationsReady()
+  if (!ready) return
+  const snapshot = [...lastNativeGroupItems.entries()]
+  for (const [group, items] of snapshot) {
+    await scheduleNativeGroup(group, items)
+  }
 }
 
 /** Abre Ajustes de "Mostrar sobre otras apps". */
@@ -1074,6 +1165,8 @@ export function scheduleNativeGroup(
       console.warn('[bloomora-native] schedule: sin plugin LocalNotifications')
       return
     }
+
+    lastNativeGroupItems.set(group, items)
 
     const now = Date.now()
     const groupMax = GROUP_MAX_ITEMS[group] ?? 40

@@ -7,7 +7,10 @@ import { useBloomoraAgenda } from '@/hooks/useBloomoraAgenda'
 import { useBloomoraProfile } from '@/hooks/useBloomoraProfile'
 import { startGoalAlarmLoop, stopGoalAlarmLoop } from '@/lib/goalAlarmSounds'
 import { isBloomoraNativeApp } from '@/lib/nativePlatform'
-import { ensureNativeNotificationsReady } from '@/lib/push/nativeNotifications'
+import {
+  ensureNativeNotificationsReady,
+  NATIVE_NOTIFICATIONS_READY_EVENT,
+} from '@/lib/push/nativeNotifications'
 import {
   cancelPushGroup,
   enableBloomoraPush,
@@ -20,19 +23,27 @@ import {
   toDateKeyLocal,
 } from '@/utils/agendaTime'
 
-/** Convierte las tareas de un día en avisos push: inicio −2 min. */
+/** Convierte las tareas de un día en avisos push: inicio −2 min, o al inicio si ya pasó el aviso. */
 function buildAgendaPushItems(dayKey: string, tasks: AgendaTask[]): PushItem[] {
   const [y, m, d] = dayKey.split('-').map(Number)
   const midnight = new Date(y, m - 1, d).getTime()
+  const now = Date.now()
   return tasks
     .filter((t) => !t.completed)
-    .map((t) => ({
-      sendAt: midnight + (t.startMin - 2) * 60_000,
-      title: `Empieza «${t.title}»`,
-      body: `En 2 minutos · ${formatMinutes12h(t.startMin)}. Toca para abrir la tarea.`,
-      tag: `bloomora-agenda-start-${dayKey}-${t.id}`,
-      url: `/app?tarea=${encodeURIComponent(t.id)}`,
-    }))
+    .map((t) => {
+      const warnAt = midnight + (t.startMin - 2) * 60_000
+      const startAt = midnight + t.startMin * 60_000
+      const startNow = warnAt <= now && startAt > now
+      return {
+        sendAt: startNow ? startAt : warnAt,
+        title: `Empieza «${t.title}»`,
+        body: startNow
+          ? `Empieza ahora · ${formatMinutes12h(t.startMin)}`
+          : `En 2 minutos · ${formatMinutes12h(t.startMin)}. Toca para abrir la tarea.`,
+        tag: `bloomora-agenda-start-${dayKey}-${t.id}`,
+        url: `/app?tarea=${encodeURIComponent(t.id)}`,
+      }
+    })
 }
 
 type Snooze = { taskId: string; dueAt: number; title: string; startMin: number }
@@ -134,6 +145,7 @@ export function AgendaStartSoonHost() {
 
   // Avisos de agenda (hoy + varios días): nativos en APK / web push en navegador.
   const lastPushSigRef = useRef<string | null>(null)
+  const [scheduleTick, setScheduleTick] = useState(0)
   const agendaDaysReady =
     todayQuery.isSuccess && day1Query.isSuccess && day2Query.isSuccess
 
@@ -173,14 +185,23 @@ export function AgendaStartSoonHost() {
     day1Query.data,
     day2Query.data,
     agendaDaysReady,
+    scheduleTick,
   ])
 
   useEffect(() => {
+    const reschedule = () => {
+      lastPushSigRef.current = null
+      setScheduleTick((n) => n + 1)
+    }
     const onVis = () => {
-      if (document.visibilityState === 'visible') lastPushSigRef.current = null
+      if (document.visibilityState === 'visible') reschedule()
     }
     document.addEventListener('visibilitychange', onVis)
-    return () => document.removeEventListener('visibilitychange', onVis)
+    window.addEventListener(NATIVE_NOTIFICATIONS_READY_EVENT, reschedule)
+    return () => {
+      document.removeEventListener('visibilitychange', onVis)
+      window.removeEventListener(NATIVE_NOTIFICATIONS_READY_EVENT, reschedule)
+    }
   }, [])
 
   if (nativeApp || !active) return null

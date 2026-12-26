@@ -5,7 +5,7 @@ import {
   useMemo,
   useState,
 } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { useSearchParams } from "react-router-dom";
 import { defaultNewBlockDurationMin } from "@/data/dashboardMock";
 import { EmptyDayState } from "@/components/auth/EmptyDayState";
 import { DashboardCard } from "@/components/dashboard/DashboardCard";
@@ -24,9 +24,7 @@ import {
   useAgendaMutations,
   useBloomoraAgenda,
 } from "@/hooks/useBloomoraAgenda";
-import { useAgendaBlockEndAlerts } from "@/hooks/useAgendaBlockEndAlerts";
 import { useBloomoraGoals } from "@/hooks/useBloomoraGoals";
-import { useBloomoraProfile } from "@/hooks/useBloomoraProfile";
 import { useGoalTaskTemplates } from "@/hooks/useGoalTaskTemplates";
 import { messageFromSupabaseError } from "@/lib/supabaseError";
 import {
@@ -79,10 +77,7 @@ type AgendaCardProps = {
 
 export function AgendaCard({ className }: AgendaCardProps) {
   const { showToast } = useBloomoraToast();
-  const { cedula, phone } = useUserPhone();
-  const { data: profile } = useBloomoraProfile(phone);
-  const agendaBlockNotifyOn =
-    profile == null || profile.notify_agenda_block_end !== false;
+  const { cedula } = useUserPhone();
   const [cursorDate, setCursorDate] = useState(() =>
     startOfLocalDay(new Date()),
   );
@@ -187,14 +182,6 @@ export function AgendaCard({ className }: AgendaCardProps) {
     return () => window.clearTimeout(id);
   }, [highlightTaskId]);
 
-  const { blockEndPrompt, dismissBlockEndPrompt } = useAgendaBlockEndAlerts(
-    dayKey,
-    sortedTasks,
-    {
-      enabled:
-        agendaBlockNotifyOn && !isLoading && !isError && sortedTasks.length > 0,
-    },
-  );
   const orderedGoalOptions = useMemo(() => {
     if (!goals.length) return goals;
     const templateSet = new Set(templateIds);
@@ -439,41 +426,6 @@ export function AgendaCard({ className }: AgendaCardProps) {
       )}
     >
       <BloomoraConfirmDialog
-        open={blockEndPrompt != null}
-        title="Bloque terminado ✨"
-        description={
-          blockEndPrompt
-            ? `«${blockEndPrompt.title}» llegó a su hora de fin (${formatMinutes12h(blockEndPrompt.endMin)}). ¿Quieres marcar la tarea como completada?`
-            : undefined
-        }
-        cancelLabel="No, gracias"
-        confirmLabel="Sí, completar"
-        tone="default"
-        isPending={toggle.isPending}
-        onCancel={dismissBlockEndPrompt}
-        onConfirm={() => {
-          if (!blockEndPrompt) return;
-          const id = blockEndPrompt.taskId;
-          void completeTaskWithGoals(
-            sortedTasks.find((t) => t.id === id),
-            id,
-            {
-              onSuccess: () => {
-                showToast("¡Tarea marcada como hecha!");
-                dismissBlockEndPrompt();
-              },
-              onError: (err) => {
-                showToast(
-                  err instanceof Error
-                    ? err.message
-                    : "No se pudo actualizar la tarea.",
-                );
-              },
-            },
-          );
-        }}
-      />
-      <BloomoraConfirmDialog
         open={duplicateConfirmOpen}
         title="¿Duplicar este día al siguiente?"
         description={`Se copiarán ${sortedTasks.length} tarea${sortedTasks.length === 1 ? "" : "s"} de «${headerLabel}» a «${targetDayLabel}». Lo que ya exista en el día siguiente se eliminará y las copias quedarán sin marcar como hechas.`}
@@ -579,30 +531,6 @@ export function AgendaCard({ className }: AgendaCardProps) {
           <p className="text-[0.7rem] font-semibold tabular-nums tracking-wide text-bloomora-deep sm:text-sm">
             {deviceTimeLabel}
           </p>
-          {!agendaBlockNotifyOn && profile != null ? (
-            <p className="text-[0.65rem] text-bloomora-text-muted sm:text-xs">
-              Avisos de fin de bloque desactivados en{" "}
-              <Link
-                to="/app/profile"
-                className="font-semibold text-bloomora-violet underline-offset-2 hover:underline"
-              >
-                tu perfil
-              </Link>
-              .
-            </p>
-          ) : null}
-          {agendaBlockNotifyOn &&
-          typeof Notification !== "undefined" &&
-          Notification.permission === "default" ? (
-            <button
-              type="button"
-              className="text-[0.65rem] font-semibold text-bloomora-violet underline-offset-2 hover:underline sm:text-xs"
-              onClick={() => void Notification.requestPermission()}
-            >
-              Activar notificaciones del navegador para avisos al terminar un
-              bloque
-            </button>
-          ) : null}
         </div>
       ) : null}
 

@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
 import { BloomoraLogo } from '@/components/brand/BloomoraLogo'
 import { BloomoraImage } from '@/components/ui/BloomoraImage'
@@ -22,6 +22,12 @@ import { openInstallFlow } from '@/features/pwa/InstallBloomoraPrompt'
 import { usePopoverDismiss } from '@/hooks/usePopoverDismiss'
 import { RutinasBellButton } from '@/features/rutinas/RutinasBellButton'
 import { usePwaInstall } from '@/hooks/usePwaInstall'
+import { isBloomoraNativeApp } from '@/lib/nativePlatform'
+import {
+  getNativePermissionStatus,
+  nativePermissionsIncomplete,
+  openNativeNotificationsPanel,
+} from '@/lib/push/nativeNotifications'
 import { cn } from '@/utils/cn'
 
 const NAV_ITEMS = [
@@ -183,10 +189,31 @@ export function DashboardShellNav() {
   const avatarUrl = profileAvatarSrc(profile ?? undefined)
 
   const { isStandalone } = usePwaInstall()
+  const nativeApp = isBloomoraNativeApp()
   const [menuOpen, setMenuOpen] = useState(false)
+  const [notificationsPending, setNotificationsPending] = useState(false)
   const triggerRef = useRef<HTMLButtonElement>(null)
   const menuRef = useRef<HTMLDivElement>(null)
   usePopoverDismiss(menuOpen, triggerRef, menuRef, () => setMenuOpen(false))
+
+  useEffect(() => {
+    if (!nativeApp) return
+    const syncPending = () => {
+      void getNativePermissionStatus().then((status) => {
+        setNotificationsPending(nativePermissionsIncomplete(status))
+      })
+    }
+    syncPending()
+    const onVis = () => {
+      if (document.visibilityState === 'visible') syncPending()
+    }
+    document.addEventListener('visibilitychange', onVis)
+    window.addEventListener('focus', onVis)
+    return () => {
+      document.removeEventListener('visibilitychange', onVis)
+      window.removeEventListener('focus', onVis)
+    }
+  }, [nativeApp, menuOpen])
 
   return (
     <>
@@ -296,6 +323,37 @@ export function DashboardShellNav() {
                 >
                   Editar perfil
                 </Link>
+                {nativeApp ? (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="flex w-full items-center gap-2 px-3 py-2.5 text-left text-sm font-medium text-bloomora-deep transition hover:bg-bloomora-mist/90"
+                    onClick={() => {
+                      setMenuOpen(false)
+                      openNativeNotificationsPanel()
+                    }}
+                  >
+                    <svg
+                      viewBox="0 0 24 24"
+                      className="size-4 shrink-0"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.75"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      aria-hidden
+                    >
+                      <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
+                      <path d="M10 21a2 2 0 0 0 4 0" />
+                    </svg>
+                    <span className="min-w-0 flex-1">Notificaciones</span>
+                    {notificationsPending ? (
+                      <span className="shrink-0 rounded-full bg-[color:var(--bloomora-surface-3)] px-1.5 py-0.5 text-[0.625rem] font-bold text-[color:var(--bloomora-accent)] ring-1 ring-[color:var(--bloomora-border)]">
+                        Pendiente
+                      </span>
+                    ) : null}
+                  </button>
+                ) : null}
                 {isAdmin === true ? (
                   <Link
                     to="/app/admin"

@@ -3,11 +3,16 @@ import { isBloomoraNativeApp } from '@/lib/nativePlatform'
 import {
   ensureNativeNotificationsReady,
   getNativePermissionStatus,
+  NATIVE_NOTIFICATIONS_PANEL_EVENT,
+  nativePermissionsIncomplete,
   openBatteryOptimizationSettings,
   openExactAlarmSettings,
   openFullScreenIntentSettings,
   openNativeAppSettings,
   openOverlaySettings,
+  refreshNativeNotificationsAfterResume,
+  rescheduleAllNativeGroups,
+  scheduleNativeTestNotification,
   type NativePermissionStatus,
 } from '@/lib/push/nativeNotifications'
 
@@ -26,7 +31,6 @@ type StepDef = {
   title: string
   why: string
   note?: string
-  actionLabel: string
   ok: (s: NativePermissionStatus) => boolean
 }
 
@@ -34,62 +38,36 @@ const STEPS: StepDef[] = [
   {
     id: 'notifications',
     title: 'Notificaciones',
-    why: 'Para que Bloomora pueda avisarte a la hora justa.',
-    actionLabel: 'Permitir',
+    why: 'Avisos a la hora justa.',
     ok: (s) => s.notifications,
   },
   {
     id: 'exact',
     title: 'Alarmas exactas',
-    why: 'Así el aviso llega en el minuto exacto, aunque la app esté cerrada.',
-    actionLabel: 'Abrir ajuste',
+    why: 'Llegan en el minuto exacto.',
     ok: (s) => s.exactAlarms,
   },
   {
     id: 'fullScreen',
     title: 'Pantalla completa',
-    why: 'Permite que la alarma cubra la pantalla bloqueada, como la del celular.',
-    actionLabel: 'Abrir ajuste',
+    why: 'Cubre la pantalla bloqueada.',
     ok: (s) => s.fullScreenIntent,
   },
   {
     id: 'overlay',
     title: 'Mostrar sobre otras apps',
-    why: 'Para que la alarma se abra sola aunque Bloomora esté cerrada.',
+    why: 'Se abre aunque Bloomora esté cerrada.',
     note: 'Si el interruptor sale gris, toca «Permitir ajustes restringidos» y vuelve a activarlo.',
-    actionLabel: 'Abrir ajuste',
     ok: (s) => s.overlay,
   },
   {
     id: 'battery',
     title: 'Batería sin restricción',
-    why: 'Evita que el sistema detenga Bloomora y borre las alarmas programadas.',
+    why: 'Evita que el sistema borre las alarmas.',
     note: 'En Infinix o Tecno: activa también Inicio automático y pon el candado a Bloomora en Recientes.',
-    actionLabel: 'Quitar restricción',
     ok: (s) => s.battery,
   },
 ]
-
-function CheckIcon({ done }: { done: boolean }) {
-  return (
-    <span
-      aria-hidden
-      className={
-        done
-          ? 'grid size-8 shrink-0 place-items-center rounded-full bg-[color:var(--bloomora-accent)] text-[color:var(--bloomora-accent-on)]'
-          : 'grid size-8 shrink-0 place-items-center rounded-full bg-[color:var(--bloomora-surface-3)] text-[color:var(--bloomora-text-muted)] ring-1 ring-[color:var(--bloomora-border)]'
-      }
-    >
-      <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
-        {done ? (
-          <path d="M20 6 9 17l-5-5" />
-        ) : (
-          <circle cx="12" cy="12" r="7" />
-        )}
-      </svg>
-    </span>
-  )
-}
 
 function StepIcon({ id }: { id: StepId }) {
   const paths: Record<StepId, string> = {
@@ -106,19 +84,43 @@ function StepIcon({ id }: { id: StepId }) {
   )
 }
 
+function CloseIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
+      <path d="M6 6l12 12M18 6 6 18" />
+    </svg>
+  )
+}
+
+function firstMissingStep(status: NativePermissionStatus): StepId | null {
+  for (const step of STEPS) {
+    if (!step.ok(status)) return step.id
+  }
+  return null
+}
+
 /**
  * En APK: hoja de bienvenida con todos los permisos de alarma en un solo flujo,
- * más un aviso pequeño si luego faltan superposición o pantalla completa.
+ * panel manual desde Perfil → Notificaciones, y aviso si luego faltan permisos.
  */
 export function NativeNotificationsHost() {
   const asked = useRef(false)
+  const guidingRef = useRef(false)
+  const lastGuidedStep = useRef<StepId | null>(null)
   const [sheetOpen, setSheetOpen] = useState(false)
   const [hintOpen, setHintOpen] = useState(false)
   const [status, setStatus] = useState<NativePermissionStatus | null>(null)
+  const [activating, setActivating] = useState(false)
+  const [testHint, setTestHint] = useState<string | null>(null)
 
-  const refresh = useCallback(async () => {
-    await ensureNativeNotificationsReady()
+  const refreshStatus = useCallback(async () => {
     const next = await getNativePermissionStatus()
+    setStatus(next)
+    return next
+  }, [])
+
+  const refreshAfterResume = useCallback(async () => {
+    const next = await refreshNativeNotificationsAfterResume()
     setStatus(next)
     return next
   }, [])
@@ -131,11 +133,71 @@ export function NativeNotificationsHost() {
     }
   }
 
+  const runStep = async (id: StepId) => {
+    if (id === 'notifications') {
+      await ensureNativeNotificationsReady()
+      const next = await refreshStatus()
+      if (!next.notifications) await openNativeAppSettings()
+      return
+    }
+    if (id === 'exact') await openExactAlarmSettings()
+    else if (id === 'fullScreen') await openFullScreenIntentSettings()
+    else if (id === 'overlay') await openOverlaySettings()
+    else await openBatteryOptimizationSettings()
+  }
+
+  const continueGuided = async (next: NativePermissionStatus) => {
+    const missing = firstMissingStep(next)
+    if (!missing) {
+      guidingRef.current = false
+      lastGuidedStep.current = null
+      setActivating(false)
+      await rescheduleAllNativeGroups()
+      return
+    }
+    if (lastGuidedStep.current === missing) {
+      guidingRef.current = false
+      setActivating(false)
+      return
+    }
+    lastGuidedStep.current = missing
+    await runStep(missing)
+  }
+  const continueGuidedRef = useRef(continueGuided)
+  continueGuidedRef.current = continueGuided
+
+  const activateAll = async () => {
+    setActivating(true)
+    guidingRef.current = true
+    lastGuidedStep.current = null
+    await ensureNativeNotificationsReady()
+    const next = await refreshStatus()
+    if (next.notifications) await rescheduleAllNativeGroups()
+    await continueGuided(next)
+  }
+
+  const onResume = useCallback(async () => {
+    if (!asked.current) return
+    const next = await refreshAfterResume()
+    if (guidingRef.current) {
+      await continueGuidedRef.current(next)
+    }
+    if (!sheetOpen && localStorage.getItem(SHEET_SHOWN_KEY) === '1') {
+      const missingCritical = !next.overlay || !next.fullScreenIntent
+      if (missingCritical && localStorage.getItem(HINT_DISMISS_KEY) !== '1') {
+        setHintOpen(true)
+      } else if (!missingCritical) {
+        setHintOpen(false)
+      }
+    }
+  }, [refreshAfterResume, sheetOpen])
+
   useEffect(() => {
     if (!isBloomoraNativeApp() || asked.current) return
     asked.current = true
     void (async () => {
-      const next = await refresh()
+      await ensureNativeNotificationsReady()
+      const next = await refreshStatus()
       const shown = localStorage.getItem(SHEET_SHOWN_KEY) === '1'
       if (!shown) {
         setSheetOpen(true)
@@ -146,52 +208,64 @@ export function NativeNotificationsHost() {
         setHintOpen(true)
       }
     })()
-  }, [refresh])
+  }, [refreshStatus])
+
+  useEffect(() => {
+    if (!isBloomoraNativeApp()) return
+    const openPanel = () => {
+      setHintOpen(false)
+      setSheetOpen(true)
+      void refreshStatus()
+    }
+    window.addEventListener(NATIVE_NOTIFICATIONS_PANEL_EVENT, openPanel)
+    return () => window.removeEventListener(NATIVE_NOTIFICATIONS_PANEL_EVENT, openPanel)
+  }, [refreshStatus])
 
   useEffect(() => {
     if (!isBloomoraNativeApp()) return
     const onVis = () => {
-      if (document.visibilityState !== 'visible' || !asked.current) return
-      void (async () => {
-        const next = await refresh()
-        if (!sheetOpen && localStorage.getItem(SHEET_SHOWN_KEY) === '1') {
-          const missingCritical = !next.overlay || !next.fullScreenIntent
-          if (missingCritical && localStorage.getItem(HINT_DISMISS_KEY) !== '1') {
-            setHintOpen(true)
-          } else if (!missingCritical) {
-            setHintOpen(false)
-          }
-        }
-      })()
+      if (document.visibilityState !== 'visible') return
+      void onResume()
     }
     document.addEventListener('visibilitychange', onVis)
-    return () => document.removeEventListener('visibilitychange', onVis)
-  }, [refresh, sheetOpen])
+    window.addEventListener('focus', onVis)
+    let removeApp: (() => void) | undefined
+    void import('@capacitor/app')
+      .then(({ App }) =>
+        App.addListener('appStateChange', ({ isActive }) => {
+          if (isActive) void onResume()
+        }),
+      )
+      .then((handle) => {
+        removeApp = () => {
+          void handle.remove()
+        }
+      })
+      .catch(() => undefined)
+    return () => {
+      document.removeEventListener('visibilitychange', onVis)
+      window.removeEventListener('focus', onVis)
+      removeApp?.()
+    }
+  }, [onResume])
 
   if (!isBloomoraNativeApp()) return null
 
-  const runStep = async (id: StepId) => {
-    if (id === 'notifications') {
-      await ensureNativeNotificationsReady()
-      await refresh()
-      return
-    }
-    if (id === 'exact') await openExactAlarmSettings()
-    else if (id === 'fullScreen') await openFullScreenIntentSettings()
-    else if (id === 'overlay') await openOverlaySettings()
-    else await openBatteryOptimizationSettings()
-  }
-
   const closeSheet = (persist: boolean) => {
+    guidingRef.current = false
+    lastGuidedStep.current = null
+    setActivating(false)
     if (persist) markSheetShown()
     setSheetOpen(false)
-    void refresh().then((next) => {
+    void refreshAfterResume().then((next) => {
       const missingCritical = !next.overlay || !next.fullScreenIntent
       if (persist && missingCritical && localStorage.getItem(HINT_DISMISS_KEY) !== '1') {
         setHintOpen(true)
       }
     })
   }
+
+  const allReady = status ? !nativePermissionsIncomplete(status) : false
 
   if (sheetOpen) {
     return (
@@ -206,7 +280,7 @@ export function NativeNotificationsHost() {
           role="dialog"
           aria-modal="true"
           aria-labelledby="bloomora-perm-title"
-          className="relative z-[1] flex max-h-[min(88dvh,40rem)] w-[min(100%,34rem)] flex-col gap-[1.125rem] overflow-y-auto rounded-t-[2.125rem] border-t border-[color:var(--bloomora-border)] bg-bloomora-white px-[clamp(1.3125rem,5vw,2.125rem)] pb-[max(1.75rem,env(safe-area-inset-bottom))] pt-[0.8125rem] shadow-[0_-12px_34px_rgba(0,0,0,0.18)]"
+          className="relative z-[1] flex max-h-[min(88dvh,40rem)] w-[min(100%,34rem)] flex-col gap-[1.125rem] overflow-y-auto rounded-t-[2.125rem] border-t border-[color:var(--bloomora-border)] bg-[color:var(--bloomora-surface-1)] px-[clamp(1.3125rem,5vw,2.125rem)] pb-[max(1.75rem,env(safe-area-inset-bottom))] pt-[0.8125rem] shadow-[0_-12px_34px_rgba(0,0,0,0.18)]"
         >
           <span
             aria-hidden
@@ -217,51 +291,91 @@ export function NativeNotificationsHost() {
               id="bloomora-perm-title"
               className="text-[1.3125rem] font-bold text-[color:var(--bloomora-text)]"
             >
-              Para que tus alarmas suenen
+              Notificaciones
             </h2>
             <p className="mt-1 text-sm text-[color:var(--bloomora-text-muted)]">
-              Un solo recorrido. Cada permiso tiene un porqué; al volver de Ajustes se marca solo.
+              Activa todos los avisos de Bloomora desde un solo lugar.
             </p>
           </div>
+
+          {!allReady ? (
+            <button
+              type="button"
+              disabled={activating}
+              className="min-h-12 rounded-full bg-[color:var(--bloomora-accent)] text-sm font-bold text-[color:var(--bloomora-accent-on)] disabled:opacity-70"
+              onClick={() => void activateAll()}
+            >
+              Activar notificaciones
+            </button>
+          ) : (
+            <div className="flex flex-col gap-2">
+              <p className="text-center text-sm font-bold text-[color:var(--bloomora-accent)]">
+                Todas las notificaciones activas
+              </p>
+              <button
+                type="button"
+                className="min-h-12 rounded-full bg-[color:var(--bloomora-accent)] text-sm font-bold text-[color:var(--bloomora-accent-on)]"
+                onClick={() => {
+                  void (async () => {
+                    const ok = await scheduleNativeTestNotification(5)
+                    setTestHint(
+                      ok
+                        ? 'Listo: la alarma de prueba sonará en 5 segundos.'
+                        : 'Activa las notificaciones para probar la alarma.',
+                    )
+                  })()
+                }}
+              >
+                Probar alarma ahora
+              </button>
+              {testHint ? (
+                <p className="text-center text-xs text-[color:var(--bloomora-text-muted)]">
+                  {testHint}
+                </p>
+              ) : null}
+            </div>
+          )}
 
           <ul className="flex flex-col gap-[0.8125rem]">
             {STEPS.map((step) => {
               const done = status ? step.ok(status) : false
               return (
-                <li
-                  key={step.id}
-                  className="flex items-start gap-3 rounded-[1.125rem] bg-[color:var(--bloomora-surface-1)] p-[0.8125rem] ring-1 ring-[color:var(--bloomora-border)]"
-                >
-                  <CheckIcon done={done} />
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2">
+                <li key={step.id}>
+                  <button
+                    type="button"
+                    className="flex w-full items-start gap-3 rounded-[1.125rem] bg-[color:var(--bloomora-surface-1)] p-[0.8125rem] text-left ring-1 ring-[color:var(--bloomora-border)]"
+                    onClick={() => {
+                      if (!done) void runStep(step.id)
+                    }}
+                  >
+                    <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-full bg-[color:var(--bloomora-surface-3)] text-[color:var(--bloomora-accent)] ring-1 ring-[color:var(--bloomora-border)]">
                       <StepIcon id={step.id} />
-                      <p className="text-sm font-bold text-[color:var(--bloomora-text)]">
-                        {step.title}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2">
+                        <p className="min-w-0 flex-1 text-sm font-bold text-[color:var(--bloomora-text)]">
+                          {step.title}
+                        </p>
+                        <span
+                          className={
+                            done
+                              ? 'shrink-0 rounded-full bg-[color:var(--bloomora-accent)] px-2 py-0.5 text-[0.6875rem] font-bold text-[color:var(--bloomora-accent-on)]'
+                              : 'shrink-0 rounded-full bg-[color:var(--bloomora-surface-3)] px-2 py-0.5 text-[0.6875rem] font-bold text-[color:var(--bloomora-accent)] ring-1 ring-[color:var(--bloomora-border)]'
+                          }
+                        >
+                          {done ? 'Activo' : 'Falta'}
+                        </span>
+                      </div>
+                      <p className="mt-1 truncate text-xs text-[color:var(--bloomora-text-muted)]">
+                        {step.why}
                       </p>
+                      {step.note && !done ? (
+                        <p className="mt-1 text-xs leading-relaxed text-[color:var(--bloomora-accent)]">
+                          {step.note}
+                        </p>
+                      ) : null}
                     </div>
-                    <p className="mt-1 text-xs leading-relaxed text-[color:var(--bloomora-text-muted)]">
-                      {step.why}
-                    </p>
-                    {step.note ? (
-                      <p className="mt-1 text-xs leading-relaxed text-[color:var(--bloomora-accent)]">
-                        {step.note}
-                      </p>
-                    ) : null}
-                    {!done ? (
-                      <button
-                        type="button"
-                        className="mt-2 text-xs font-bold text-[color:var(--bloomora-accent)] underline-offset-2 hover:underline"
-                        onClick={() => void runStep(step.id)}
-                      >
-                        {step.actionLabel}
-                      </button>
-                    ) : (
-                      <p className="mt-2 text-xs font-bold text-[color:var(--bloomora-accent)]">
-                        Listo
-                      </p>
-                    )}
-                  </div>
+                  </button>
                 </li>
               )
             })}
@@ -288,7 +402,7 @@ export function NativeNotificationsHost() {
             className="text-center text-xs font-bold text-[color:var(--bloomora-text-muted)] underline-offset-2 hover:underline"
             onClick={() => void openNativeAppSettings()}
           >
-            Abrir ficha de Bloomora en Ajustes
+            Abrir Bloomora en Ajustes
           </button>
         </div>
       </div>
@@ -301,14 +415,14 @@ export function NativeNotificationsHost() {
     <div className="fixed inset-x-0 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-[60] px-3">
       <div className="mx-auto flex max-w-md items-start gap-3 rounded-2xl border border-[color:var(--bloomora-border)] bg-[color:var(--bloomora-surface-1)] p-3 shadow-[0_10px_28px_rgba(91,74,140,0.16)]">
         <div className="min-w-0 flex-1">
-          <p className="text-sm font-bold text-bloomora-deep">Falta un permiso de alarma</p>
-          <p className="mt-1 text-xs leading-relaxed text-bloomora-text-muted">
+          <p className="text-sm font-bold text-[color:var(--bloomora-text)]">Falta un permiso de alarma</p>
+          <p className="mt-1 text-xs leading-relaxed text-[color:var(--bloomora-text-muted)]">
             Sin superposición o pantalla completa, la alarma puede quedar solo como aviso pequeño.
           </p>
           <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
             <button
               type="button"
-              className="text-xs font-bold text-bloomora-violet underline-offset-2 hover:underline"
+              className="text-xs font-bold text-[color:var(--bloomora-accent)] underline-offset-2 hover:underline"
               onClick={() => {
                 setHintOpen(false)
                 setSheetOpen(true)
@@ -321,7 +435,7 @@ export function NativeNotificationsHost() {
         <button
           type="button"
           aria-label="Cerrar"
-          className="shrink-0 rounded-full px-2 py-1 text-sm font-bold text-bloomora-text-muted"
+          className="shrink-0 rounded-full px-2 py-1 text-[color:var(--bloomora-text-muted)]"
           onClick={() => {
             try {
               localStorage.setItem(HINT_DISMISS_KEY, '1')
@@ -331,7 +445,7 @@ export function NativeNotificationsHost() {
             setHintOpen(false)
           }}
         >
-          ✕
+          <CloseIcon />
         </button>
       </div>
     </div>
