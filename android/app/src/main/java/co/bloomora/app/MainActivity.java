@@ -19,6 +19,7 @@ public class MainActivity extends BridgeActivity {
     protected void onCreate(Bundle savedInstanceState) {
         registerPlugin(BloomoraAlarmPlugin.class);
         registerPlugin(BloomoraTtsPlugin.class);
+        registerPlugin(BloomoraWidgetPlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
         BloomoraAppState.markCreated();

@@ -56,6 +56,30 @@
             </intent-filter>
         </receiver>
 
+        <receiver
+            android:name=".BloomoraGoalWidgetCompactProvider"
+            android:label="Meta 2×2"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/bloomora_goal_widget_compact_info" />
+        </receiver>
+
+        <receiver
+            android:name=".BloomoraGoalWidgetMediumProvider"
+            android:label="Meta 4×2"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/bloomora_goal_widget_medium_info" />
+        </receiver>
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"

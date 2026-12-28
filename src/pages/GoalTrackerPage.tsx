@@ -1,9 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { BackButton } from '@/components/navigation/BackButton'
 import { Button } from '@/components/ui/Button'
 import { GoalReminderEditor } from '@/features/goals/GoalReminderEditor'
 import { GoalTrackerPanel } from '@/features/goals/GoalTrackerPanel'
+import { GoalWidgetModal } from '@/features/goals/GoalWidgetModal'
 import { TrackerColorMenu } from '@/features/goals/TrackerColorMenu'
 import { getCompletedDaysForMonth } from '@/features/goals/goalTrackerUtils'
 import { ShareAchievementCelebrate } from '@/features/share-achievement/ShareAchievementCelebrate'
@@ -19,7 +21,14 @@ import { useBloomoraProfile } from '@/hooks/useBloomoraProfile'
 import { useUserPhone } from '@/contexts/UserPhoneContext'
 import { useBloomoraAlert } from '@/contexts/BloomoraAlertContext'
 import { useGoalMeasure } from '@/contexts/GoalMeasureContext'
-import { goalDateKey, needsMeasure } from '@/features/goals/goalMeasure'
+import {
+  CHECK_MEASURE,
+  DEFAULT_DAILY_TARGET,
+  goalDateKey,
+  needsMeasure,
+  type GoalMeasureDirection,
+} from '@/features/goals/goalMeasure'
+import { cn } from '@/utils/cn'
 import {
   useBloomoraGoals,
   usePendingGoalDays,
@@ -31,10 +40,22 @@ import {
 import {
   mockProfileFirstName,
 } from '@/data/dashboardMock'
+import { isBloomoraNativeApp } from '@/lib/nativePlatform'
 import { profileFirstName } from '@/lib/profileAvatarSrc'
+import { syncGoalWidgetSnapshot } from '@/lib/widgets/nativeGoalWidget'
 import { minutesFromTimeInput, toTimeInputValue } from '@/utils/agendaTime'
 
 const GOAL_ONBOARDING_KEY = 'bloomora-goal-onboarding-v1'
+
+/** Formato es-CO: `10.000` = diez mil, `2,5` = dos y medio. `null` si no es mayor que 0. */
+function parseDailyTarget(raw: string): number | null {
+  const text = raw.trim()
+  const normalized = /^[1-9]\d{0,2}(\.\d{3})+(,\d+)?$/.test(text)
+    ? text.replace(/\./g, '')
+    : text
+  const n = Number(normalized.replace(',', '.'))
+  return Number.isFinite(n) && n > 0 ? n : null
+}
 
 export function GoalTrackerPage() {
   const { goalId } = useParams<{ goalId: string }>()
@@ -106,9 +127,23 @@ export function GoalTrackerPage() {
   const [shareInitialKind, setShareInitialKind] = useState<
     ShareMilestoneKind | undefined
   >()
+  const [measureConfigOpen, setMeasureConfigOpen] = useState(false)
+  const [measureEnabled, setMeasureEnabled] = useState(false)
+  const [measureTarget, setMeasureTarget] = useState('')
+  const [measureUnit, setMeasureUnit] = useState('')
+  const [measureDirection, setMeasureDirection] =
+    useState<GoalMeasureDirection>('min')
+  const measureConfigTitleId = useId()
+  const [widgetModalOpen, setWidgetModalOpen] = useState(false)
+  const closeWidgetModal = useCallback(() => setWidgetModalOpen(false), [])
 
   useEffect(() => {
     if (goal) setTitleDraft(goal.title)
+  }, [goal])
+
+  /* APK: mantiene al día los widgets de esta meta. El tema lo reenvía startGoalWidgetThemeSync. */
+  useEffect(() => {
+    void syncGoalWidgetSnapshot(goal)
   }, [goal])
 
   const shiftMonth = useCallback((delta: number) => {
@@ -181,6 +216,78 @@ export function GoalTrackerPage() {
       /* ignorar */
     }
     setCelebrateKind(crossed)
+  }
+
+  const handleEditDayValue = async (dateKey: string) => {
+    if (!goal) return
+    const value = await askMeasure(goal, { dateKey })
+    if (!value) return
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateKey)
+    if (!match) return
+    const year = Number(match[1])
+    const monthIndex0 = Number(match[2]) - 1
+    const day = Number(match[3])
+    if (year === viewYear && monthIndex0 === viewMonthIndex0 && !onboardingDismissed) {
+      dismissOnboarding()
+    }
+    setGoalDay.mutate({
+      goalId: goal.id,
+      year,
+      monthIndex0,
+      day,
+      done: true,
+      value,
+    })
+  }
+
+  const openMeasureConfig = () => {
+    if (!goal) return
+    const measure = goal.measure ?? CHECK_MEASURE
+    const enabled = measure.kind === 'amount' || measure.kind === 'macros'
+    setMeasureEnabled(enabled)
+    setMeasureTarget(
+      measure.dailyTarget != null && measure.dailyTarget > 0
+        ? String(measure.dailyTarget).replace('.', ',')
+        : '',
+    )
+    setMeasureUnit(measure.unit ?? (measure.kind === 'macros' ? 'g' : ''))
+    setMeasureDirection(measure.direction === 'max' ? 'max' : 'min')
+    setMeasureConfigOpen(true)
+    setOptionsOpen(false)
+  }
+
+  const saveMeasureConfig = () => {
+    if (!goal) return
+    if (!measureEnabled) {
+      updateFieldsMut.mutate(
+        {
+          goalId: goal.id,
+          patch: {
+            measure_kind: 'check',
+            measure_unit: null,
+            daily_target: null,
+            measure_direction: 'min',
+          },
+        },
+        { onSuccess: () => setMeasureConfigOpen(false) },
+      )
+      return
+    }
+    const unit = measureUnit.trim()
+    const target = parseDailyTarget(measureTarget)
+    if (!unit || target == null) return
+    updateFieldsMut.mutate(
+      {
+        goalId: goal.id,
+        patch: {
+          measure_kind: 'amount',
+          measure_unit: unit,
+          daily_target: target,
+          measure_direction: measureDirection,
+        },
+      },
+      { onSuccess: () => setMeasureConfigOpen(false) },
+    )
   }
 
   if (isLoading) {
@@ -293,6 +400,14 @@ export function GoalTrackerPage() {
               <button
                 type="button"
                 role="menuitem"
+                onClick={openMeasureConfig}
+                className="flex w-full items-center rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-bloomora-deep transition hover:bg-bloomora-blush"
+              >
+                Configurar meta diaria
+              </button>
+              <button
+                type="button"
+                role="menuitem"
                 onClick={() => {
                   toggleTemplate(goal.id)
                   setOptionsOpen(false)
@@ -315,6 +430,19 @@ export function GoalTrackerPage() {
               >
                 Compartir mi logro
               </button>
+              {isBloomoraNativeApp() ? (
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setOptionsOpen(false)
+                    setWidgetModalOpen(true)
+                  }}
+                  className="flex w-full items-center rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-bloomora-deep transition hover:bg-bloomora-blush"
+                >
+                  Crear gadget en inicio
+                </button>
+              ) : null}
               <div className="my-1 border-t border-[color:var(--bloomora-border)]" />
               <div className="flex items-center justify-between gap-2 px-3 py-1.5">
                 <span className="text-xs font-semibold text-bloomora-text-muted">
@@ -482,11 +610,155 @@ export function GoalTrackerPage() {
         completedDays={completedDays}
         pendingDays={pendingByGoal.get(goal.id)}
         onToggleDay={handleToggleDay}
+        measure={goal.measure}
+        dayValues={goal.dayValues}
+        categoria={goal.categoria}
+        onEditDayValue={handleEditDayValue}
         monthNavigation={{
           onPrev: () => shiftMonth(-1),
           onNext: () => shiftMonth(1),
         }}
       />
+
+      {measureConfigOpen
+        ? createPortal(
+            <>
+              <button
+                type="button"
+                aria-label="Cerrar"
+                className="fixed inset-0 border-0 bg-[color:var(--bloomora-overlay)] p-0"
+                style={{ zIndex: 10080 }}
+                onClick={() => setMeasureConfigOpen(false)}
+              />
+              <div
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby={measureConfigTitleId}
+                className="fixed left-1/2 top-1/2 flex w-[min(calc(100%-1.5rem),22.5rem)] -translate-x-1/2 -translate-y-1/2 flex-col gap-3 rounded-[1.25rem] border border-[color:var(--bloomora-border)] bg-[color:var(--bloomora-surface-1)] p-[clamp(0.9rem,3.5vw,1.25rem)] shadow-[0_16px_40px_rgba(0,0,0,0.18)]"
+                style={{ zIndex: 10085 }}
+              >
+                <h2
+                  id={measureConfigTitleId}
+                  className="text-base font-bold text-[color:var(--bloomora-text)]"
+                >
+                  Configurar meta diaria
+                </h2>
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-sm font-semibold text-[color:var(--bloomora-text)]">
+                    Cantidad objetivo
+                  </span>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={measureEnabled}
+                    aria-label="Activar cantidad objetivo diaria"
+                    onClick={() => {
+                      setMeasureEnabled((prev) => {
+                        const next = !prev
+                        if (next && !measureTarget) {
+                          const unit = measureUnit.trim()
+                          const fallback = DEFAULT_DAILY_TARGET[unit]
+                          if (fallback) setMeasureTarget(String(fallback))
+                        }
+                        return next
+                      })
+                    }}
+                    className={cn(
+                      'relative h-7 w-12 shrink-0 rounded-full transition',
+                      measureEnabled
+                        ? 'bg-[color:var(--bloomora-accent-bg)]'
+                        : 'bg-[color:var(--bloomora-surface-3)] ring-1 ring-[color:var(--bloomora-border)]',
+                    )}
+                  >
+                    <span
+                      className={cn(
+                        'absolute top-1 size-5 rounded-full bg-[color:var(--bloomora-surface-1)] shadow transition-[left]',
+                        measureEnabled ? 'left-6' : 'left-1',
+                      )}
+                    />
+                  </button>
+                </div>
+                {measureEnabled ? (
+                  <>
+                    <label className="text-xs font-semibold text-[color:var(--bloomora-text-muted)]">
+                      Meta diaria
+                      <input
+                        value={measureTarget}
+                        onChange={(e) => setMeasureTarget(e.target.value)}
+                        inputMode="decimal"
+                        className="mt-1 w-full rounded-xl border border-[color:var(--bloomora-border)] bg-[color:var(--bloomora-surface-2)] px-3 py-2 text-sm font-semibold text-[color:var(--bloomora-text)] outline-none focus:ring-2 focus:ring-[color:var(--bloomora-accent)]"
+                        placeholder="10000"
+                      />
+                    </label>
+                    <label className="text-xs font-semibold text-[color:var(--bloomora-text-muted)]">
+                      Unidad
+                      <input
+                        value={measureUnit}
+                        onChange={(e) => setMeasureUnit(e.target.value)}
+                        className="mt-1 w-full rounded-xl border border-[color:var(--bloomora-border)] bg-[color:var(--bloomora-surface-2)] px-3 py-2 text-sm font-semibold text-[color:var(--bloomora-text)] outline-none focus:ring-2 focus:ring-[color:var(--bloomora-accent)]"
+                        placeholder="pasos, km, min…"
+                      />
+                    </label>
+                    <div
+                      className="grid grid-cols-2 gap-1 rounded-full bg-[color:var(--bloomora-surface-3)] p-1"
+                      role="group"
+                      aria-label="Dirección de la meta"
+                    >
+                      {(
+                        [
+                          ['min', 'Mínimo'],
+                          ['max', 'Máximo'],
+                        ] as const
+                      ).map(([value, label]) => (
+                        <button
+                          key={value}
+                          type="button"
+                          aria-pressed={measureDirection === value}
+                          onClick={() => setMeasureDirection(value)}
+                          className={cn(
+                            'min-h-10 rounded-full px-3 text-sm font-bold transition',
+                            measureDirection === value
+                              ? 'bg-[color:var(--bloomora-accent-bg)] text-[color:var(--bloomora-accent-on)]'
+                              : 'text-[color:var(--bloomora-text-muted)]',
+                          )}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                  </>
+                ) : (
+                  <p className="text-xs font-semibold text-[color:var(--bloomora-text-muted)]">
+                    Sin cantidad: el día se marca como cumplí / no cumplí.
+                  </p>
+                )}
+                <div className="mt-1 grid grid-cols-2 gap-2">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    onClick={() => setMeasureConfigOpen(false)}
+                  >
+                    Cancelar
+                  </Button>
+                  <Button
+                    type="button"
+                    onClick={saveMeasureConfig}
+                    disabled={
+                      updateFieldsMut.isPending ||
+                      (measureEnabled &&
+                        (!measureUnit.trim() || parseDailyTarget(measureTarget) == null))
+                    }
+                  >
+                    Guardar
+                  </Button>
+                </div>
+              </div>
+            </>,
+            document.body,
+          )
+        : null}
+
+      {widgetModalOpen ? <GoalWidgetModal goal={goal} onClose={closeWidgetModal} /> : null}
 
       {celebrateStats && celebrateKind ? (
         <ShareAchievementCelebrate

@@ -91,48 +91,6 @@ function goalListIconName(goal: MockGoalRow) {
   return goalIconFor(goal.categoria);
 }
 
-function motivationalCopy(completed: number, total: number): {
-  headline: string;
-  detail: string;
-} {
-  const remaining = Math.max(0, total - completed);
-  if (total === 0) {
-    return { headline: "", detail: "" };
-  }
-  if (remaining === 0) {
-    return {
-      headline: "¡Todas cumplidas! 🎉",
-      detail: "Cerraste el mes con tus metas",
-    };
-  }
-  const ratio = completed / total;
-  if (ratio >= 0.6) {
-    return {
-      headline: "¡Vas muy bien! 💪",
-      detail:
-        remaining === 1
-          ? "Te falta 1 meta este mes"
-          : `Te faltan ${remaining} metas este mes`,
-    };
-  }
-  if (ratio >= 0.3) {
-    return {
-      headline: "¡Buen ritmo! ✨",
-      detail:
-        remaining === 1
-          ? "Te falta 1 meta este mes"
-          : `Te faltan ${remaining} metas este mes`,
-    };
-  }
-  return {
-    headline: "¡Tú puedes! 🌱",
-    detail:
-      remaining === 1
-        ? "Te falta 1 meta este mes"
-        : `Te faltan ${remaining} metas este mes`,
-  };
-}
-
 function isGoalMarkedToday(goal: MockGoalRow, now = new Date()): boolean {
   const days = getCompletedDaysForMonth(
     goal,
@@ -336,7 +294,6 @@ export function GoalProgressCard({ className }: GoalProgressCardProps) {
   const total = goals.length;
   const completed = goals.filter(isGoalComplete).length;
   const monthPercent = averageGoalsCompletionPercent(goals);
-  const motivation = motivationalCopy(completed, total);
   const ringAria = `${completed} de ${total} metas cumplidas este mes`;
 
   const handleDelete = async (id: string) => {
@@ -542,13 +499,7 @@ export function GoalProgressCard({ className }: GoalProgressCardProps) {
             </ProgressRing>
 
             <div className="min-w-0">
-              <p className="text-xl font-bold text-bloomora-deep">
-                {motivation.headline}
-              </p>
-              <p className="mt-1 text-[0.9375rem] font-medium text-bloomora-violet">
-                {motivation.detail}
-              </p>
-              <span className="mt-3 inline-flex min-h-8 items-center rounded-pill border border-[color:var(--bloomora-border)] bg-bloomora-white px-3 text-sm font-bold tabular-nums text-bloomora-violet">
+              <span className="inline-flex min-h-8 items-center rounded-pill border border-[color:var(--bloomora-border)] bg-bloomora-white px-3 text-sm font-bold tabular-nums text-bloomora-violet">
                 {monthPercent}% de avance
               </span>
             </div>

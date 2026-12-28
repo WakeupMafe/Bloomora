@@ -298,6 +298,10 @@ export async function updateGoalFields(
       | 'reminder_time_min'
       | 'reminder_days'
       | 'reminder_sound'
+      | 'measure_kind'
+      | 'measure_unit'
+      | 'daily_target'
+      | 'measure_direction'
     >
   >,
   userCedula: string,

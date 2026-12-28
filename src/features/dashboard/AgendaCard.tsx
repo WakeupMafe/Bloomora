@@ -42,6 +42,7 @@ import {
   toTimeInputValue,
 } from "@/utils/agendaTime";
 import { cn } from "@/utils/cn";
+import { playTaskCompleteSound } from "@/utils/taskCompleteSound";
 
 /** Sugerencia por defecto para el primer bloque en días que no son hoy. */
 const defaultEmptyDayStartMin = 7 * 60;
@@ -222,6 +223,7 @@ export function AgendaCard({ className }: AgendaCardProps) {
     ) => {
       const goalValues = await askLinkedGoalValues(task);
       if (!goalValues) return;
+      playTaskCompleteSound();
       toggle.mutate({ id, completed: true, goalValues }, opts);
     },
     [askLinkedGoalValues, toggle],

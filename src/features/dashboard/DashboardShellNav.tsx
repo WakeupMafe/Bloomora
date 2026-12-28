@@ -29,6 +29,11 @@ import {
   openNativeNotificationsPanel,
 } from '@/lib/push/nativeNotifications'
 import { cn } from '@/utils/cn'
+import {
+  isTaskCompleteSoundEnabled,
+  playTaskCompleteSound,
+  setTaskCompleteSoundEnabled,
+} from '@/utils/taskCompleteSound'
 
 const NAV_ITEMS = [
   { to: '/app', label: 'Hoy', match: 'hoy' as const },
@@ -192,6 +197,9 @@ export function DashboardShellNav() {
   const nativeApp = isBloomoraNativeApp()
   const [menuOpen, setMenuOpen] = useState(false)
   const [notificationsPending, setNotificationsPending] = useState(false)
+  const [taskCompleteSoundOn, setTaskCompleteSoundOn] = useState(() =>
+    isTaskCompleteSoundEnabled(),
+  )
   const triggerRef = useRef<HTMLButtonElement>(null)
   const menuRef = useRef<HTMLDivElement>(null)
   usePopoverDismiss(menuOpen, triggerRef, menuRef, () => setMenuOpen(false))
@@ -310,7 +318,7 @@ export function DashboardShellNav() {
                 id="app-shell-profile-menu"
                 role="menu"
                 aria-labelledby="app-shell-profile-trigger"
-                className="absolute right-0 z-50 mt-2 min-w-[12rem] overflow-hidden rounded-[10px] border border-bloomora-line/30 bg-bloomora-white py-1 shadow-[0_14px_40px_rgba(91,74,140,0.16)]"
+                className="absolute right-0 z-50 mt-2 min-w-[16rem] overflow-hidden rounded-[10px] border border-bloomora-line/30 bg-bloomora-white py-1 shadow-[0_14px_40px_rgba(91,74,140,0.16)]"
               >
                 <p className="truncate px-3 py-2 text-xs font-semibold text-bloomora-text-muted">
                   {displayName}
@@ -354,6 +362,53 @@ export function DashboardShellNav() {
                     ) : null}
                   </button>
                 ) : null}
+                <button
+                  type="button"
+                  role="menuitemcheckbox"
+                  aria-checked={taskCompleteSoundOn}
+                  className="flex w-full items-center gap-2 px-3 py-2.5 text-left text-sm font-medium text-bloomora-deep transition hover:bg-bloomora-mist/90"
+                  onClick={() => {
+                    const next = !taskCompleteSoundOn
+                    setTaskCompleteSoundEnabled(next)
+                    setTaskCompleteSoundOn(next)
+                    if (next) playTaskCompleteSound()
+                  }}
+                >
+                  <svg
+                    viewBox="0 0 24 24"
+                    className="size-4 shrink-0"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.75"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden
+                  >
+                    <path d="M11 5 6 9H3v6h3l5 4V5z" />
+                    {taskCompleteSoundOn ? (
+                      <>
+                        <path d="M15.5 8.5a5 5 0 0 1 0 7" />
+                        <path d="M18.2 6a8.5 8.5 0 0 1 0 12" />
+                      </>
+                    ) : (
+                      <>
+                        <path d="m16 9 5 6" />
+                        <path d="m21 9-5 6" />
+                      </>
+                    )}
+                  </svg>
+                  <span className="min-w-0 flex-1">Sonido al completar</span>
+                  <span
+                    className={cn(
+                      'shrink-0 rounded-full px-1.5 py-0.5 text-[0.625rem] font-bold ring-1',
+                      taskCompleteSoundOn
+                        ? 'bg-[color:var(--bloomora-surface-3)] text-[color:var(--bloomora-accent)] ring-[color:var(--bloomora-border)]'
+                        : 'bg-bloomora-mist text-bloomora-text-muted ring-[color:var(--bloomora-border)]',
+                    )}
+                  >
+                    {taskCompleteSoundOn ? 'Activo' : 'Desactivado'}
+                  </span>
+                </button>
                 {isAdmin === true ? (
                   <Link
                     to="/app/admin"

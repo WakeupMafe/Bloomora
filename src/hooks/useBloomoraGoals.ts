@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from 'react'
+import { useCallback, useEffect, useMemo } from 'react'
 import {
   useIsMutating,
   useMutation,
@@ -16,7 +16,10 @@ import {
 } from '@/features/goals/goalDayMarkState'
 import { useBloomoraToast } from '@/contexts/BloomoraToastContext'
 import { messageFromSupabaseError } from '@/lib/supabaseError'
+import { startGoalWidgetThemeSync, syncGoalWidgetSnapshot } from '@/lib/widgets/nativeGoalWidget'
 import { dbGoalToUi } from '@/services/supabase/goalMappers'
+import { goalDateKey, goalMeasureFromRow } from '@/features/goals/goalMeasure'
+import { monthKey } from '@/features/goals/goalTrackerUtils'
 import {
   defaultMarksSince,
   earliestGoalMonth,
@@ -39,6 +42,7 @@ import {
 import { requireSupabase } from '@/services/supabase/typedClient'
 
 export function useBloomoraGoals(cedula: string | null) {
+  useEffect(() => startGoalWidgetThemeSync(), [])
   return useQuery({
     queryKey: goalsQueryKey(cedula),
     enabled: !!cedula,
@@ -105,6 +109,15 @@ export function useSetGoalDayMutation(cedula: string | null) {
       }
 
       const key = goalsQueryKey(cedula)
+      const before = qc
+        .getQueryData<MockGoalRow[]>(key)
+        ?.find((goal) => goal.id === vars.goalId)
+      const wasMarked =
+        before?.completedDaysByMonth?.[
+          monthKey(vars.year, vars.monthIndex0)
+        ]?.includes(vars.day) ?? false
+      const previousValue =
+        before?.dayValues?.[goalDateKey(vars.year, vars.monthIndex0, vars.day)] ?? null
       qc.setQueryData<MockGoalRow[]>(key, (curr) =>
         curr ? withGoalDay(curr, vars) : curr,
       )
@@ -134,9 +147,14 @@ export function useSetGoalDayMutation(cedula: string | null) {
           )
         },
         onError: (err, v) => {
-          qc.setQueryData<MockGoalRow[]>(key, (curr) =>
-            curr ? withGoalDay(curr, { ...v, done: !v.done }) : curr,
-          )
+          /* Vuelve al estado previo: corregir el monto de un día ya marcado no lo desmarca. */
+          qc.setQueryData<MockGoalRow[]>(key, (curr) => {
+            if (!curr) return curr
+            const cleared = withGoalDay(curr, { ...v, done: false, value: null })
+            return wasMarked
+              ? withGoalDay(cleared, { ...v, done: true, value: previousValue })
+              : cleared
+          })
           showToast(messageFromSupabaseError(err))
           opts?.onError?.(err)
         },
@@ -152,6 +170,9 @@ export function useSetGoalDayMutation(cedula: string | null) {
           )
           qc.setQueryData<MockGoalRow[]>(key, (curr) =>
             mergeGoalDayMarkResult(curr, data, pending),
+          )
+          void syncGoalWidgetSnapshot(
+            qc.getQueryData<MockGoalRow[]>(key)?.find((goal) => goal.id === vars.goalId),
           )
           opts?.onSuccess?.(data)
         },
@@ -329,6 +350,10 @@ type GoalFieldPatch = Partial<{
   reminder_time_min: number | null
   reminder_days: number[] | null
   reminder_sound: string
+  measure_kind: 'check' | 'amount' | 'macros'
+  measure_unit: string | null
+  daily_target: number | null
+  measure_direction: 'min' | 'max'
 }>
 
 function applyGoalFieldPatch(goal: MockGoalRow, patch: GoalFieldPatch): MockGoalRow {
@@ -337,6 +362,11 @@ function applyGoalFieldPatch(goal: MockGoalRow, patch: GoalFieldPatch): MockGoal
     patch.reminder_time_min !== undefined ||
     patch.reminder_days !== undefined ||
     patch.reminder_sound !== undefined
+  const hasMeasurePatch =
+    patch.measure_kind !== undefined ||
+    patch.measure_unit !== undefined ||
+    patch.daily_target !== undefined ||
+    patch.measure_direction !== undefined
   return {
     ...goal,
     ...(patch.title !== undefined ? { title: patch.title } : {}),
@@ -368,6 +398,24 @@ function applyGoalFieldPatch(goal: MockGoalRow, patch: GoalFieldPatch): MockGoal
                 : (goal.reminder?.days ?? []),
             sound: patch.reminder_sound ?? goal.reminder?.sound ?? 'amanecer',
           },
+        }
+      : {}),
+    ...(hasMeasurePatch
+      ? {
+          measure: goalMeasureFromRow({
+            measure_kind: patch.measure_kind ?? goal.measure?.kind ?? 'check',
+            measure_unit:
+              patch.measure_unit !== undefined
+                ? patch.measure_unit
+                : (goal.measure?.unit ?? null),
+            daily_target:
+              patch.daily_target !== undefined
+                ? patch.daily_target
+                : (goal.measure?.dailyTarget ?? null),
+            macro_targets: goal.measure?.macroTargets ?? null,
+            measure_direction:
+              patch.measure_direction ?? goal.measure?.direction ?? 'min',
+          }),
         }
       : {}),
   }

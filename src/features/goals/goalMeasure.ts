@@ -203,6 +203,88 @@ export function markFraction(measure: GoalMeasure, value: GoalMarkValue | null |
   return 1
 }
 
+export type MarkCompliance = {
+  /** Porcentaje real, sin tope en 100 % (110 = 110 %). */
+  percent: number
+  /** `true` si hay cantidad o macros registrados. */
+  hasValue: boolean
+  /** Dirección `max` y se pasó el límite: no cuenta como logro. */
+  exceeded: boolean
+  /** Cumplió el objetivo (en `max`: se mantuvo dentro del límite). */
+  met: boolean
+}
+
+function amountCompliance(
+  amount: number,
+  target: number,
+  direction: GoalMeasureDirection,
+): Pick<MarkCompliance, 'percent' | 'exceeded' | 'met'> {
+  const percent = target > 0 ? (amount / target) * 100 : amount > 0 ? 100 : 0
+  const exceeded = direction === 'max' && target > 0 && amount > target
+  const met =
+    direction === 'max' ? amount > 0 && !exceeded : percent >= 100
+  return { percent, exceeded, met }
+}
+
+/**
+ * Porcentaje real de cumplimiento, sin tope en 100 %.
+ * Cantidad: `11000 / 10000 = 110`. Macros: promedio de los macros activos.
+ * En dirección `max`, superar el límite marca `exceeded` y no `met`.
+ */
+export function markCompliance(
+  measure: GoalMeasure,
+  value: GoalMarkValue | null | undefined,
+): MarkCompliance {
+  if (!value) {
+    return { percent: 0, hasValue: false, exceeded: false, met: false }
+  }
+  if (measure.kind === 'amount') {
+    if (value.amount == null) {
+      return { percent: 0, hasValue: false, exceeded: false, met: false }
+    }
+    const next = amountCompliance(
+      value.amount,
+      measure.dailyTarget ?? 0,
+      measure.direction,
+    )
+    return { ...next, hasValue: true }
+  }
+  if (measure.kind === 'macros') {
+    const keys = activeMacroKeys(measure.macroTargets)
+    if (keys.length === 0 || !value.macroAmounts) {
+      return { percent: 0, hasValue: false, exceeded: false, met: false }
+    }
+    let sum = 0
+    let exceeded = false
+    for (const key of keys) {
+      const target = measure.macroTargets?.[key] ?? 0
+      const got = value.macroAmounts[key] ?? 0
+      const part = amountCompliance(got, target, measure.direction)
+      sum += part.percent
+      if (part.exceeded) exceeded = true
+    }
+    const percent = sum / keys.length
+    const met =
+      measure.direction === 'max' ? !exceeded && percent > 0 : percent >= 100
+    return { percent, hasValue: true, exceeded, met }
+  }
+  return { percent: 100, hasValue: false, exceeded: false, met: true }
+}
+
+/** Cifra compacta para la gradilla: `10.2k`, `11k`, `850`. */
+export function formatCompactMeasure(n: number): string {
+  const sign = n < 0 ? '-' : ''
+  const abs = Math.abs(n)
+  const withSuffix = (value: number, suffix: string) => {
+    const rounded = Math.round(value * 10) / 10
+    const text = Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1)
+    return `${sign}${text}${suffix}`
+  }
+  if (abs >= 1_000_000) return withSuffix(abs / 1_000_000, 'M')
+  if (abs >= 1000) return withSuffix(abs / 1000, 'k')
+  return `${sign}${formatMeasureNumber(abs)}`
+}
+
 /** Cantidad por encima del máximo (solo dirección «max»). 0 si no se pasó. */
 export function overMaxBy(measure: GoalMeasure, value: GoalMarkValue | null | undefined): number {
   if (measure.kind !== 'amount' || measure.direction !== 'max') return 0

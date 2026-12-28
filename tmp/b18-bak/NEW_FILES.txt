@@ -1,0 +1,10 @@
+android\app\src\main\java\co\bloomora\app\BloomoraWidgetStore.java
+android\app\src\main\java\co\bloomora\app\BloomoraWidgetRenderer.java
+android\app\src\main\java\co\bloomora\app\BloomoraWidgetPlugin.java
+android\app\src\main\java\co\bloomora\app\BloomoraGoalWidgetCompactProvider.java
+android\app\src\main\java\co\bloomora\app\BloomoraGoalWidgetMediumProvider.java
+android\app\src\main\res\xml\bloomora_goal_widget_compact_info.xml
+android\app\src\main\res\xml\bloomora_goal_widget_medium_info.xml
+android\app\src\main\res\layout\widget_bloomora_goal.xml
+src\lib\widgets\nativeGoalWidget.ts
+src\features\goals\GoalWidgetModal.tsx

@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { MascotAvatar } from '@/components/brand/MascotAvatar'
 import {
   GoalIcon,
@@ -7,7 +8,14 @@ import {
 } from '@/components/goals/GoalIconPack'
 import type { MockGoalRow } from '@/data/dashboardMock'
 import { cn } from '@/utils/cn'
+import { GoalComplianceGrid } from '@/features/goals/GoalComplianceGrid'
 import { GoalTrackerGrid } from '@/features/goals/GoalTrackerGrid'
+import {
+  needsMeasure,
+  type GoalCategoria,
+  type GoalMarkValue,
+  type GoalMeasure,
+} from '@/features/goals/goalMeasure'
 import {
   buildGoalProgressInsights,
   computeStreak,
@@ -40,6 +48,10 @@ export type GoalTrackerPanelProps = {
   progreso?: number
   objetivo?: number
   bestStreak?: number
+  measure?: GoalMeasure
+  dayValues?: Record<string, GoalMarkValue>
+  categoria?: GoalCategoria
+  onEditDayValue?: (dateKey: string) => void
 }
 
 export function GoalTrackerPanel({
@@ -58,8 +70,13 @@ export function GoalTrackerPanel({
   goalStartDate,
   streakDays,
   totalMarkedDays,
+  measure,
+  dayValues,
+  onEditDayValue,
 }: GoalTrackerPanelProps) {
   const dim = daysInMonth(year, monthIndex0)
+  const showMeasureViews = needsMeasure({ measure })
+  const [panelView, setPanelView] = useState<'racha' | 'cumplimiento'>('racha')
   const done = completedDays.filter((d) => d >= 1 && d <= dim)
   const count = done.length
   const ratio = dim > 0 ? count / dim : 0
@@ -118,19 +135,51 @@ export function GoalTrackerPanel({
         )}
       >
         <div>
-          <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2 text-sm">
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-sm">
             <span className="font-bold tabular-nums text-bloomora-deep">
               {count} / {dim} días cumplidos
             </span>
-            {streak > 0 ? (
-              <span
-                data-vivid={vivid ? 'true' : 'false'}
-                className="bloomora-tracker-streak-pill inline-flex items-center gap-1 rounded-full bg-[color:var(--bloomora-surface-2)] px-2.5 py-0.5 text-xs font-semibold text-bloomora-deep ring-1 ring-[color:var(--bloomora-border)]"
-              >
-                {streak} {streak === 1 ? 'día seguido' : 'días seguidos'}
-                {streakSubtitle ? ` · ${streakSubtitle}` : ''}
-              </span>
-            ) : null}
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              {showMeasureViews ? (
+                <div
+                  role="tablist"
+                  aria-label="Vista del tracker"
+                  className="inline-flex rounded-full bg-[color:var(--bloomora-surface-3)] p-0.5 ring-1 ring-[color:var(--bloomora-border)]"
+                >
+                  {(
+                    [
+                      ['racha', 'Racha'],
+                      ['cumplimiento', 'Cumplimiento'],
+                    ] as const
+                  ).map(([id, label]) => (
+                    <button
+                      key={id}
+                      type="button"
+                      role="tab"
+                      aria-selected={panelView === id}
+                      onClick={() => setPanelView(id)}
+                      className={cn(
+                        'min-h-8 rounded-full px-2.5 text-xs font-bold transition',
+                        panelView === id
+                          ? 'bg-[color:var(--bloomora-accent-bg)] text-[color:var(--bloomora-accent-on)]'
+                          : 'text-[color:var(--bloomora-text-muted)]',
+                      )}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              ) : null}
+              {streak > 0 ? (
+                <span
+                  data-vivid={vivid ? 'true' : 'false'}
+                  className="bloomora-tracker-streak-pill inline-flex items-center gap-1 rounded-full bg-[color:var(--bloomora-surface-2)] px-2.5 py-0.5 text-xs font-semibold text-bloomora-deep ring-1 ring-[color:var(--bloomora-border)]"
+                >
+                  {streak} {streak === 1 ? 'día seguido' : 'días seguidos'}
+                  {streakSubtitle ? ` · ${streakSubtitle}` : ''}
+                </span>
+              ) : null}
+            </div>
           </div>
           <div
             className={cn(
@@ -151,19 +200,36 @@ export function GoalTrackerPanel({
         </div>
 
         <div className="bloomora-goal-tracker-calendar-surface rounded-[18px] sm:rounded-[20px]">
-          <GoalTrackerGrid
-            variant="plain"
-            year={year}
-            monthIndex0={monthIndex0}
-            accent={accent}
-            trackerColorId={trackerColorId}
-            completedDays={completedDays}
-            pendingDays={pendingDays}
-            onToggleDay={onToggleDay}
-            readOnly={readOnly}
-            monthNavigation={monthNavigation}
-            minAllowedDate={goalStartDate}
-          />
+          {showMeasureViews && panelView === 'cumplimiento' ? (
+            <GoalComplianceGrid
+              year={year}
+              monthIndex0={monthIndex0}
+              accent={accent}
+              trackerColorId={trackerColorId}
+              measure={measure}
+              dayValues={dayValues}
+              completedDays={completedDays}
+              pendingDays={pendingDays}
+              onEditDayValue={onEditDayValue}
+              readOnly={readOnly}
+              monthNavigation={monthNavigation}
+              minAllowedDate={goalStartDate}
+            />
+          ) : (
+            <GoalTrackerGrid
+              variant="plain"
+              year={year}
+              monthIndex0={monthIndex0}
+              accent={accent}
+              trackerColorId={trackerColorId}
+              completedDays={completedDays}
+              pendingDays={pendingDays}
+              onToggleDay={onToggleDay}
+              readOnly={readOnly}
+              monthNavigation={monthNavigation}
+              minAllowedDate={goalStartDate}
+            />
+          )}
         </div>
         <div className="mt-2 flex flex-wrap items-end justify-between gap-3 border-t border-[color:var(--bloomora-border)] pt-3">
           <div className="min-w-[11rem] flex-1 space-y-1.5">

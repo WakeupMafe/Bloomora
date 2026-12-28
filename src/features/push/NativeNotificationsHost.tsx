@@ -19,6 +19,7 @@ import {
 
 const SHEET_SHOWN_KEY = 'bloomora:permissions-sheet-shown'
 const HINT_DISMISS_KEY = 'bloomora:permissions-hint-dismissed'
+const AUTOSTART_CONFIGURED_KEY = 'bloomora:autostart-configured'
 
 type StepId =
   | 'notifications'
@@ -70,13 +71,14 @@ const STEPS: StepDef[] = [
   },
 ]
 
-function StepIcon({ id }: { id: StepId }) {
-  const paths: Record<StepId, string> = {
+function StepIcon({ id }: { id: StepId | 'autostart' }) {
+  const paths: Record<StepId | 'autostart', string> = {
     notifications: 'M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9ZM10 21a2 2 0 0 0 4 0',
     exact: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM12 7v5l3 2',
     fullScreen: 'M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M8 21H5a2 2 0 0 1-2-2v-3M16 21h3a2 2 0 0 0 2-2v-3',
     overlay: 'M12 3 4 9v12h16V9l-8-6ZM9 21V12h6v9',
     battery: 'M10 3h4M7 6h10a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2Z',
+    autostart: 'M13 2 4 14h7l-1 8 9-12h-7l1-8Z',
   }
   return (
     <svg viewBox="0 0 24 24" className="size-[1.125rem] shrink-0 text-[color:var(--bloomora-accent)]" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
@@ -113,6 +115,13 @@ export function NativeNotificationsHost() {
   const [status, setStatus] = useState<NativePermissionStatus | null>(null)
   const [activating, setActivating] = useState(false)
   const [testHint, setTestHint] = useState<string | null>(null)
+  const [autoStartConfigured, setAutoStartConfigured] = useState(() => {
+    try {
+      return localStorage.getItem(AUTOSTART_CONFIGURED_KEY) === '1'
+    } catch {
+      return false
+    }
+  })
 
   const refreshStatus = useCallback(async () => {
     const next = await getNativePermissionStatus()
@@ -380,6 +389,46 @@ export function NativeNotificationsHost() {
                 </li>
               )
             })}
+            <li>
+              <button
+                type="button"
+                className="flex w-full items-start gap-3 rounded-[1.125rem] bg-[color:var(--bloomora-surface-1)] p-[0.8125rem] text-left ring-1 ring-[color:var(--bloomora-border)]"
+                onClick={() => {
+                  void (async () => {
+                    await openAutoStartSettings()
+                    try {
+                      localStorage.setItem(AUTOSTART_CONFIGURED_KEY, '1')
+                    } catch {
+                      /* ignore */
+                    }
+                    setAutoStartConfigured(true)
+                  })()
+                }}
+              >
+                <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-full bg-[color:var(--bloomora-surface-3)] text-[color:var(--bloomora-accent)] ring-1 ring-[color:var(--bloomora-border)]">
+                  <StepIcon id="autostart" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2">
+                    <p className="min-w-0 flex-1 text-sm font-bold text-[color:var(--bloomora-text)]">
+                      Inicio automático
+                    </p>
+                    <span
+                      className={
+                        autoStartConfigured
+                          ? 'shrink-0 rounded-full bg-[color:var(--bloomora-accent)] px-2 py-0.5 text-[0.6875rem] font-bold text-[color:var(--bloomora-accent-on)]'
+                          : 'shrink-0 rounded-full bg-[color:var(--bloomora-surface-3)] px-2 py-0.5 text-[0.6875rem] font-bold text-[color:var(--bloomora-accent)] ring-1 ring-[color:var(--bloomora-border)]'
+                      }
+                    >
+                      {autoStartConfigured ? 'Activo' : 'Activar'}
+                    </span>
+                  </div>
+                  <p className="mt-1 truncate text-xs text-[color:var(--bloomora-text-muted)]">
+                    Evita que el sistema bloquee avisos al cerrar la app.
+                  </p>
+                </div>
+              </button>
+            </li>
           </ul>
 
           <div className="grid grid-cols-2 gap-[0.8125rem]">
@@ -405,18 +454,6 @@ export function NativeNotificationsHost() {
           >
             Abrir Bloomora en Ajustes
           </button>
-          <div className="flex flex-col items-center gap-1">
-            <button
-              type="button"
-              className="text-center text-xs font-bold text-[color:var(--bloomora-text-muted)] underline-offset-2 hover:underline"
-              onClick={() => void openAutoStartSettings()}
-            >
-              Inicio automático (Infinix / Xiaomi)
-            </button>
-            <p className="text-center text-xs leading-relaxed text-[color:var(--bloomora-text-muted)]">
-              En Infinix o Xiaomi evita que el sistema bloquee push y alarmas al cerrar la app.
-            </p>
-          </div>
         </div>
       </div>
     )
