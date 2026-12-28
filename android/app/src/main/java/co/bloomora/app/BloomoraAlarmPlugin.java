@@ -1,6 +1,7 @@
 package co.bloomora.app;
 
 import android.app.NotificationManager;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
@@ -296,6 +297,199 @@ public class BloomoraAlarmPlugin extends Plugin {
     } catch (Exception e) {
       call.reject(e.getMessage());
     }
+  }
+
+  @PluginMethod
+  public void openAutoStartSettings(PluginCall call) {
+    PackageManager pm = getContext().getPackageManager();
+
+    // 1) Infinix / Tecno / Itel (Transsion Phone Master)
+    try {
+      Intent intent = new Intent("com.cyin.himgr.applicationmanager.view.activities.AUTO_START_ACTIVITY");
+      intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+      if (intent.resolveActivity(pm) != null) {
+        getContext().startActivity(intent);
+        call.resolve();
+        return;
+      }
+    } catch (Exception ignored) {
+    }
+    try {
+      Intent intent = new Intent();
+      intent.setComponent(
+          new ComponentName(
+              "com.transsion.phonemaster", "com.cyin.himgr.autostart.AutoStartActivity"));
+      intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+      if (intent.resolveActivity(pm) != null) {
+        getContext().startActivity(intent);
+        call.resolve();
+        return;
+      }
+    } catch (Exception ignored) {
+    }
+    try {
+      Intent intent = new Intent(Intent.ACTION_VIEW);
+      intent.setData(Uri.parse("phonemaster://com.transsion.phonemaster/AutoStart"));
+      intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+      if (intent.resolveActivity(pm) != null) {
+        getContext().startActivity(intent);
+        call.resolve();
+        return;
+      }
+    } catch (Exception ignored) {
+    }
+
+    // 2) Xiaomi / Redmi / POCO
+    try {
+      Intent intent = new Intent();
+      intent.setComponent(
+          new ComponentName(
+              "com.miui.securitycenter",
+              "com.miui.permcenter.autostart.AutoStartManagementActivity"));
+      intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+      if (intent.resolveActivity(pm) != null) {
+        getContext().startActivity(intent);
+        call.resolve();
+        return;
+      }
+    } catch (Exception ignored) {
+    }
+
+    // 3) Oppo / Realme / OnePlus
+    try {
+      Intent intent = new Intent();
+      intent.setComponent(
+          new ComponentName(
+              "com.coloros.safecenter",
+              "com.coloros.safecenter.permission.startup.StartupAppListActivity"));
+      intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+      if (intent.resolveActivity(pm) != null) {
+        getContext().startActivity(intent);
+        call.resolve();
+        return;
+      }
+    } catch (Exception ignored) {
+    }
+    try {
+      Intent intent = new Intent();
+      intent.setComponent(
+          new ComponentName(
+              "com.coloros.safecenter",
+              "com.coloros.safecenter.startupapp.StartupAppListActivity"));
+      intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+      if (intent.resolveActivity(pm) != null) {
+        getContext().startActivity(intent);
+        call.resolve();
+        return;
+      }
+    } catch (Exception ignored) {
+    }
+    try {
+      Intent intent = new Intent();
+      intent.setComponent(
+          new ComponentName(
+              "com.oplus.battery", "com.oplus.startupapp.view.StartupAppListActivity"));
+      intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+      if (intent.resolveActivity(pm) != null) {
+        getContext().startActivity(intent);
+        call.resolve();
+        return;
+      }
+    } catch (Exception ignored) {
+    }
+
+    // 4) Vivo
+    try {
+      Intent intent = new Intent();
+      intent.setComponent(
+          new ComponentName(
+              "com.iqoo.secure", "com.iqoo.secure.ui.phoneoptimize.BgStartUpManager"));
+      intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+      if (intent.resolveActivity(pm) != null) {
+        getContext().startActivity(intent);
+        call.resolve();
+        return;
+      }
+    } catch (Exception ignored) {
+    }
+    try {
+      Intent intent = new Intent();
+      intent.setComponent(
+          new ComponentName(
+              "com.iqoo.secure", "com.iqoo.secure.ui.phoneoptimize.AddWhiteListActivity"));
+      intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+      if (intent.resolveActivity(pm) != null) {
+        getContext().startActivity(intent);
+        call.resolve();
+        return;
+      }
+    } catch (Exception ignored) {
+    }
+    try {
+      Intent intent = new Intent();
+      intent.setComponent(
+          new ComponentName(
+              "com.vivo.permissionmanager",
+              "com.vivo.permissionmanager.activity.BgStartUpManagerActivity"));
+      intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+      if (intent.resolveActivity(pm) != null) {
+        getContext().startActivity(intent);
+        call.resolve();
+        return;
+      }
+    } catch (Exception ignored) {
+    }
+
+    // 5) Huawei / Honor
+    try {
+      Intent intent = new Intent();
+      intent.setComponent(
+          new ComponentName(
+              "com.huawei.systemmanager",
+              "com.huawei.systemmanager.startupmgr.ui.StartupNormalAppListActivity"));
+      intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+      if (intent.resolveActivity(pm) != null) {
+        getContext().startActivity(intent);
+        call.resolve();
+        return;
+      }
+    } catch (Exception ignored) {
+    }
+    try {
+      Intent intent = new Intent();
+      intent.setComponent(
+          new ComponentName(
+              "com.huawei.systemmanager",
+              "com.huawei.systemmanager.optimize.process.ProtectActivity"));
+      intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+      if (intent.resolveActivity(pm) != null) {
+        getContext().startActivity(intent);
+        call.resolve();
+        return;
+      }
+    } catch (Exception ignored) {
+    }
+    try {
+      Intent intent = new Intent();
+      intent.setComponent(
+          new ComponentName(
+              "com.huawei.systemmanager",
+              "com.huawei.systemmanager.appcontrol.activity.StartupAppControlActivity"));
+      intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+      if (intent.resolveActivity(pm) != null) {
+        getContext().startActivity(intent);
+        call.resolve();
+        return;
+      }
+    } catch (Exception ignored) {
+    }
+
+    // 6) Fallback seguro
+    try {
+      openAppDetails();
+    } catch (Exception ignored) {
+    }
+    call.resolve();
   }
 
   @PluginMethod

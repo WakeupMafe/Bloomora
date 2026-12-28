@@ -5,6 +5,7 @@ import {
   getNativePermissionStatus,
   NATIVE_NOTIFICATIONS_PANEL_EVENT,
   nativePermissionsIncomplete,
+  openAutoStartSettings,
   openBatteryOptimizationSettings,
   openExactAlarmSettings,
   openFullScreenIntentSettings,
@@ -404,6 +405,18 @@ export function NativeNotificationsHost() {
           >
             Abrir Bloomora en Ajustes
           </button>
+          <div className="flex flex-col items-center gap-1">
+            <button
+              type="button"
+              className="text-center text-xs font-bold text-[color:var(--bloomora-text-muted)] underline-offset-2 hover:underline"
+              onClick={() => void openAutoStartSettings()}
+            >
+              Inicio automático (Infinix / Xiaomi)
+            </button>
+            <p className="text-center text-xs leading-relaxed text-[color:var(--bloomora-text-muted)]">
+              En Infinix o Xiaomi evita que el sistema bloquee push y alarmas al cerrar la app.
+            </p>
+          </div>
         </div>
       </div>
     )

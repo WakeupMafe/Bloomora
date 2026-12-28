@@ -279,6 +279,7 @@ type BloomoraAlarmPlugin = {
   isIgnoringBatteryOptimizations?: () => Promise<{ value: boolean }>
   requestIgnoreBatteryOptimizations?: () => Promise<void>
   openAppSettings?: () => Promise<void>
+  openAutoStartSettings?: () => Promise<void>
 }
 
 type CapacitorBridge = {
@@ -460,6 +461,8 @@ function getAlarmPlugin(): BloomoraAlarmPlugin | null {
         ) as Promise<void>,
       openAppSettings: () =>
         cap.nativePromise!('BloomoraAlarm', 'openAppSettings') as Promise<void>,
+      openAutoStartSettings: () =>
+        cap.nativePromise!('BloomoraAlarm', 'openAutoStartSettings') as Promise<void>,
     }
     return cachedAlarmPlugin
   }
@@ -828,6 +831,16 @@ export async function openNativeAppSettings(): Promise<void> {
   if (!isBloomoraNativeApp()) return
   try {
     await getAlarmPlugin()?.openAppSettings?.()
+  } catch {
+    /* el usuario puede cancelar */
+  }
+}
+
+/** Abre la pantalla de Inicio automático del fabricante (Infinix, Xiaomi, etc.). */
+export async function openAutoStartSettings(): Promise<void> {
+  if (!isBloomoraNativeApp()) return
+  try {
+    await getAlarmPlugin()?.openAutoStartSettings?.()
   } catch {
     /* el usuario puede cancelar */
   }
