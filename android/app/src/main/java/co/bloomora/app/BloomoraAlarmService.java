@@ -259,16 +259,6 @@ public class BloomoraAlarmService extends Service {
     }
     PendingIntent stopPi = servicePendingIntent(71003, stop);
 
-    Intent snooze = new Intent(this, BloomoraAlarmService.class);
-    snooze.setAction(ACTION_SNOOZE);
-    snooze.putExtra(EXTRA_ID, id);
-    snooze.putExtra(EXTRA_TITLE, title);
-    snooze.putExtra(EXTRA_BODY, body);
-    if (currentKind != null) {
-      snooze.putExtra(EXTRA_KIND, currentKind);
-    }
-    PendingIntent snoozePi = servicePendingIntent(71004, snooze);
-
     Intent openUi = alarmActivityIntent(id, title, body);
     PendingIntent contentPi =
         PendingIntent.getActivity(this, 71002, openUi, BloomoraAlarmScheduler.pendingFlags());
@@ -296,8 +286,7 @@ public class BloomoraAlarmService extends Service {
         .setAutoCancel(false)
         .setVisibility(Notification.VISIBILITY_PUBLIC)
         .setContentIntent(contentPi)
-        .addAction(0, "Detener", stopPi)
-        .addAction(0, "Posponer 5 min", snoozePi);
+        .addAction(0, "Detener", stopPi);
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
       builder.setColor(0xFF7C6BB5);
     }

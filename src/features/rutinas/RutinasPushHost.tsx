@@ -177,6 +177,7 @@ export function RutinasPushHost() {
   const lastSigRef = useRef<string | null>(null)
   const ringingRef = useRef(false)
   const knownAlarmIdsRef = useRef<Set<number>>(new Set())
+  const nativeApp = isBloomoraNativeApp()
 
   const [active, setActive] = useState<ActiveAlarm | null>(null)
   const [snoozes, setSnoozes] = useState<Snooze[]>([])
@@ -195,6 +196,7 @@ export function RutinasPushHost() {
   }, [])
 
   const trigger = useCallback((alarm: ActiveAlarm) => {
+    if (nativeApp) return
     if (ringingRef.current) return
     ringingRef.current = true
     markFired(alarm.slotKey)
@@ -202,9 +204,10 @@ export function RutinasPushHost() {
     setActive(alarm)
     setClockNow(new Date())
     startGoalAlarmLoop('amanecer')
-  }, [])
+  }, [nativeApp])
 
   const scan = useCallback(() => {
+    if (nativeApp) return
     if (active || ringingRef.current) return
     const now = new Date()
     const nowMs = now.getTime()
@@ -228,10 +231,11 @@ export function RutinasPushHost() {
         return
       }
     }
-  }, [active, occMap, rutinas, snoozes, trigger])
+  }, [active, nativeApp, occMap, rutinas, snoozes, trigger])
 
   useEffect(() => {
     if (!cedula) return
+    if (nativeApp) return
     scan()
     const id = window.setInterval(scan, 3_000)
     const onVis = () => {
@@ -244,7 +248,7 @@ export function RutinasPushHost() {
       document.removeEventListener('visibilitychange', onVis)
       window.removeEventListener('focus', onVis)
     }
-  }, [cedula, scan])
+  }, [cedula, nativeApp, scan])
 
   useEffect(() => {
     if (!cedula) return
@@ -306,7 +310,7 @@ export function RutinasPushHost() {
 
   useEffect(() => () => stopGoalAlarmLoop(), [])
 
-  if (!active) return null
+  if (nativeApp || !active) return null
 
   const isAlarm = !!active.isAlarm
   const snoozeCount = active.snoozeCount ?? 0

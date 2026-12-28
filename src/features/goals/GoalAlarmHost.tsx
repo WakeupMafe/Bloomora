@@ -33,6 +33,7 @@ export function GoalAlarmHost() {
   const [clockNow, setClockNow] = useState(() => new Date())
   const ringingId = useRef<string | null>(null)
   const lastPushSigRef = useRef<string | null>(null)
+  const nativeApp = isBloomoraNativeApp()
 
   const activeGoal = goals.find((goal) => goal.id === activeId) ?? null
 
@@ -43,6 +44,7 @@ export function GoalAlarmHost() {
   }, [])
 
   const triggerAlarm = useCallback((goal: MockGoalRow, now: Date) => {
+    if (nativeApp) return
     if (ringingId.current) return
     const timeMin = goal.reminder?.timeMin
     if (timeMin == null) return
@@ -53,9 +55,10 @@ export function GoalAlarmHost() {
     setActiveId(goal.id)
     setClockNow(now)
     startGoalAlarmLoop(goal.reminder?.sound ?? 'amanecer')
-  }, [])
+  }, [nativeApp])
 
   const scan = useCallback(() => {
+    if (nativeApp) return
     if (activeId || ringingId.current) return
     const now = new Date()
     const nowMs = now.getTime()
@@ -68,10 +71,11 @@ export function GoalAlarmHost() {
       triggerAlarm(goal, now)
       break
     }
-  }, [activeId, goals, snoozes, triggerAlarm])
+  }, [activeId, goals, nativeApp, snoozes, triggerAlarm])
 
   useEffect(() => {
     if (!cedula) return
+    if (nativeApp) return
     scan()
     const id = window.setInterval(scan, 3_000)
     const onVisibility = () => {
@@ -84,7 +88,7 @@ export function GoalAlarmHost() {
       document.removeEventListener('visibilitychange', onVisibility)
       window.removeEventListener('focus', onVisibility)
     }
-  }, [cedula, scan])
+  }, [cedula, nativeApp, scan])
 
   useEffect(() => {
     if (!cedula || !isSuccess) return
@@ -118,7 +122,7 @@ export function GoalAlarmHost() {
 
   useEffect(() => () => stopGoalAlarmLoop(), [])
 
-  if (!activeGoal) return null
+  if (nativeApp || !activeGoal) return null
 
   const shownGoal = activeGoal
   const goalName = splitLeadingEmoji(shownGoal.title).name

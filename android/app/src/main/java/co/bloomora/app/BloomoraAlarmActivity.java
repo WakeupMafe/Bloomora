@@ -8,7 +8,6 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.graphics.Color;
 import android.graphics.Typeface;
-import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
@@ -16,7 +15,6 @@ import android.os.Looper;
 import android.view.Gravity;
 import android.view.View;
 import android.view.WindowManager;
-import android.widget.Button;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -33,10 +31,8 @@ import java.util.Locale;
  */
 public class BloomoraAlarmActivity extends Activity {
   private static final int COLOR_BG = 0xFF14111F;
-  private static final int COLOR_CARD = 0xFF1C1829;
   private static final int COLOR_TEXT = 0xFFFFFFFF;
   private static final int COLOR_MUTED = 0xFFB3ADC9;
-  private static final int COLOR_LINE = 0xFF343049;
 
   private final Handler clockHandler = new Handler(Looper.getMainLooper());
   private TextView clockView;
@@ -97,7 +93,7 @@ public class BloomoraAlarmActivity extends Activity {
 
   @Override
   public void onBackPressed() {
-    // Keep the ringing screen until the user swipes or snoozes.
+    // Keep the ringing screen until the user swipes to dismiss.
   }
 
   private void applyLockScreenWindow() {
@@ -235,32 +231,8 @@ public class BloomoraAlarmActivity extends Activity {
     swipe.setLayoutParams(swipeLp);
     bottom.addView(swipe);
 
-    Button snooze = new Button(this);
-    snooze.setText("Posponer 5 min");
-    snooze.setAllCaps(false);
-    snooze.setTextSize(18);
-    snooze.setTypeface(poppinsOrFallback(poppinsBold, Typeface.BOLD));
-    snooze.setTextColor(COLOR_TEXT);
-    snooze.setBackground(snoozeBackground());
-    snooze.setStateListAnimator(null);
-    snooze.setOnClickListener(v -> sendAction(BloomoraAlarmService.ACTION_SNOOZE));
-    LinearLayout.LayoutParams snoozeLp =
-        new LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, dp(58));
-    snoozeLp.topMargin = dp(14);
-    snooze.setLayoutParams(snoozeLp);
-    bottom.addView(snooze);
-
     root.addView(bottom);
     return root;
-  }
-
-  private GradientDrawable snoozeBackground() {
-    GradientDrawable bg = new GradientDrawable();
-    bg.setColor(COLOR_CARD);
-    bg.setCornerRadius(dp(999));
-    bg.setStroke(dp(1), COLOR_LINE);
-    return bg;
   }
 
   private void sendAction(String action) {
