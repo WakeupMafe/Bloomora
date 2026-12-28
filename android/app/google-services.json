@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "929036532102",
+    "project_id": "bloomora-e3414",
+    "storage_bucket": "bloomora-e3414.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:929036532102:android:424d307858aab616aa9407",
+        "android_client_info": {
+          "package_name": "co.bloomora.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDcx9EEO9U5ZvHIIxEAQG_q8XcUO6X9ZNw"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

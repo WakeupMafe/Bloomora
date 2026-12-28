@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { isBloomoraNativeApp } from '@/lib/nativePlatform'
+import { registerNativeFcmPush } from '@/lib/push/bloomoraPush'
 import {
   ensureNativeNotificationsReady,
   getNativePermissionStatus,
@@ -147,7 +148,8 @@ export function NativeNotificationsHost() {
     if (id === 'notifications') {
       await ensureNativeNotificationsReady()
       const next = await refreshStatus()
-      if (!next.notifications) await openNativeAppSettings()
+      if (next.notifications) void registerNativeFcmPush()
+      else await openNativeAppSettings()
       return
     }
     if (id === 'exact') await openExactAlarmSettings()
@@ -182,13 +184,17 @@ export function NativeNotificationsHost() {
     lastGuidedStep.current = null
     await ensureNativeNotificationsReady()
     const next = await refreshStatus()
-    if (next.notifications) await rescheduleAllNativeGroups()
+    if (next.notifications) {
+      void registerNativeFcmPush()
+      await rescheduleAllNativeGroups()
+    }
     await continueGuided(next)
   }
 
   const onResume = useCallback(async () => {
     if (!asked.current) return
     const next = await refreshAfterResume()
+    if (next.notifications) void registerNativeFcmPush()
     if (guidingRef.current) {
       await continueGuidedRef.current(next)
     }
@@ -208,6 +214,7 @@ export function NativeNotificationsHost() {
     void (async () => {
       await ensureNativeNotificationsReady()
       const next = await refreshStatus()
+      if (next.notifications) void registerNativeFcmPush()
       const shown = localStorage.getItem(SHEET_SHOWN_KEY) === '1'
       if (!shown) {
         setSheetOpen(true)
