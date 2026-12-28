@@ -22,7 +22,12 @@ import {
 import { cn } from '@/utils/cn'
 
 const MENU_WIDTH = 220
+/** Altura estimada con solo las dos acciones de agenda. */
 const MENU_HEIGHT_EST = 120
+/** Estimación por partes cuando el menú incluye Editar/Quitar. */
+const MENU_ITEM_HEIGHT_EST = 44
+const MENU_SEPARATOR_HEIGHT_EST = 9
+const MENU_PADDING_EST = 8
 const Z_MENU = 10_060
 const Z_BACKDROP_MOBILE = 10_055
 const Z_MODAL_BACKDROP = 10_070
@@ -35,6 +40,46 @@ type ListItemAgendaMenuProps = {
   /** Subtareas del ítem: se copian a la tarea nueva al "Crear como tarea". */
   itemSubtasks?: { title: string; completed: boolean }[]
   onTransferred: () => void
+  /** Si se pasa, el menú incluye "Editar". */
+  onEdit?: () => void
+  /** Si se pasa, el menú incluye "Quitar". */
+  onDelete?: () => void
+  /** Muestra "Crear como tarea" y "Agregar como subtarea". */
+  showAgendaActions?: boolean
+}
+
+export function IconPencil({ className }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.8}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={cn('size-[18px] shrink-0', className)}
+      aria-hidden
+    >
+      <path d="M4 20l4-1 11-11-3-3L5 16z" />
+    </svg>
+  )
+}
+
+export function IconTrash({ className }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.8}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={cn('size-[18px] shrink-0', className)}
+      aria-hidden
+    >
+      <path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5" />
+    </svg>
+  )
 }
 
 export function ListItemAgendaMenu({
@@ -43,6 +88,9 @@ export function ListItemAgendaMenu({
   itemDone,
   itemSubtasks,
   onTransferred,
+  onEdit,
+  onDelete,
+  showAgendaActions = true,
 }: ListItemAgendaMenuProps) {
   const uid = useId().replace(/:/g, '')
   const triggerId = `list-agenda-trigger-${uid}`
@@ -59,16 +107,23 @@ export function ListItemAgendaMenu({
   const closeMenu = () => setMenuOpen(false)
   usePopoverDismiss(menuOpen, triggerRef, menuRef, closeMenu)
 
+  const trimmed = itemTitle.trim()
+  const canUseAgenda = showAgendaActions && Boolean(cedula) && Boolean(trimmed)
+  const editActionCount = (onEdit ? 1 : 0) + (onDelete ? 1 : 0)
+  const hasEditActions = editActionCount > 0
+  const menuHeightEst = hasEditActions
+    ? MENU_PADDING_EST +
+      MENU_ITEM_HEIGHT_EST * (editActionCount + (canUseAgenda ? 2 : 0)) +
+      (canUseAgenda ? MENU_SEPARATOR_HEIGHT_EST : 0)
+    : MENU_HEIGHT_EST
+
   const isNarrow = useMediaQuery('(max-width: 639px)')
   const coords = useFixedPopoverPosition(
     menuOpen && !isNarrow,
     triggerRef,
     MENU_WIDTH,
-    MENU_HEIGHT_EST,
+    menuHeightEst,
   )
-
-  const trimmed = itemTitle.trim()
-  const disabled = !cedula || !trimmed
 
   const { dayKeys, dayDates } = useMemo(() => {
     const today = startOfLocalDay(new Date())
@@ -168,7 +223,7 @@ export function ListItemAgendaMenu({
     )
   }
 
-  if (disabled) return null
+  if (!canUseAgenda && !hasEditActions) return null
 
   const menuPortal =
     menuOpen &&
@@ -222,28 +277,69 @@ export function ListItemAgendaMenu({
                   }
           }
         >
-          <button
-            type="button"
-            role="menuitem"
-            className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm font-semibold text-bloomora-deep transition hover:bg-[color:var(--bloomora-surface-3)]"
-            onClick={openTaskModal}
-          >
-            Crear como tarea
-          </button>
-          <button
-            type="button"
-            role="menuitem"
-            className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm font-semibold text-bloomora-deep transition hover:bg-[color:var(--bloomora-surface-3)]"
-            onClick={openSubtaskModal}
-          >
-            Crear como subtarea
-          </button>
+          {canUseAgenda ? (
+            <>
+              <button
+                type="button"
+                role="menuitem"
+                className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm font-semibold text-bloomora-deep transition hover:bg-[color:var(--bloomora-surface-3)]"
+                onClick={openTaskModal}
+              >
+                Crear como tarea
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm font-semibold text-bloomora-deep transition hover:bg-[color:var(--bloomora-surface-3)]"
+                onClick={openSubtaskModal}
+              >
+                Agregar como subtarea
+              </button>
+            </>
+          ) : null}
+          {canUseAgenda && hasEditActions ? (
+            <div
+              role="separator"
+              className="mx-2 my-1 h-px bg-[color:var(--bloomora-border)]"
+            />
+          ) : null}
+          {onEdit ? (
+            <button
+              type="button"
+              role="menuitem"
+              className="flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2.5 text-left text-sm font-semibold text-bloomora-deep transition hover:bg-[color:var(--bloomora-surface-3)]"
+              onClick={(e) => {
+                e.stopPropagation()
+                closeMenu()
+                onEdit()
+              }}
+            >
+              Editar
+              <IconPencil />
+            </button>
+          ) : null}
+          {onDelete ? (
+            <button
+              type="button"
+              role="menuitem"
+              className="flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2.5 text-left text-sm font-semibold text-[color:var(--bloomora-danger-fg)] transition hover:bg-[color:var(--bloomora-danger-soft)]"
+              onClick={(e) => {
+                e.stopPropagation()
+                closeMenu()
+                onDelete()
+              }}
+            >
+              Quitar
+              <IconTrash />
+            </button>
+          ) : null}
         </div>
       </>,
       document.body,
     )
 
   const taskModal =
+    canUseAgenda &&
     taskModalOpen &&
     createPortal(
       <>
@@ -328,6 +424,7 @@ export function ListItemAgendaMenu({
     )
 
   const subtaskModal =
+    canUseAgenda &&
     subtaskModalOpen &&
     createPortal(
       <>
@@ -451,7 +548,7 @@ export function ListItemAgendaMenu({
         ref={triggerRef}
         id={triggerId}
         type="button"
-        aria-label="Opciones de agenda"
+        aria-label={hasEditActions ? 'Más acciones' : 'Opciones de agenda'}
         aria-haspopup="menu"
         aria-expanded={menuOpen}
         aria-controls={menuOpen ? menuId : undefined}

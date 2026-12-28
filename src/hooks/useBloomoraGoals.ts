@@ -15,6 +15,7 @@ import {
   type GoalDayMutationVars,
 } from '@/features/goals/goalDayMarkState'
 import { useBloomoraToast } from '@/contexts/BloomoraToastContext'
+import { startHealthStepsAutoSync, stopHealthStepsAutoSync } from '@/lib/health/nativeHealthSteps'
 import { messageFromSupabaseError } from '@/lib/supabaseError'
 import { startGoalWidgetThemeSync, syncGoalWidgetSnapshot } from '@/lib/widgets/nativeGoalWidget'
 import { dbGoalToUi } from '@/services/supabase/goalMappers'
@@ -42,8 +43,9 @@ import {
 import { requireSupabase } from '@/services/supabase/typedClient'
 
 export function useBloomoraGoals(cedula: string | null) {
+  const qc = useQueryClient()
   useEffect(() => startGoalWidgetThemeSync(), [])
-  return useQuery({
+  const query = useQuery({
     queryKey: goalsQueryKey(cedula),
     enabled: !!cedula,
     staleTime: 120_000,
@@ -73,6 +75,15 @@ export function useBloomoraGoals(cedula: string | null) {
       )
     },
   })
+
+  /* APK: pasos de Health Connect al cargar las metas y al volver a primer plano. */
+  const { isSuccess } = query
+  useEffect(() => {
+    if (!cedula) stopHealthStepsAutoSync()
+    else if (isSuccess) startHealthStepsAutoSync(qc, cedula)
+  }, [cedula, isSuccess, qc])
+
+  return query
 }
 
 type SetGoalDayOpts = {

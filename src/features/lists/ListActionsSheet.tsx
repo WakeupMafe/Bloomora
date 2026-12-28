@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import { createPortal } from 'react-dom'
+import { savesListImageToDevice } from '@/features/lists/exportListShare'
 import { useBodyScrollLock } from '@/hooks/useBodyScrollLock'
 import { cn } from '@/utils/cn'
 
@@ -133,7 +134,9 @@ export function ListActionsSheet({
                       ? 'Ya en post-it'
                       : a.id === 'copy-image' && exportBusy
                         ? 'Generando imagen…'
-                        : a.label}
+                        : a.id === 'copy-image' && savesListImageToDevice()
+                          ? 'Guardar imagen en galería'
+                          : a.label}
                   </span>
                 </button>
               </li>

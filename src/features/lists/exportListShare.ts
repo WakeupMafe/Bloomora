@@ -1,5 +1,17 @@
 import { toPng } from 'html-to-image'
 import type { UiListItem } from '@/hooks/useBloomoraListItems'
+import { isBloomoraNativeApp } from '@/lib/nativePlatform'
+
+export type ListImageExportResult = 'saved' | 'copied' | 'downloaded' | 'shared'
+
+type BloomoraMediaPlugin = {
+  saveImageToGallery: (opts: {
+    base64: string
+    filename: string
+  }) => Promise<{ saved: boolean; uri: string }>
+}
+
+let cachedMediaPlugin: BloomoraMediaPlugin | null = null
 
 export function formatListAsText(opts: {
   title: string
@@ -73,35 +85,47 @@ function downloadBlob(blob: Blob, filename: string) {
   document.body.appendChild(a)
   a.click()
   a.remove()
-  URL.revokeObjectURL(url)
+  // Revocarlo al instante puede cancelar la descarga en navegadores móviles.
+  setTimeout(() => URL.revokeObjectURL(url), 1500)
 }
 
-export async function copyOrDownloadListImage(
-  node: HTMLElement,
+function isMobileBrowser(): boolean {
+  if (typeof window === 'undefined') return false
+  return (
+    /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) ||
+    window.matchMedia?.('(pointer: coarse)').matches === true
+  )
+}
+
+/** iPadOS se identifica como Macintosh, pero con pantalla táctil. */
+function isIosBrowser(): boolean {
+  return (
+    /iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+    (/Macintosh/i.test(navigator.userAgent) && navigator.maxTouchPoints > 1)
+  )
+}
+
+/** True en la APK y en navegador móvil: la imagen se guarda en vez de copiarse. */
+export function savesListImageToDevice(): boolean {
+  return isBloomoraNativeApp() || isMobileBrowser()
+}
+
+/** False si esta APK no incluye el plugin; si el guardado falla, lanza el error. */
+async function saveImageWithNativePlugin(
+  dataUrl: string,
   filename: string,
-): Promise<'copied' | 'downloaded' | 'shared'> {
-  const dataUrl = await toPng(node, {
-    pixelRatio: 2,
-    cacheBust: true,
-    backgroundColor: '#faf8ff',
-  })
-  const res = await fetch(dataUrl)
-  const blob = await res.blob()
+): Promise<boolean> {
+  const { Capacitor, registerPlugin } = await import('@capacitor/core')
+  if (!Capacitor.isPluginAvailable('BloomoraMedia')) return false
+  cachedMediaPlugin ??= registerPlugin<BloomoraMediaPlugin>('BloomoraMedia')
+  await cachedMediaPlugin.saveImageToGallery({ base64: dataUrl, filename })
+  return true
+}
 
-  try {
-    if (
-      typeof ClipboardItem !== 'undefined' &&
-      navigator.clipboard?.write
-    ) {
-      await navigator.clipboard.write([
-        new ClipboardItem({ 'image/png': blob }),
-      ])
-      return 'copied'
-    }
-  } catch {
-    /* fallback abajo */
-  }
-
+async function shareOrDownloadImage(
+  blob: Blob,
+  filename: string,
+): Promise<'shared' | 'downloaded'> {
   const file = new File([blob], filename, { type: 'image/png' })
   const canShare =
     typeof navigator.share === 'function' &&
@@ -122,12 +146,57 @@ export async function copyOrDownloadListImage(
   return 'downloaded'
 }
 
+/**
+ * APK: galería. iPhone/iPad: hoja de compartir (ahí está «Guardar imagen»).
+ * Otros móviles: descarga. PC: portapapeles, con descarga de respaldo.
+ */
+export async function copyOrDownloadListImage(
+  node: HTMLElement,
+  filename: string,
+): Promise<ListImageExportResult> {
+  const dataUrl = await toPng(node, {
+    pixelRatio: 2,
+    cacheBust: true,
+    backgroundColor: '#faf8ff',
+  })
+  const native = isBloomoraNativeApp()
+  if (native && (await saveImageWithNativePlugin(dataUrl, filename))) {
+    return 'saved'
+  }
+
+  const res = await fetch(dataUrl)
+  const blob = await res.blob()
+
+  if (native || isIosBrowser()) return shareOrDownloadImage(blob, filename)
+  if (isMobileBrowser()) {
+    downloadBlob(blob, filename)
+    return 'downloaded'
+  }
+
+  try {
+    if (
+      typeof ClipboardItem !== 'undefined' &&
+      navigator.clipboard?.write
+    ) {
+      await navigator.clipboard.write([
+        new ClipboardItem({ 'image/png': blob }),
+      ])
+      return 'copied'
+    }
+  } catch {
+    /* fallback abajo */
+  }
+
+  downloadBlob(blob, filename)
+  return 'downloaded'
+}
+
 /** Monta una tarjeta temporal, exporta PNG y la elimina. */
 export async function renderAndExportListImage(opts: {
   title: string
   emoji: string
   items: UiListItem[]
-}): Promise<'copied' | 'downloaded' | 'shared'> {
+}): Promise<ListImageExportResult> {
   const pending = opts.items.filter((i) => !i.done)
   const done = opts.items.filter((i) => i.done)
 

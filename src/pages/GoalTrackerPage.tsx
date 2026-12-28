@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { BackButton } from '@/components/navigation/BackButton'
 import { Button } from '@/components/ui/Button'
+import { GoalHealthStepsModal } from '@/features/goals/GoalHealthStepsModal'
 import { GoalReminderEditor } from '@/features/goals/GoalReminderEditor'
 import { GoalTrackerPanel } from '@/features/goals/GoalTrackerPanel'
 import { GoalWidgetModal } from '@/features/goals/GoalWidgetModal'
@@ -40,6 +41,7 @@ import {
 import {
   mockProfileFirstName,
 } from '@/data/dashboardMock'
+import { canLinkHealthSteps, readHealthStepsLink } from '@/lib/health/nativeHealthSteps'
 import { isBloomoraNativeApp } from '@/lib/nativePlatform'
 import { profileFirstName } from '@/lib/profileAvatarSrc'
 import { syncGoalWidgetSnapshot } from '@/lib/widgets/nativeGoalWidget'
@@ -136,6 +138,8 @@ export function GoalTrackerPage() {
   const measureConfigTitleId = useId()
   const [widgetModalOpen, setWidgetModalOpen] = useState(false)
   const closeWidgetModal = useCallback(() => setWidgetModalOpen(false), [])
+  const [healthModalOpen, setHealthModalOpen] = useState(false)
+  const closeHealthModal = useCallback(() => setHealthModalOpen(false), [])
 
   useEffect(() => {
     if (goal) setTitleDraft(goal.title)
@@ -441,6 +445,24 @@ export function GoalTrackerPage() {
                   className="flex w-full items-center rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-bloomora-deep transition hover:bg-bloomora-blush"
                 >
                   Crear gadget en inicio
+                </button>
+              ) : null}
+              {isBloomoraNativeApp() && canLinkHealthSteps(goal) ? (
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setOptionsOpen(false)
+                    setHealthModalOpen(true)
+                  }}
+                  className="flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-bloomora-deep transition hover:bg-bloomora-blush"
+                >
+                  <span className="min-w-0">Pasos automáticos (Health Connect)</span>
+                  {readHealthStepsLink()?.goalId === goal.id ? (
+                    <span className="shrink-0 text-xs font-semibold text-bloomora-text-muted">
+                      Activo
+                    </span>
+                  ) : null}
                 </button>
               ) : null}
               <div className="my-1 border-t border-[color:var(--bloomora-border)]" />
@@ -759,6 +781,10 @@ export function GoalTrackerPage() {
         : null}
 
       {widgetModalOpen ? <GoalWidgetModal goal={goal} onClose={closeWidgetModal} /> : null}
+
+      {healthModalOpen ? (
+        <GoalHealthStepsModal goal={goal} cedula={cedula} onClose={closeHealthModal} />
+      ) : null}
 
       {celebrateStats && celebrateKind ? (
         <ShareAchievementCelebrate

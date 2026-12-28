@@ -22,7 +22,11 @@ import {
   ListActionsSheet,
   type ListActionId,
 } from '@/features/lists/ListActionsSheet'
-import { ListItemAgendaMenu } from '@/features/lists/ListItemAgendaMenu'
+import {
+  IconPencil,
+  IconTrash,
+  ListItemAgendaMenu,
+} from '@/features/lists/ListItemAgendaMenu'
 import { AgendaTaskSubsteps } from '@/features/dashboard/AgendaTaskSubsteps'
 import type { AgendaSubtask } from '@/data/dashboardMock'
 import {
@@ -56,16 +60,14 @@ import {
 } from '@/hooks/useBloomoraListItems'
 import { useVisualViewportDock } from '@/features/notes/useVisualViewportDock'
 import { useBodyScrollLock } from '@/hooks/useBodyScrollLock'
-import { useFixedPopoverPosition } from '@/hooks/useFixedPopoverPosition'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
-import { usePopoverDismiss } from '@/hooks/usePopoverDismiss'
 import type { DashboardList } from '@/types/dashboardLists'
 import { cn } from '@/utils/cn'
 
 const EMPTY_LISTS: DashboardList[] = []
 const EMPTY_ITEMS: UiListItem[] = []
-/** Ancho de cada acción de swipe (mín. 64px). */
-const SWIPE_ACTION_WIDTH = 72
+/** Ancho en px de cada acción de swipe; también define cuánto se abre la fila. */
+const SWIPE_ACTION_WIDTH = 76
 const SWIPE_OPEN_OFFSET = -(SWIPE_ACTION_WIDTH * 2)
 const SWIPE_OPEN_RATIO = 0.4
 const SWIPE_AXIS_DEADZONE = 10
@@ -463,7 +465,9 @@ export function ListsPage() {
           emoji: selectedEmoji,
           items: visibleItems,
         })
-        if (result === 'copied') {
+        if (result === 'saved') {
+          showToast('Imagen guardada en tu galería (Pictures/Bloomora)')
+        } else if (result === 'copied') {
           showToast('Imagen copiada. Pégala donde quieras.')
         } else if (result === 'shared') {
           showToast('Lista compartida.')
@@ -1337,102 +1341,6 @@ function ItemSection({
   )
 }
 
-const MORE_MENU_WIDTH = 176
-const MORE_MENU_HEIGHT_EST = 100
-const Z_MORE_MENU = 10_060
-
-function ListItemMoreMenu({
-  onEdit,
-  onDelete,
-}: {
-  onEdit: () => void
-  onDelete: () => void
-}) {
-  const [open, setOpen] = useState(false)
-  const triggerRef = useRef<HTMLButtonElement>(null)
-  const menuRef = useRef<HTMLDivElement>(null)
-  const coords = useFixedPopoverPosition(
-    open,
-    triggerRef,
-    MORE_MENU_WIDTH,
-    MORE_MENU_HEIGHT_EST,
-  )
-
-  usePopoverDismiss(open, triggerRef, menuRef, () => setOpen(false))
-
-  return (
-    <div className="bloomora-lists-more relative">
-      <button
-        ref={triggerRef}
-        type="button"
-        aria-label="Más acciones"
-        aria-haspopup="menu"
-        aria-expanded={open}
-        className="bloomora-lists-icon-btn flex items-center justify-center rounded-xl border border-[color:var(--bloomora-border)] bg-bloomora-white/90 text-lg font-bold leading-none text-bloomora-deep shadow-sm ring-1 ring-[color:var(--bloomora-border)] transition hover:bg-[color:var(--bloomora-surface-3)]"
-        onClick={(e) => {
-          e.stopPropagation()
-          setOpen((v) => !v)
-        }}
-      >
-        ⋯
-      </button>
-      {open
-        ? createPortal(
-            <div
-              ref={menuRef}
-              role="menu"
-              className="min-w-[10.5rem] overflow-hidden rounded-[10px] bg-bloomora-white p-1 shadow-[0_12px_32px_-12px_rgba(91,74,140,0.45)] ring-1 ring-[color:var(--bloomora-border)]"
-              style={
-                coords
-                  ? {
-                      position: 'fixed',
-                      zIndex: Z_MORE_MENU,
-                      top: coords.top,
-                      left: coords.left,
-                      width: coords.width,
-                    }
-                  : {
-                      position: 'fixed',
-                      zIndex: Z_MORE_MENU,
-                      top: 10,
-                      left: 10,
-                      width: MORE_MENU_WIDTH,
-                      visibility: 'hidden',
-                    }
-              }
-            >
-              <button
-                type="button"
-                role="menuitem"
-                className="flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-bloomora-deep transition hover:bg-[color:var(--bloomora-surface-3)]"
-                onClick={(e) => {
-                  e.stopPropagation()
-                  setOpen(false)
-                  onEdit()
-                }}
-              >
-                <span aria-hidden>✏️</span> Editar
-              </button>
-              <button
-                type="button"
-                role="menuitem"
-                className="flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-[#d64062] transition hover:bg-[color:var(--bloomora-surface-3)]"
-                onClick={(e) => {
-                  e.stopPropagation()
-                  setOpen(false)
-                  onDelete()
-                }}
-              >
-                <span aria-hidden>🗑️</span> Quitar
-              </button>
-            </div>,
-            document.body,
-          )
-        : null}
-    </div>
-  )
-}
-
 function ListItemRow({
   cedula,
   item,
@@ -1624,148 +1532,155 @@ function ListItemRow({
         setOffset(swipeOpen ? SWIPE_OPEN_OFFSET : 0)
       }}
     >
-      {swipeEnabled ? (
-        <div
-          className="absolute inset-y-0 right-0 z-0 flex items-stretch"
-          aria-hidden={offset === 0}
-        >
-          <button
-            type="button"
-            className="flex h-full min-w-[64px] w-[72px] shrink-0 items-center justify-center gap-1 whitespace-nowrap bg-bloomora-lavender-100 text-xs font-bold text-bloomora-deep"
-            onClick={beginEdit}
+      {/* Envuelve solo lo que se desliza: así las acciones miden lo mismo que la fila
+          y el bloque de Subtareas, que va debajo, nunca las tapa. */}
+      <div className="relative">
+        {swipeEnabled ? (
+          <div
+            className="absolute inset-y-0 right-0 z-0 flex items-stretch"
+            aria-hidden={offset === 0}
           >
-            <span aria-hidden>✏️</span> Editar
-          </button>
-          <button
-            type="button"
-            className="flex h-full min-w-[64px] w-[72px] shrink-0 items-center justify-center gap-1 whitespace-nowrap bg-[color:var(--bloomora-accent-bg)] text-xs font-bold text-[color:var(--bloomora-accent-on)]"
-            onClick={beginDelete}
-          >
-            <span aria-hidden>🗑️</span> Quitar
-          </button>
-        </div>
-      ) : null}
-
-      <div
-        className={cn(
-          'bloomora-lists-item-row relative z-10 w-full ring-1 ring-[color:var(--bloomora-border)]',
-          swipeEnabled
-            ? cn('bg-bloomora-white', item.done && 'bg-bloomora-mist')
-            : cn('bg-bloomora-mist/40', item.done && 'bg-bloomora-mist/25'),
-          selected && multiSelectMode && 'bg-[#ebe4f8]',
-        )}
-        style={
-          swipeEnabled
-            ? {
-                transform: `translateX(${offset}px)`,
-                transition: dragging ? undefined : 'transform 160ms ease',
-              }
-            : undefined
-        }
-      >
-        {editing ? (
-          <form
-            className="flex min-w-0 flex-1 flex-col gap-2"
-            onSubmit={(e) => {
-              e.preventDefault()
-              onRename(draft.trim() || item.title)
-              setEditing(false)
-            }}
-          >
-            <input
-              value={draft}
-              onChange={(e) => setDraft(e.target.value)}
-              className="bloomora-form-input min-h-10 w-full rounded-xl border border-[color:var(--bloomora-border)] px-3 text-sm font-semibold outline-none focus:ring-2"
-              autoFocus
-            />
-            <div className="flex gap-2">
-              <Button type="submit" size="sm">
-                Guardar
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => {
-                  setDraft(item.title)
-                  setEditing(false)
-                }}
-              >
-                Cancelar
-              </Button>
-            </div>
-          </form>
-        ) : (
-          <>
             <button
               type="button"
-              role="checkbox"
-              aria-checked={multiSelectMode ? selected : item.done}
-              onClick={() => {
-                if (multiSelectMode) onSelectToggle()
-                else onToggle(!item.done)
-              }}
-              className={cn(
-                'bloomora-lists-icon-btn flex items-center justify-center rounded-[0.7rem] border-2 text-sm font-bold transition',
-                multiSelectMode
-                  ? selected
-                    ? 'border-bloomora-violet bg-[color:var(--bloomora-accent-bg)] text-[color:var(--bloomora-accent-on)]'
-                    : 'border-[color:var(--bloomora-border)] bg-[color:var(--bloomora-surface-1)]'
-                  : item.done
-                    ? 'border-[color:var(--bloomora-success)] bg-[color:var(--bloomora-success)] text-[color:var(--bloomora-accent-on)]'
-                    : 'border-[color:var(--bloomora-border)] bg-[color:var(--bloomora-surface-1)]',
-              )}
+              className="flex shrink-0 flex-col items-center justify-center gap-1 whitespace-nowrap bg-bloomora-lavender-100 text-center text-xs font-bold text-bloomora-deep"
+              style={{ width: SWIPE_ACTION_WIDTH }}
+              onClick={beginEdit}
             >
-              {(multiSelectMode ? selected : item.done) ? '✓' : ''}
+              <IconPencil />
+              Editar
             </button>
-            <p
-              className={cn(
-                'bloomora-lists-item-text font-semibold text-bloomora-deep',
-                item.done &&
-                  'text-bloomora-text-muted line-through decoration-bloomora-lilac/60',
-              )}
+            <button
+              type="button"
+              className="flex shrink-0 flex-col items-center justify-center gap-1 whitespace-nowrap bg-[color:var(--bloomora-danger-fg)] text-center text-xs font-bold text-[color:var(--bloomora-accent-on)]"
+              style={{ width: SWIPE_ACTION_WIDTH }}
+              onClick={beginDelete}
             >
-              {item.title}
-            </p>
-            {!multiSelectMode ? (
-            <div className="bloomora-lists-item-actions">
-              {showHoverActions ? (
-                <div
-                  className="pointer-events-none flex items-center gap-1.5 opacity-0 transition-opacity duration-150 group-hover/item:pointer-events-auto group-hover/item:opacity-100 focus-within:pointer-events-auto focus-within:opacity-100"
-                  aria-hidden={false}
+              <IconTrash />
+              Quitar
+            </button>
+          </div>
+        ) : null}
+
+        <div
+          className={cn(
+            'bloomora-lists-item-row relative z-10 w-full ring-1 ring-[color:var(--bloomora-border)]',
+            swipeEnabled
+              ? cn('bg-bloomora-white', item.done && 'bg-bloomora-mist')
+              : cn('bg-bloomora-mist/40', item.done && 'bg-bloomora-mist/25'),
+            selected && multiSelectMode && 'bg-[#ebe4f8]',
+          )}
+          style={
+            swipeEnabled
+              ? {
+                  transform: `translateX(${offset}px)`,
+                  transition: dragging ? undefined : 'transform 160ms ease',
+                }
+              : undefined
+          }
+        >
+          {editing ? (
+            <form
+              className="flex min-w-0 flex-1 flex-col gap-2"
+              onSubmit={(e) => {
+                e.preventDefault()
+                onRename(draft.trim() || item.title)
+                setEditing(false)
+              }}
+            >
+              <input
+                value={draft}
+                onChange={(e) => setDraft(e.target.value)}
+                className="bloomora-form-input min-h-10 w-full rounded-xl border border-[color:var(--bloomora-border)] px-3 text-sm font-semibold outline-none focus:ring-2"
+                autoFocus
+              />
+              <div className="flex gap-2">
+                <Button type="submit" size="sm">
+                  Guardar
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    setDraft(item.title)
+                    setEditing(false)
+                  }}
                 >
-                  <button
-                    type="button"
-                    className="rounded-full bg-bloomora-white px-3 py-1.5 text-xs font-semibold text-bloomora-violet ring-1 ring-[color:var(--bloomora-border)] transition hover:bg-[color:var(--bloomora-surface-3)]"
-                    onClick={beginEdit}
+                  Cancelar
+                </Button>
+              </div>
+            </form>
+          ) : (
+            <>
+              <button
+                type="button"
+                role="checkbox"
+                aria-checked={multiSelectMode ? selected : item.done}
+                onClick={() => {
+                  if (multiSelectMode) onSelectToggle()
+                  else onToggle(!item.done)
+                }}
+                className={cn(
+                  'bloomora-lists-icon-btn flex items-center justify-center rounded-[0.7rem] border-2 text-sm font-bold transition',
+                  multiSelectMode
+                    ? selected
+                      ? 'border-bloomora-violet bg-[color:var(--bloomora-accent-bg)] text-[color:var(--bloomora-accent-on)]'
+                      : 'border-[color:var(--bloomora-border)] bg-[color:var(--bloomora-surface-1)]'
+                    : item.done
+                      ? 'border-[color:var(--bloomora-success)] bg-[color:var(--bloomora-success)] text-[color:var(--bloomora-accent-on)]'
+                      : 'border-[color:var(--bloomora-border)] bg-[color:var(--bloomora-surface-1)]',
+                )}
+              >
+                {(multiSelectMode ? selected : item.done) ? '✓' : ''}
+              </button>
+              <p
+                className={cn(
+                  'bloomora-lists-item-text font-semibold text-bloomora-deep',
+                  item.done &&
+                    'text-bloomora-text-muted line-through decoration-bloomora-lilac/60',
+                )}
+              >
+                {item.title}
+              </p>
+              {!multiSelectMode ? (
+              <div className="bloomora-lists-item-actions">
+                {showHoverActions ? (
+                  <div
+                    className="pointer-events-none flex items-center gap-1.5 opacity-0 transition-opacity duration-150 group-hover/item:pointer-events-auto group-hover/item:opacity-100 focus-within:pointer-events-auto focus-within:opacity-100"
+                    aria-hidden={false}
                   >
-                    Editar
-                  </button>
-                  <button
-                    type="button"
-                    className="rounded-full bg-bloomora-white px-3 py-1.5 text-xs font-semibold text-[#d64062] ring-1 ring-red-200/60 transition hover:bg-[color:var(--bloomora-surface-3)]"
-                    onClick={beginDelete}
-                  >
-                    Quitar
-                  </button>
-                </div>
-              ) : null}
-              {!multiSelectMode && !showHoverActions ? (
-                <ListItemMoreMenu onEdit={beginEdit} onDelete={beginDelete} />
-              ) : null}
-              {showAgenda ? (
+                    <button
+                      type="button"
+                      className="rounded-full bg-bloomora-white px-3 py-1.5 text-xs font-semibold text-bloomora-violet ring-1 ring-[color:var(--bloomora-border)] transition hover:bg-[color:var(--bloomora-surface-3)]"
+                      onClick={beginEdit}
+                    >
+                      Editar
+                    </button>
+                    <button
+                      type="button"
+                      className="rounded-full bg-bloomora-white px-3 py-1.5 text-xs font-semibold text-[#d64062] ring-1 ring-red-200/60 transition hover:bg-[color:var(--bloomora-surface-3)]"
+                      onClick={beginDelete}
+                    >
+                      Quitar
+                    </button>
+                  </div>
+                ) : null}
+                {/* Con hover, Editar/Quitar ya están a la vista: el ⋮ queda solo para agenda. */}
                 <ListItemAgendaMenu
                   cedula={cedula}
                   itemTitle={item.title}
                   itemDone={item.done}
                   itemSubtasks={item.subtasks}
                   onTransferred={markAsTransferred}
+                  onEdit={showHoverActions ? undefined : beginEdit}
+                  onDelete={showHoverActions ? undefined : beginDelete}
+                  showAgendaActions={showAgenda}
                 />
+              </div>
               ) : null}
-            </div>
-            ) : null}
-          </>
-        )}
+            </>
+          )}
+        </div>
       </div>
       {!multiSelectMode && !editing ? (
         <div
