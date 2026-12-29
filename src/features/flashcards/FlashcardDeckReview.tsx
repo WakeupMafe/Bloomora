@@ -1,11 +1,13 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { FlashcardDeckCard } from "@/features/flashcards/FlashcardDeckCard";
 import { getCategoryTheme } from "@/features/flashcards/flashcardCategoryTheme";
 import {
   ChevronLeftIcon,
   ChevronRightIcon,
+  ShuffleIcon,
 } from "@/features/flashcards/FlashcardIcons";
+import { shuffleCards } from "@/features/flashcards/shuffleCards";
 import { useFlashcardErrorMarks } from "@/features/flashcards/flashcardErrorMarks";
 import { FlashcardAnswerButtons } from "@/features/flashcards/FlashcardAnswerButtons";
 import {
@@ -28,13 +30,19 @@ type FlashcardDeckReviewProps = {
   onClose: () => void;
 };
 
+/** Identifica el mazo por nombre e ids, sin depender del orden ni de la referencia. */
+function getDeckKey(cards: EnglishFlashcard[], packLabel: string): string {
+  const ids = cards.map((c) => c.id).sort();
+  return `${packLabel}:${ids.join(",")}`;
+}
+
 export function FlashcardDeckReview({
   cards,
   packLabel,
   category,
   onClose,
 }: FlashcardDeckReviewProps) {
-  const [sessionCards, setSessionCards] = useState(cards);
+  const [sessionCards, setSessionCards] = useState(() => shuffleCards(cards));
   const [title, setTitle] = useState(packLabel);
   const [index, setIndex] = useState(0);
   const [flipped, setFlipped] = useState(false);
@@ -42,14 +50,24 @@ export function FlashcardDeckReview({
   const [rightIds, setRightIds] = useState<string[]>([]);
   const { isMarked, toggle, clear, ofCards } = useFlashcardErrorMarks();
 
-  useEffect(() => {
-    setSessionCards(cards);
-    setTitle(packLabel);
+  const startSession = useCallback((next: EnglishFlashcard[]) => {
+    setSessionCards(shuffleCards(next));
     setIndex(0);
     setFlipped(false);
     setShowSummary(false);
     setRightIds([]);
-  }, [cards, packLabel]);
+  }, []);
+
+  // Reinicia solo si cambia el mazo, no cuando `cards` llega con otra referencia.
+  const deckKey = getDeckKey(cards, packLabel);
+  const deckKeyRef = useRef(deckKey);
+
+  useEffect(() => {
+    if (deckKeyRef.current === deckKey) return;
+    deckKeyRef.current = deckKey;
+    startSession(cards);
+    setTitle(packLabel);
+  }, [cards, deckKey, packLabel, startSession]);
 
   const card = sessionCards[index];
   const theme = getCategoryTheme(card?.category ?? category);
@@ -83,12 +101,8 @@ export function FlashcardDeckReview({
   const startErrorReview = () => {
     const next = ofCards(sessionCards);
     if (!next.length) return;
-    setSessionCards(next);
+    startSession(next);
     setTitle("Mis errores");
-    setIndex(0);
-    setFlipped(false);
-    setShowSummary(false);
-    setRightIds([]);
   };
 
   const answerWrong = () => {
@@ -198,13 +212,28 @@ export function FlashcardDeckReview({
               {title}
             </h2>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="shrink-0 rounded-full bg-[color:var(--bloomora-surface-1)] px-4 py-2 text-sm font-bold text-[color:var(--bloomora-text)] shadow-md ring-1 ring-[color:var(--bloomora-border)] transition hover:bg-[color:var(--bloomora-surface-2)]"
-          >
-            Cerrar
-          </button>
+          <div className="flex shrink-0 items-center gap-2">
+            <button
+              type="button"
+              onClick={(e) => {
+                // Sin foco, Espacio y Enter vuelven a voltear la carta en vez de revolver otra vez.
+                e.currentTarget.blur();
+                startSession(sessionCards);
+              }}
+              title="Revolver el mazo"
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[color:var(--bloomora-surface-1)] px-3 py-2 text-sm font-bold text-[color:var(--bloomora-text)] shadow-md ring-1 ring-[color:var(--bloomora-border)] transition hover:bg-[color:var(--bloomora-surface-2)]"
+            >
+              <ShuffleIcon />
+              Revolver
+            </button>
+            <button
+              type="button"
+              onClick={onClose}
+              className="shrink-0 rounded-full bg-[color:var(--bloomora-surface-1)] px-4 py-2 text-sm font-bold text-[color:var(--bloomora-text)] shadow-md ring-1 ring-[color:var(--bloomora-border)] transition hover:bg-[color:var(--bloomora-surface-2)]"
+            >
+              Cerrar
+            </button>
+          </div>
         </div>
 
         {showSummary ? (

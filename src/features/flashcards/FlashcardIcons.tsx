@@ -42,6 +42,68 @@ export function DownloadIcon({ className }: IconProps) {
   )
 }
 
+export function ImportTextIcon({ className }: IconProps) {
+  return (
+    <svg className={cn('size-5', className)} viewBox="0 0 24 24" fill="none" aria-hidden>
+      <path
+        d="M14 3H7a2 2 0 00-2 2v14a2 2 0 002 2h10a2 2 0 002-2V8l-5-5z"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M12 17v-6m0 0l-2.5 2.5M12 11l2.5 2.5"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  )
+}
+
+export function CopyIcon({ className }: IconProps) {
+  return (
+    <svg className={cn('size-4', className)} viewBox="0 0 24 24" fill="none" aria-hidden>
+      <rect x="9" y="9" width="11" height="11" rx="2" stroke="currentColor" strokeWidth="2" />
+      <path
+        d="M5 15H4a1 1 0 01-1-1V5a2 2 0 012-2h9a1 1 0 011 1v1"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  )
+}
+
+export function CheckIcon({ className }: IconProps) {
+  return (
+    <svg className={cn('size-4', className)} viewBox="0 0 24 24" fill="none" aria-hidden>
+      <path
+        d="M5 12.5l4.5 4.5L19 7.5"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  )
+}
+
+export function CloseIcon({ className }: IconProps) {
+  return (
+    <svg className={cn('size-4', className)} viewBox="0 0 24 24" fill="none" aria-hidden>
+      <path
+        d="M6 6l12 12M18 6L6 18"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+      />
+    </svg>
+  )
+}
+
 export function FilterIcon({ className }: IconProps) {
   return (
     <svg className={cn('size-5', className)} viewBox="0 0 24 24" fill="none" aria-hidden>
@@ -88,6 +150,20 @@ export function ChevronLeftIcon({ className }: IconProps) {
     <svg className={cn('size-4', className)} viewBox="0 0 24 24" fill="none" aria-hidden>
       <path
         d="M15 18l-6-6 6-6"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  )
+}
+
+export function ShuffleIcon({ className }: IconProps) {
+  return (
+    <svg className={cn('size-4', className)} viewBox="0 0 24 24" fill="none" aria-hidden>
+      <path
+        d="M3 7h3.5a4 4 0 013.3 1.7l4.4 6.6a4 4 0 003.3 1.7H21M3 17h3.5a4 4 0 003.3-1.7l.4-.6M13.8 9.3l.4-.6A4 4 0 0117.5 7H21M18 4l3 3-3 3M18 14l3 3-3 3"
         stroke="currentColor"
         strokeWidth="2"
         strokeLinecap="round"

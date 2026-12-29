@@ -13,6 +13,7 @@ import {
   itemCountLabel,
 } from '@/features/flashcards/groupFlashcardsByCategory'
 import { useFlashcardsPip } from '@/features/flashcards/pip/FlashcardsPipContext'
+import { shuffleCards } from '@/features/flashcards/shuffleCards'
 import {
   useBloomoraEnglishFlashcards,
   useEnglishFlashcardMutations,
@@ -29,6 +30,7 @@ export function FlashcardsPipContent() {
   const quota = useMemo(() => evaluateQuickFlashcardQuota(cards), [cards])
 
   const [reviewKey, setReviewKey] = useState<string | null>(null)
+  const [reviewOrder, setReviewOrder] = useState<string[]>([])
   const [index, setIndex] = useState(0)
   const [flipped, setFlipped] = useState(false)
   const [formKey, setFormKey] = useState(0)
@@ -36,11 +38,18 @@ export function FlashcardsPipContent() {
   const [errorMsg, setErrorMsg] = useState('')
 
   const reviewPack = packs.find((p) => p.key === reviewKey) ?? null
-  const card = reviewPack?.cards[index] ?? null
+  // Conserva el orden barajado al refrescar los datos; las tarjetas nuevas van al final.
+  const reviewCards = useMemo(() => {
+    if (!reviewPack) return []
+    const position = new Map(reviewOrder.map((id, i) => [id, i]))
+    const rank = (id: string) => position.get(id) ?? reviewOrder.length
+    return [...reviewPack.cards].sort((a, b) => rank(a.id) - rank(b.id))
+  }, [reviewPack, reviewOrder])
+  const card = reviewCards[index] ?? null
 
   const goTo = (next: number) => {
     if (!reviewPack) return
-    const total = reviewPack.cards.length
+    const total = reviewCards.length
     setIndex((next + total) % total)
     setFlipped(false)
   }
@@ -79,6 +88,7 @@ export function FlashcardsPipContent() {
                     type="button"
                     onClick={() => {
                       setReviewKey(pack.key)
+                      setReviewOrder(shuffleCards(pack.cards.map((c) => c.id)))
                       setIndex(0)
                       setFlipped(false)
                     }}
@@ -102,7 +112,7 @@ export function FlashcardsPipContent() {
                 ← Mazos
               </Button>
               <span className="text-xs font-semibold text-bloomora-violet">
-                {reviewPack.label} · {index + 1}/{reviewPack.cards.length}
+                {reviewPack.label} · {index + 1}/{reviewCards.length}
               </span>
             </div>
             <div className="h-[280px]">

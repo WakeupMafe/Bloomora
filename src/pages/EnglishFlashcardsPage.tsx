@@ -5,7 +5,11 @@ import { useUserPhone } from "@/contexts/UserPhoneContext";
 import { EnglishFlashcardForm } from "@/features/flashcards/EnglishFlashcardForm";
 import { EnglishFlashcardList } from "@/features/flashcards/EnglishFlashcardList";
 import { EnglishFlashcardQuickForm } from "@/features/flashcards/EnglishFlashcardQuickForm";
-import { DownloadIcon } from "@/features/flashcards/FlashcardIcons";
+import {
+  DownloadIcon,
+  ImportTextIcon,
+} from "@/features/flashcards/FlashcardIcons";
+import { FlashcardTextImportModal } from "@/features/flashcards/FlashcardTextImportModal";
 import { useFlashcardErrorMarks } from "@/features/flashcards/flashcardErrorMarks";
 import { exportFlashcardsPdf } from "@/features/flashcards/flashcardPdfExport";
 import {
@@ -20,6 +24,8 @@ import {
   useEnglishFlashcardMutations,
 } from "@/hooks/useBloomoraEnglishFlashcards";
 import { useBloomoraPro } from "@/hooks/useBloomoraPro";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
+import { isBloomoraNativeApp } from "@/lib/nativePlatform";
 import { messageFromSupabaseError } from "@/lib/supabaseError";
 import type {
   EnglishFlashcard,
@@ -41,14 +47,17 @@ export function EnglishFlashcardsPage() {
   const { alert: showAlert } = useBloomoraAlert();
   const [searchParams, setSearchParams] = useSearchParams();
   const { data: cards = [], isLoading } = useBloomoraEnglishFlashcards(cedula);
-  const { insertMut, updateMut, deleteMut } =
+  const { insertMut, insertBatchMut, updateMut, deleteMut } =
     useEnglishFlashcardMutations(cedula);
   const { ofCards } = useFlashcardErrorMarks();
+  const isDesktop = useMediaQuery("(min-width: 1024px)");
+  const canImportText = isDesktop && !isBloomoraNativeApp();
 
   const [view, setView] = useState<ViewMode>("list");
   const [createMode, setCreateMode] = useState<FlashcardCreateMode>("full");
   const [createModalOpen, setCreateModalOpen] = useState(false);
   const [reviewModalOpen, setReviewModalOpen] = useState(false);
+  const [importModalOpen, setImportModalOpen] = useState(false);
   const [editing, setEditing] = useState<EnglishFlashcard | null>(null);
   const [search, setSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("");
@@ -150,6 +159,19 @@ export function EnglishFlashcardsPage() {
   };
 
   const isFormPending = insertMut.isPending || updateMut.isPending;
+
+  const handleImport = (inputs: EnglishFlashcardInput[]) => {
+    insertBatchMut.mutate(inputs, {
+      onSuccess: (count) => {
+        setImportModalOpen(false);
+        showToast(
+          count === 1
+            ? "Se importó 1 tarjeta"
+            : `Se importaron ${count} tarjetas`,
+        );
+      },
+    });
+  };
 
   const handleExportPdf = async () => {
     if (!cards.length) {
@@ -267,6 +289,20 @@ export function EnglishFlashcardsPage() {
               <DownloadIcon className="size-4" />
               PDF
             </button>
+            {canImportText ? (
+              <button
+                type="button"
+                onClick={() => {
+                  insertBatchMut.reset();
+                  setImportModalOpen(true);
+                }}
+                disabled={isLoading}
+                className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full bg-[color:var(--bloomora-surface-1)] px-3.5 text-xs font-semibold text-[color:var(--bloomora-text)] ring-1 ring-[color:var(--bloomora-border)] transition hover:bg-[color:var(--bloomora-surface-2)] disabled:cursor-not-allowed disabled:opacity-45"
+              >
+                <ImportTextIcon className="size-4" />
+                Importar desde texto
+              </button>
+            ) : null}
           </div>
         ) : null}
       </header>
@@ -327,6 +363,19 @@ export function EnglishFlashcardsPage() {
         </div>
       ) : null}
       </div>
+      {canImportText && importModalOpen ? (
+        <FlashcardTextImportModal
+          cards={cards}
+          isPending={insertBatchMut.isPending}
+          errorMessage={
+            insertBatchMut.error
+              ? messageFromSupabaseError(insertBatchMut.error)
+              : null
+          }
+          onClose={() => setImportModalOpen(false)}
+          onImport={handleImport}
+        />
+      ) : null}
       {createModalOpen ? (
         <div
           className="fixed inset-0 z-[10085] flex items-end justify-center bg-black/40 p-0 backdrop-blur-[2px] sm:items-center sm:p-4"

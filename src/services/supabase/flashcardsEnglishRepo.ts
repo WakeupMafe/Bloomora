@@ -177,6 +177,31 @@ export async function insertFlashcardEnglish(
   return row.id
 }
 
+/** Inserta varias tarjetas en una sola petición (se guardan todas o ninguna). */
+export async function insertFlashcardsEnglishBatch(
+  sb: SupabaseClient,
+  userCedula: string,
+  inputs: EnglishFlashcardInput[],
+): Promise<number> {
+  if (inputs.length === 0) return 0
+  await requireExistingProfileByCedula(sb, userCedula)
+  const payloads: Record<string, unknown>[] = inputs.map((input) => ({
+    user_cedula: userCedula.trim(),
+    ...toRowPayload(input),
+  }))
+  let { error } = await sb.from('flashcards_english').insert(payloads)
+
+  // BD sin migración de modo rápido: reintentar sin entry_mode / is_quick_draft.
+  if (error && isMissingQuickModeColumnError(error)) {
+    ;({ error } = await sb
+      .from('flashcards_english')
+      .insert(payloads.map(stripQuickModeColumns)))
+  }
+
+  if (error) throwRepoError(error)
+  return payloads.length
+}
+
 export async function updateFlashcardEnglish(
   sb: SupabaseClient,
   id: number,

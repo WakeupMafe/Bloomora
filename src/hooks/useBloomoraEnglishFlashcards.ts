@@ -3,6 +3,7 @@ import {
   countFlashcardsEnglish,
   deleteFlashcardEnglish,
   insertFlashcardEnglish,
+  insertFlashcardsEnglishBatch,
   listFlashcardsEnglish,
   listFlashcardsEnglishCategories,
   updateFlashcardEnglish,
@@ -107,6 +108,14 @@ export function useEnglishFlashcardMutations(cedula: string | null) {
     onSuccess: invalidate,
   })
 
+  const insertBatchMut = useMutation({
+    mutationFn: async (inputs: EnglishFlashcardInput[]) => {
+      if (!cedula) throw new Error('Sin sesión')
+      return insertFlashcardsEnglishBatch(requireSupabase(), cedula, inputs)
+    },
+    onSuccess: invalidate,
+  })
+
   const updateMut = useMutation({
     mutationFn: async ({
       id,
@@ -134,5 +143,5 @@ export function useEnglishFlashcardMutations(cedula: string | null) {
     onSuccess: invalidate,
   })
 
-  return { insertMut, updateMut, deleteMut }
+  return { insertMut, insertBatchMut, updateMut, deleteMut }
 }
